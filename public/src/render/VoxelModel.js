@@ -28,6 +28,8 @@ export class VoxelModel {
 
     // Una pieza: caja de color + (opcional) su casco de contorno un poco más grande
     part(parent, w, h, d, color, x, y, z, outlined = true) {
+        // (sin color, three.js la pinta blanca y plana: se avisa para que las pruebas lo vean)
+        if (color == null || Number.isNaN(color)) console.error(`VoxelModel: pieza sin color (${w}×${h}×${d})`);
         const m = new THREE.Mesh(box(w, h, d), typeof color === 'number' ? this.mat(color) : color);
         m.position.set(x, y, z);
         const o = this.outlineW ?? OUTLINE; // (el arma en primera persona, más fino: va pegada a la cara)

@@ -3878,7 +3878,7 @@ function checkStory() {
     if (state.gatesOff || storyBusy || mode !== 'farm' || inCine() || prologue.active || farm.introT < 2.5 || reveals.length || menuOpen()) return;
     const step = ['crop', 'alien', 'box'].find((k) => !state.story[k] && STORY[k].when());
     if (step) return magicVisit(step);
-    if (!state.story.merchant && state.fields.tomato.unlocked && state.maxed('tomato')) return merchantCall();
+    if (!state.story.merchant && state.fields.wool.unlocked && state.maxed('wool')) return merchantCall();
     if (!state.story.house && STORY.house.when()) return magicVisit('house');
 }
 
@@ -3910,7 +3910,7 @@ function magicVisit(step) {
 // La llamada del mercader: suena hasta que se contesta; habla, cuelga y viene por primera vez
 const CALL = [
     L('HELLO, NEIGHBOUR! I AM THE MERCHANT. A HUMAN, LIKE YOU. VERY NORMAL.', '¡HOLA, VECINO! SOY EL MERCADER. UN HUMANO, COMO TÚ. MUY NORMAL.'),
-    L('WORD IS YOUR RODEO IS THE FINEST IN THE VALLEY.', 'ME HAN DICHO QUE TU RODEO ES EL MEJOR DEL VALLE.'),
+    L('WORD IS YOUR WOOL IS THE FINEST IN THE VALLEY.', 'ME HAN DICHO QUE TU LANA ES LA MEJOR DEL VALLE.'),
     L('I BUY CROPS AT A GOOD PRICE: IN GOLD COINS. REAL GOLD.', 'TE COMPRO LA COSECHA A BUEN PRECIO: EN MONEDAS DE ORO. DE ORO DE VERDAD.'),
     L("I'M ON MY WAY, BY CAR. DROP BY MY STALL WHENEVER YOU LIKE.", 'VOY PARA ALLÁ, EN MI COCHE. PÁSATE POR MI PUESTO CUANDO QUIERAS.'),
 ];

@@ -35,7 +35,9 @@ export const FARM = {
         { id: 'south', rect: [0, 30, 30, 60], sale: true, field: 'fish', name: L('FISHING POND', 'LAGUNA DEL PESCADOR') },
         { id: 'se', rect: [30, 30, 60, 60], soon: true },
         // Las otras mitades de la cañada y la parcela de abajo, y el prado de las ovejas (junto al río)
-        { id: 'nw2', rect: [60, -30, 90, 0], sale: true, field: 'wool', name: L('SHEEP MEADOW', 'PRADO DE LAS OVEJAS') },
+        // (el rodeo: se compra. Su id es el de la parcela que antes eran las ovejas: así valen las
+        // partidas guardadas)
+        { id: 'nw2', rect: [90, 30, 120, 60], sale: true, field: 'tomato', name: L('RODEO', 'RODEO') },
         { id: 'west2', rect: [60, 0, 90, 30], sale: true, field: 'honey', name: L('APIARY', 'COLMENAR') },
         // La de la casa (aparcada de momento, la casa personalizable: ver house.hidden) es ahora la
         // pocilga de los cerdos
@@ -57,8 +59,8 @@ export const FARM = {
             { yard: [1, 1, 29, 29], cost: { wheat: 5 } },
             { yard: [1, 1, 29, 29], cost: { wheat: 15 } },
             { yard: [1, 1, 29, 29], cost: { wheat: 30 } },
-            { yard: [1, 1, 29, 29], cost: { wheat: 40, tomato: 5 } },
-            { yard: [1, 1, 29, 29], cost: { wheat: 60, tomato: 10 } },
+            { yard: [1, 1, 29, 29], cost: { wheat: 40, wool: 12 } },
+            { yard: [1, 1, 29, 29], cost: { wheat: 60, wool: 24 } },
         ],
         strip: [9, 20, 28, 24],
         pads: [[2.5, 2.5, 14.5, 9.5], [20, 3, 27, 9], [2.5, 9.5, 8.5, 15]],
@@ -93,7 +95,7 @@ export const FARM = {
             { clear: null },
             { clear: [10, -20, 21, -10], cost: { wheat: 8 } },
             { clear: [4, -26, 26, -4], cost: { wheat: 20 } },
-            { clear: [0, -30, 30, 0], cost: { wheat: 35, tomato: 3 } },
+            { clear: [0, -30, 30, 0], cost: { wheat: 35, wool: 8 } },
         ],
     },
     structures: [
@@ -140,8 +142,8 @@ export const FARM = {
             crop: 'tomato',
             name: L('RODEO', 'RODEO'),
             corner: { x: 105, z: 45, center: true }, // crece desde el centro de su parcela
-            climb: { wheat: 15, own: 2, growth: 1.8 },
-            locked: { after: 'wheat', name: L('JUNKYARD', 'TERRENO ABANDONADO') },
+            climb: { wheat: 60, own: 2 },
+            locked: { land: 'nw2', name: L('PLOT FOR SALE', 'PARCELA EN VENTA') },
             // El último llena su zona entera. sheaves: las vueltas a la pista (una ficha cada una)
             levels: [
                 { w: 7, d: 6, sheaves: 3, arena: 1, sign: 0x9a6a3a },
@@ -237,8 +239,9 @@ export const FARM = {
             crop: 'wool',
             name: L('SHEEP MEADOW', 'PRADO DE LAS OVEJAS'),
             corner: { x: 75, z: -15, center: true }, // (abajo, junto al río: donde estaba el rodeo)
-            climb: { wheat: 60, own: 6 },
-            locked: { land: 'nw2', name: L('PLOT FOR SALE', 'PARCELA EN VENTA') },
+            // Lo segundo que se abre (tras el trigo): las ovejas traen al mercader
+            climb: { wheat: 15, own: 4, growth: 1.8 },
+            locked: { after: 'wheat', name: L('JUNKYARD', 'TERRENO ABANDONADO') },
             // sheaves: ovejas del campo de tiro (un ovillo cada una)
             levels: [
                 { w: 6, d: 5, sheaves: 6, arena: 1, sign: 0x9a6a3a },

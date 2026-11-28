@@ -494,6 +494,7 @@ export class Farm {
         const col = k && k.field
             ? (k.locked ? JUNK.ground[mod(c * 7 + r * 5 + mod(c * r, 3), JUNK.ground.length)]
                 : pond && this.inPond(pond, t.c + 0.5, t.r + 0.5) ? (CROPS[pond.crop].pool ? POOL : POND)[(c + r) & 1] : pond && this.inPond(pond, t.c + 0.5, t.r + 0.5, 1) ? (CROPS[pond.crop].pool ? POOL_RIM : SAND)[(c + r) & 1] // (la laguna en el centro, o la piscina)
+                : FARMSTEAD[this.fields[k.field].crop] && this.onLane(this.fields[k.field], t.c + 0.5, t.r + 0.5) ? theme.path[mod(c * 7 + r * 3, 2)] // (la senda y el patio de la granja)
                 : CROPS[this.fields[k.field].crop].mud ? MUD[mod(c * 3 + r * 5, 3)] : CROPS[this.fields[k.field].crop].pasture || CROPS[this.fields[k.field].crop].meadow ? PASTURE[mod(c * 3 + r * 5, 3)]
                 // (el trigo grande, sobre rastrojo de paja: se lee lleno con menos tallos)
                 : this.fields[k.field].crop === 'wheat' && this.fields[k.field].level >= 2 ? STRAW[(r & 1) + 2 * mod(c * 3 + r, 2)] : theme.soil[r & 1]) // (el prado, de hierba)
@@ -1649,6 +1650,77 @@ export class Farm {
         if (v.crop === 'pumpkin') this.buildRocks(v);
         if (v.crop === 'tomato') this.buildRing(v);
         this.placeBarnyard(v);
+        if (FARMSTEAD[v.crop]) this.buildMeadow(v);
+    }
+
+    // ¿Cae en la senda del prado (de tierra, desde el patio del centro hacia delante, hasta el
+    // borde) o en su patio? En casillas de sus coordenadas de siempre
+    onLane(v, x, z) {
+        const f = v.rect, dx = x - f.cx, dz = z - f.cz, along = (dx + dz) / Math.SQRT2, side = (dz - dx) / Math.SQRT2;
+        if (Math.hypot(dx, dz) < 2.3) return true; // (el patio, donde está el cartel)
+        return along > 0 && Math.abs(side + Math.sin(along * 0.45) * 0.9) < 0.75;
+    }
+
+    // Lo que hace que el prado no sea liso: piedras con musgo, matas, corros de flores y, en los
+    // grandes, algún árbol suelto (sin pisar la granja, la senda ni el patio). Siempre igual en
+    // cada sitio (por su casilla); se rehace al crecer
+    buildMeadow(v) {
+        const f = v.rect, parts = [], obst = [];
+        if (v.meadow) for (const m of v.meadow) {
+            m.removeFromParent();
+            m.dispose();
+        }
+        const area = f.w * f.d, free = (x, z, r) => this.inField(v, x, z) && !this.onLane(v, x, z) && !this.onLane(v, x + r, z + r) && !this.onLane(v, x - r, z - r)
+            && !(v.spots || []).some((p) => Math.hypot(p.x - x, p.z - z) < p.r + r + 0.6) && !obst.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + 0.8);
+        const FLOWERS = [0xfff3d6, 0xffd23f, 0xff8ab8, 0xb87dff];
+        for (let k = 0, tries = 0; k < Math.round(area / 26) && tries < 300; tries++) {
+            const x = f.x + 1 + hash(tries, f.w, 41) * (f.w - 2), z = f.z + 1 + hash(tries, f.d, 43) * (f.d - 2), t = hash(tries, 7, 47);
+            // (el árbol, solo en los grandes y como mucho dos; si no, piedra, mata o flores)
+            const kind = t < 0.12 && area > 300 && obst.filter((o) => o.tree).length < 2 ? 'tree' : t < 0.42 ? 'rock' : t < 0.65 ? 'bush' : 'flowers';
+            const r = kind === 'tree' ? 1.4 : kind === 'flowers' ? 0.5 : 0.7;
+            if (!free(x, z, r)) continue;
+            k++;
+            const a = hash(tries, 3, 51) * 6;
+            if (kind === 'tree') {
+                parts.push({ x, z, y: 0.8, w: 0.36, h: 1.6, d: 0.36, color: 0x7a4f2a });
+                parts.push({ x, z, y: 2.0, w: 1.9, h: 1.2, d: 1.9, color: this.theme.leaves[1] });
+                parts.push({ x: x + 0.15, z: z - 0.1, y: 2.9, w: 1.2, h: 0.7, d: 1.2, color: this.theme.leaves[2] });
+            } else if (kind === 'rock') {
+                const w = 0.6 + hash(tries, 5, 53) * 0.5;
+                parts.push({ x, z, y: 0.2, w, h: 0.4, d: w * 0.8, color: 0x9a948a });
+                parts.push({ x: x + 0.12, z, y: 0.42, w: w * 0.6, h: 0.08, d: w * 0.5, color: 0x6a9a3a }); // (el musgo)
+            } else if (kind === 'bush') {
+                parts.push({ x, z, y: 0.3, w: 0.8, h: 0.6, d: 0.7, color: this.theme.leaves[0] });
+                parts.push({ x: x + 0.25, z: z + 0.2, y: 0.25, w: 0.5, h: 0.5, d: 0.5, color: this.theme.leaves[2] });
+            } else {
+                // (un corro de flores: sin contorno, para que se lean a píxel fino)
+                const c = FLOWERS[(tries * 7) % FLOWERS.length];
+                for (let i = 0; i < 5; i++) parts.push({ x: x + Math.cos(a + i * 1.3) * 0.35 * (i % 2 ? 1 : 0.5), z: z + Math.sin(a + i * 1.3) * 0.35 * (i % 2 ? 1 : 0.5), y: 0.12, w: 0.16, h: 0.16, d: 0.16, color: i === 2 ? 0xffd23f : c, flat: true });
+                continue;
+            }
+            obst.push({ x, z, r, tree: kind === 'tree' });
+        }
+        const hulled = parts.filter((p) => !p.flat), all = [...hulled, ...parts.filter((p) => p.flat)];
+        const mesh = new THREE.InstancedMesh(box(1, 1, 1), v.rockMat || (v.rockMat = toon(0xffffff)), Math.max(1, all.length)), hull = new THREE.InstancedMesh(box(1, 1, 1), outline(this.theme.outline), Math.max(1, hulled.length));
+        mesh.count = all.length;
+        hull.count = hulled.length;
+        all.forEach((p, i) => {
+            const w = stretchLocal(p.x, p.z);
+            _d.position.set(w.x, p.y, w.z);
+            _d.rotation.set(0, 0, 0);
+            _d.scale.set(p.w, p.h, p.d);
+            _d.updateMatrix();
+            mesh.setMatrixAt(i, _d.matrix);
+            mesh.setColorAt(i, _c.setHex(p.color));
+            if (i >= hulled.length) return;
+            _d.scale.set(p.w + OUTLINE * 2, p.h + OUTLINE * 2, p.d + OUTLINE * 2);
+            _d.updateMatrix();
+            hull.setMatrixAt(i, _d.matrix);
+        });
+        v.meadow = [mesh, hull];
+        v.herd.add(mesh, hull);
+        // (los animales no pasan por las piedras, las matas ni el árbol)
+        for (const o of obst) v.spots.push({ x: o.x, z: o.z, r: o.r });
     }
 
     // El rodeo: una pista grande e irregular (un óvalo con sus entrantes y salientes, como un

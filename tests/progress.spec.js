@@ -55,8 +55,8 @@ test('progresión: granero, trigo, regalos del trigo mágico, mercader, casa y p
     await page.evaluate(() => { game.state.fields.wheat.level = 4; game.updateCounts(); });
     await listen(page);
     expect(await gates()).toEqual([true, true, true, true, false, false, false]);
-    // Tomates al máximo: llama el mercader; al colgar, viene
-    await page.evaluate(() => { game.state.unlock('tomato', Date.now(), true); while (game.revealUnlocked()); game.state.fields.tomato.level = 4; game.updateCounts(); });
+    // Ovejas al máximo: llama el mercader; al colgar, viene
+    await page.evaluate(() => { game.state.unlock('wool', Date.now(), true); while (game.revealUnlocked()); game.state.fields.wool.level = 4; game.updateCounts(); });
     await expect(page.locator('#call')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('#call-btn')).toHaveText('CONTESTAR');
     for (let i = 0; i < 5; i++) await page.locator('#call-btn').click();
@@ -64,7 +64,7 @@ test('progresión: granero, trigo, regalos del trigo mágico, mercader, casa y p
     expect(await gates()).toEqual([true, true, true, true, true, false, false]);
     await expect.poll(() => page.evaluate(() => game.farm.village.byId.m0.open), { timeout: 20_000 }).toBe(true);
     // La primera venta: el trigo mágico abre la casa y las parcelas, a la venta (con su precio)
-    await page.evaluate(() => { const S = game.state; S.items.wheat = S.items.tomato = 9999; S.deliver(game.merchantClock.visit, 0); game.updateCounts(); });
+    await page.evaluate(() => { const S = game.state; S.items.wheat = S.items.wool = S.items.tomato = 9999; S.deliver(game.merchantClock.visit, 0); game.updateCounts(); });
     await listen(page);
     expect(await gates()).toEqual([true, true, true, true, true, true, true]);
     await expect(page.locator('#sign-truffle')).toHaveClass(/for-sale/); // (la pocilga, donde estaba la casa)

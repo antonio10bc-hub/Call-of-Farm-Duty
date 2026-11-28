@@ -20,7 +20,7 @@ const KEY = 'cofd.farm.v4';
 // guardaron con las cifras de antes). 3: niveles del granero (las partidas de antes, que ya
 // tenían granada y misil Predator, empiezan con el granero en el nivel 2). 4: niveles de la
 // casa (las de antes, con la casa ya arreglada, empiezan en el nivel 1)
-const REV = 6;
+const REV = 7;
 const BARN = FARM.barn.levels;
 const HOUSE = FARM.house.levels;
 const OLD_KEYS = ['cofd.farm.v3', 'cofd.farm.v2']; // v3: un solo campo de trigo
@@ -106,7 +106,7 @@ export class FarmState {
                 if (d.arsenal) {
                     // (las partidas de antes: las clases que ya tenían abiertas)
                     if (Array.isArray(d.arsenal.classOwned)) this.arsenal.classOwned = [0, ...d.arsenal.classOwned.filter((i) => i > 0 && i < CLASSES.length)];
-                    else this.arsenal.classOwned = [0, 1, 2, ...(d.fields && d.fields.tomato && d.fields.tomato.unlocked ? [3] : []), ...((d.items && d.items.gold) || (d.lands && Object.values(d.lands).some(Boolean)) ? [4] : [])];
+                    else this.arsenal.classOwned = [0, 1, 2, ...(d.fields && ((d.fields.tomato && d.fields.tomato.unlocked) || (d.fields.wool && d.fields.wool.unlocked)) ? [3] : []), ...((d.items && d.items.gold) || (d.lands && Object.values(d.lands).some(Boolean)) ? [4] : [])];
                     if (Array.isArray(d.arsenal.owned)) this.arsenal.owned = d.arsenal.owned.filter((k) => { const [kind, id] = k.split(':'); return ARSENAL[kind] && ARSENAL[kind].some((x) => x.id === id); });
                     this.arsenal.wishes = d.arsenal.wishes | 0; // (las monedas echadas al pozo)
                     // Las clases (las partidas de antes: su fusil pasa a la clase 1)
@@ -169,10 +169,18 @@ export class FarmState {
                     // (la seda pasó a ser el rodeo: lo que quedaba por recoger, como mucho las vueltas de su nivel)
                     if (id === 'tomato') f.left = Math.min(f.left, this.sheaves(id));
                 }
+                // (rev 7: las ovejas pasan a ser lo segundo que se abre, tras el trigo, y el rodeo se
+                // compra, en la parcela nw2. Quien ya tenía el rodeo se queda con su parcela y con
+                // las ovejas abiertas; sus tareas en la historia ya estaban hechas)
+                if ((d.rev | 0) < 7 && this.fields.tomato.unlocked) {
+                    this.lands.nw2 = true;
+                    const w = this.fields.wool;
+                    if (!w.unlocked) Object.assign(w, { unlocked: true, plantedAt: Date.now() - growMs('wool'), left: this.sheaves('wool') }); // (sin guardar a medio cargar)
+                }
                 // La historia (las partidas de antes: lo que ya habrían visto, por cómo van)
                 if (d.story && typeof d.story === 'object') for (const k of STORY) this.story[k] = !!d.story[k];
                 else {
-                    const w = this.fields.wheat, t = this.fields.tomato, met = t.unlocked && this.maxed('tomato');
+                    const w = this.fields.wheat, t = this.fields.wool, met = t.unlocked && this.maxed('wool');
                     Object.assign(this.story, { crop: w.unlocked && w.level >= 1, alien: w.unlocked && w.level >= 2, box: w.unlocked && this.maxed('wheat'), merchant: met, sold: met, house: met });
                 }
                 return;
@@ -713,7 +721,7 @@ export class FarmState {
             case 'barn': return this.barn.open;
             case 'grenades': return !!S.crop;
             case 'aliens': return !!S.alien;
-            case 'ufos': return !!S.alien && this.fields.tomato.unlocked;
+            case 'ufos': return !!S.alien && this.fields.wool.unlocked;
             case 'box': return !!S.box;
             case 'merchant': return !!S.merchant;
             case 'house': case 'lands': return !!S.house;

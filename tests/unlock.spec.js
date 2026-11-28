@@ -1,11 +1,11 @@
-// Pruebas de desbloquear terrenos disparando al barril (trigo y tomates).
+// Pruebas de desbloquear terrenos disparando al barril (trigo y ovejas) y de las parcelas en venta.
 const { test, expect, aimAndShoot, focusField, openFarm, watchErrors } = require('./helpers');
 
 test('lo primero: el trigo es un terreno con chatarra y se desbloquea disparando al barril', { tag: '@smoke' }, async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?test');
     await expect(page.locator('#sign-wheat')).toHaveText('¡DESBLOQUEAR!', { timeout: 30_000 });
-    await expect(page.locator('#sign-tomato')).toHaveText('BLOQUEADO');
+    await expect(page.locator('#sign-wool')).toHaveText('BLOQUEADO');
     await expect(page.locator('#bubbles .field-sign.ready')).toHaveCount(0);
     expect(await page.evaluate(() => game.farm.fields.wheat.locked)).toBe(true);
     await focusField(page, 'wheat');
@@ -37,35 +37,36 @@ test('el montón con el barril cambia de sitio en cada desbloqueo', { tag: '@ful
     expect(new Set(spots).size).toBeGreaterThan(1);
 });
 
-test('rodeo: con el trigo al máximo se desbloquea disparando al barril; luego se corre y se mejora con trigo y fichas', { tag: '@full' }, async ({ page }) => {
+test('ovejas: con el trigo al máximo se desbloquean disparando al barril; el rodeo se corre y se mejora con trigo y fichas', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await openFarm(page);
-    await expect(page.locator('#sign-tomato')).toBeVisible({ timeout: 60_000 });
-    // Bloqueado mientras el trigo no está al máximo (la cámara, a su zona: empieza en el trigo)
-    await expect(page.locator('#sign-tomato')).toHaveText('BLOQUEADO');
-    await page.evaluate(() => { game.rig.focus(105, 45); game.rig.snap(); });
-    await focusField(page, 'tomato');
-    await page.locator('#sign-tomato').click();
+    await expect(page.locator('#sign-wool')).toBeVisible({ timeout: 60_000 });
+    // Bloqueadas mientras el trigo no está al máximo (lo segundo que se abre: las ovejas)
+    await expect(page.locator('#sign-wool')).toHaveText('BLOQUEADO');
+    await focusField(page, 'wool');
+    await page.locator('#sign-wool').click();
     await expect(page.locator('#panel-title')).toHaveText('TERRENO ABANDONADO');
     await expect(page.locator('#panel-action')).toBeHidden();
     await page.evaluate(() => { for (let i = 0; i < 4; i++) { game.state.wheat = 1e4; game.upgradeField('wheat'); } game.state.wheat = 0; game.select(null); });
     expect(await page.evaluate(() => game.state.maxed('wheat'))).toBe(true);
-    await expect(page.locator('#sign-tomato')).toHaveText('¡DESBLOQUEAR!');
+    await expect(page.locator('#sign-wool')).toHaveText('¡DESBLOQUEAR!');
     // El cartel lleva directo al campo de tiro del desbloqueo: una torre, chatarra y el barril
-    // (la cámara, hacia los tomates: tras mejorar el trigo se queda en el trigo)
-    await page.evaluate(() => { game.rig.focus(105, 45); game.rig.snap(); });
-    await focusField(page, 'tomato');
-    await page.locator('#sign-tomato').click();
+    await focusField(page, 'wool');
+    await page.locator('#sign-wool').click();
     await expect.poll(() => page.evaluate(() => game.mode)).toBe('snipe');
     expect(await page.evaluate(() => game.sniper.unlocking && !!game.sniper.field.barrel)).toBe(true);
     await expect(page.locator('#btn-next')).toBeHidden();
     // Desde lejos, con la mira asentada, al barril
     await aimAndShoot(page, 'game.sniper.field.barrel');
     await expect.poll(() => page.evaluate(() => game.sniper.field.exploded)).toBe(true);
-    expect(await page.evaluate(() => game.state.fields.tomato.unlocked)).toBe(true);
-    // Sale sola al mapa: el terreno ya está limpio, con tomates listos para recoger
+    expect(await page.evaluate(() => game.state.fields.wool.unlocked)).toBe(true);
+    // Sale sola al mapa: el prado ya está limpio, con sus ovejas
     await expect.poll(() => page.evaluate(() => game.mode), { timeout: 20_000 }).toBe('farm');
-    expect(await page.evaluate(() => game.farm.fields.tomato.locked)).toBe(false);
+    expect(await page.evaluate(() => game.farm.fields.wool.locked)).toBe(false);
+    await expect(page.locator('#sign-wool')).toHaveText('NV.1');
+    // El rodeo se compra (aquí, a la fuerza)
+    expect(await page.evaluate(() => game.state.canUnlock('tomato'))).toBe(false);
+    await page.evaluate(() => { game.state.unlock('tomato', Date.now(), true); while (game.revealUnlocked()); game.updateCounts(); });
     await expect(page.locator('#sign-tomato')).toHaveText('NV.1');
     await expect(page.locator('#farm-tomato')).toBeVisible();
     // Al rodeo: a caballo, con sus vueltas por dar; al cruzar la meta, una ficha
@@ -79,7 +80,7 @@ test('rodeo: con el trigo al máximo se desbloquea disparando al barril; luego s
     await page.locator('#btn-home').click();
     await expect.poll(() => page.evaluate(() => game.mode)).toBe('farm');
     // La mejora pide trigo y fichas de caballo
-    await page.evaluate(() => { game.state.items.wheat = 15; game.state.items.tomato = 1; game.select({ field: 'tomato' }); });
+    await page.evaluate(() => { game.state.items.wheat = 60; game.state.items.tomato = 1; game.select({ field: 'tomato' }); });
     await expect(page.locator('#panel-upgrade')).toBeDisabled();
     await page.evaluate(() => { game.state.items.tomato = 2; });
     await expect(page.locator('#panel-upgrade')).toBeEnabled();

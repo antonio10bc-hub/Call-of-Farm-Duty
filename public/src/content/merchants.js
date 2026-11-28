@@ -16,7 +16,7 @@ import { MERCHANT } from './merchant.js';
 //   pay       lo que multiplica el oro de sus encargos
 export const FAV_PAY = 1.25;
 export const MERCHANTS = [
-    { id: 'm0', name: L('THE MERCHANT', 'EL MERCADER'), fav: 'tomato', vehicle: 'car', len: 4.9, skin: 0x7dff4a, coat: 0x8a6a4a, hat: 0x4a3a2a, angle: 30, slot: 360, p: 0.7, stay: 240, pay: 1,
+    { id: 'm0', name: L('THE MERCHANT', 'EL MERCADER'), fav: 'wool', vehicle: 'car', len: 4.9, skin: 0x7dff4a, coat: 0x8a6a4a, hat: 0x4a3a2a, angle: 30, slot: 360, p: 0.7, stay: 240, pay: 1,
         intro: L('I CAME BY CAR. A NORMAL CAR. RED. HUMAN.', 'HE VENIDO EN COCHE. UN COCHE NORMAL. ROJO. HUMANO.') },
     { id: 'm1', name: L('THE BUS DRIVER', 'EL DEL AUTOBÚS'), fav: 'wheat', vehicle: 'bus', len: 7.4, skin: 0xb87dff, coat: 0x3a5a8a, hat: 0x2a3a5a, angle: 100, slot: 420, p: 0.55, stay: 210, pay: 1,
         intro: L('ALL ABOARD! ER... I MEAN, HELLO. I DRIVE A BUS. FOR HUMANS.', '¡VIAJEROS AL TREN! DIGO... HOLA. CONDUZCO UN AUTOBÚS. DE HUMANOS.') },

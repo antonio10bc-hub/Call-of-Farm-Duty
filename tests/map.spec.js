@@ -353,13 +353,13 @@ test('pueblo de los mercaderes: el cráter y los surcos limpios, el resto bosque
 test('vida de los mercaderes (con DEBUG): confianza por niveles, racha con regalo, ánimo, su favorito, su tienda y el pueblo que crece', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await openFarm(page);
-    await page.evaluate(() => { game.state.unlock('tomato', Date.now(), true); while (game.revealUnlocked()); game.state.story.merchant = true; game.clocks.m0.force = 'here'; });
+    await page.evaluate(() => { game.state.unlock('wool', Date.now(), true); while (game.revealUnlocked()); game.state.story.merchant = true; game.clocks.m0.force = 'here'; });
     await expect.poll(() => page.evaluate(() => game.farm.village.byId.m0.open), { timeout: 60_000 }).toBe(true);
     const tap = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
     const camp = () => page.evaluate(() => { const v = game.farm.village.byId.m0, M = game.state.merchants.m0; return { lv: game.state.trustOf('m0'), shown: v.stall.levels.map((g) => g.visible), mood: M.mood, streak: M.streak, kinds: M.orders.map((o) => o.kind || ''), crops: M.orders.map((o) => o.crop) }; });
-    // Nivel 1: solo la mesa; encargos sencillos, el primero de su favorito (tomates)
+    // Nivel 1: solo la mesa; encargos sencillos, el primero de su favorito (lana)
     expect(await camp()).toMatchObject({ lv: 1, shown: [false, false, false, false], kinds: ['', '', ''] });
-    expect((await camp()).crops[0]).toBe('tomato');
+    expect((await camp()).crops[0]).toBe('wool');
     // Paso a paso hasta el 5: el puesto crece y aparecen urgente, combinado y especial
     for (let k = 0; k < 4; k++) await page.evaluate(() => document.querySelector('#dbg-trust-row .ks-step[data-d="1"]').click());
     const top = await camp();
@@ -410,7 +410,7 @@ test('vida de los mercaderes (con DEBUG): confianza por niveles, racha con regal
 test('pueblo de los mercaderes: día de mercado, exclusivo de la nave madre, nivel del pueblo, logros, habitantes, celos y lo que piden', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await openFarm(page);
-    await page.evaluate(() => { game.state.unlock('tomato', Date.now(), true); while (game.revealUnlocked()); game.state.story.merchant = true; game.updateCounts(); });
+    await page.evaluate(() => { game.state.unlock('wool', Date.now(), true); while (game.revealUnlocked()); game.state.story.merchant = true; game.updateCounts(); });
     const tap = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
     // Día de mercado (DEBUG): vienen todos, con farolillos, y sus encargos pagan más
     await page.evaluate(() => { for (const c of Object.values(game.clocks)) c.force = null; });

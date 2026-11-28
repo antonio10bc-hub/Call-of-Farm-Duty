@@ -43,7 +43,7 @@ test('prólogo: a mano, el trigo mágico, el espacio, la torre, la cinemática y
     expect(await page.evaluate(() => game.dayNight ? game.dayNight.k : 0)).toBe(0);
     expect(await page.evaluate(() => [game.state.prologue, game.state.items.wheat, Object.values(game.state.fields).some((f) => f.unlocked)])).toEqual([true, 0, false]);
     // El trigo mágico te deja su viejo granero: ya está abierto y solo queda limpiar el trigo
-    expect(await page.evaluate(() => [game.state.barn.open, game.farm.byId.barn.root.visible, game.state.canUnlock('wheat'), game.state.canUnlock('tomato')])).toEqual([true, true, true, false]);
+    expect(await page.evaluate(() => [game.state.barn.open, game.farm.byId.barn.root.visible, game.state.canUnlock('wheat'), game.state.canUnlock('wool')])).toEqual([true, true, true, false]);
     // Las zonas bloqueadas dejan ver lo que tendrán
     expect(await page.evaluate(() => game.farm.hints.reduce((n, e) => n + e.positions.filter((p) => !p.hide).length, 0))).toBeGreaterThan(20);
     // Ya visto: no vuelve a salir

@@ -85,7 +85,7 @@ test('debug: DESBLOQUEAR TODO limpia todos los terrenos sin requisitos', { tag: 
     const errors = watchErrors(page);
     await page.goto('/?test');
     await expect(page.locator('#sign-wheat')).toHaveText('¡DESBLOQUEAR!', { timeout: 30_000 });
-    await expect(page.locator('#sign-tomato')).toHaveText('BLOQUEADO');
+    await expect(page.locator('#sign-wool')).toHaveText('BLOQUEADO');
     await page.locator('#btn-debug').click();
     await tab(page, 'PARTIDA');
     await page.locator('#btn-unlock-all').click();
