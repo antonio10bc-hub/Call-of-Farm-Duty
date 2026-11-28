@@ -56,10 +56,11 @@ const SPRITES = {
         rows: ['.K..K..K.', 'KYKKWKKYK', 'KYYKYKYYK', '.KYYYYYK.', '..KYYOK..', '..KRRRK..', '..KYYOK..', '.KYOYOYK.', 'KYOKYKOYK', 'KKK.K.KKK'],
         pal: { K: INK, Y: '#ffd23f', O: '#e6a400', W: '#fff4b0', R: '#ff3e5e' },
     },
-    // Ficha de caballo: de latón, con su herradura grabada (el contador del rodeo)
+    // Ficha de caballo: de latón, con una cabeza de caballo de perfil (mirando a la izquierda, con
+    // sus orejas, el ojo, el ollar y la crin) grabada en marrón (el contador del rodeo)
     tomato: {
-        rows: ['...KKKK...', '.KKYYYYKK.', '.KYLYYYOK.', 'KYLHYYHOYK', 'KYLHYYHOYK', 'KYYHYYHOYK', 'KYYHHHHOOK', '.KYYYYOOK.', '.KKOOOOKK.', '...KKKK...'],
-        pal: { K: INK, Y: '#ffd23f', L: '#fff3a0', O: '#d9a42e', H: '#8a5a2e' },
+        rows: ['....KKKK....', '..KKYYYYKK..', '.KYLYHYHYOK.', '.KLYHHHHMOK.', 'KYLHHEHHMMOK', 'KYHHHHHHHMOK', 'KHHHHYHHHMOK', 'KHNHYYYHHMOK', '.KHYYYYHHMK.', '.KYYYYYHHMK.', '..KKOOHHMK..', '....KKKK....'],
+        pal: { K: INK, Y: '#ffd23f', L: '#fff3a0', O: '#d9a42e', H: '#8a5a2e', M: '#4a2a16', N: '#2a1a0e', E: '#fff3d6' },
     },
     // Barril rojo (desbloqueo) y candado (terreno bloqueado)
     barrel: {
