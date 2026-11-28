@@ -2,8 +2,8 @@ import { groundAt, isWater, regionAt } from '../world/valley.js';
 import { damp } from '../core/math.js';
 
 // Paseo en primera persona por el valle (experimental): WASD anda, ratón mira, Mayús corre,
-// espacio salta. Coge la cámara de la granja y la deja donde estaba al salir.
-const EYE = 1.6, WALK = 5, RUN = 10, GRAV = 22, JUMP = 7.5;
+// espacio salta (y en el aire, otra vez: un doble salto muy alto). Coge la cámara de la granja y la deja donde estaba al salir.
+const EYE = 1.6, WALK = 5, RUN = 10, GRAV = 22, JUMP = 8.5, JUMP2 = 15; // (JUMP2: el doble salto, en el aire)
 
 export class Walk {
     constructor() {
@@ -12,12 +12,14 @@ export class Walk {
         this.pitch = 0;
         this.x = 0; this.z = 0; this.y = 0; this.vy = 0;
         this.bob = 0;
+        this.jumps = 0; // (saltos dados desde que tocó el suelo: el segundo es el doble)
+        this.held = false; // (el espacio, pulsado: cada salto, con una pulsación nueva)
     }
 
     start(x, z, yaw) {
         this.on = true;
         this.x = x; this.z = z;
-        this.y = groundAt(x, z); this.vy = 0;
+        this.y = groundAt(x, z); this.vy = 0; this.jumps = 0; this.held = true;
         this.yaw = yaw; this.pitch = 0;
     }
 
@@ -44,7 +46,11 @@ export class Walk {
         if (this.free(this.x, nz)) this.z = nz;
 
         const g = groundAt(this.x, this.z), grounded = this.y <= g + 0.01;
-        if (grounded && keys.has(' ')) this.vy = JUMP;
+        const press = keys.has(' ') && !this.held;
+        this.held = keys.has(' ');
+        if (grounded && this.vy <= 0) this.jumps = 0;
+        if (press && grounded) { this.vy = JUMP; this.jumps = 1; }
+        else if (press && this.jumps < 2) { this.vy = JUMP2; this.jumps = 2; } // (el doble salto: muy alto)
         this.vy -= GRAV * dt;
         this.y += this.vy * dt;
         // Sube escalones al momento y baja con suavidad
