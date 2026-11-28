@@ -120,12 +120,12 @@ const lakeE = (u, v) => {
 export const REGIONS = [
     { place: 'farm', seeds: [[72, 86]] },      // el granero y su recinto (avión, armería, la nuclear)
     { place: 'wheatP', seeds: [[44, 114]] },   // el trigo, en su zona
-    { place: 'tomatoP', seeds: [[98, 114]] },  // los tomates, en la suya
+    { place: 'tomatoP', seeds: [[6, 42], [8, 66]] }, // el rodeo de los caballos: la otra mitad de la orilla alta, a la izquierda (las dos, de tamaño parecido)
     { place: 'house', seeds: [[60, 62]] },
     { place: 'merchant', seeds: [[118, 38], [124, 60], [138, 56]], h: 7.8 }, // los mercaderes: el bosque alto y la parte de arriba de la margen este, todo a la altura del bosque
     { place: 'well', seeds: [[49, 73]], from: 'nw', hFrom: 'nw', hUp: 2 * STEP, top: { up: 4 * STEP, r: 5.2 } },          // el pozo de los deseos: la esquina de las vacas junto al granero
     { place: 'nw', seeds: [[40, 50], [38, 70]] }, // la orilla alta: prado de vacas (a la derecha, junto al lago)
-    { place: 'nw2', seeds: [[6, 42], [8, 66]] },  // ... y su otra mitad, a la izquierda: ovejas (las dos, de tamaño parecido)
+    { place: 'nw2', seeds: [[98, 114]] },      // las ovejas, abajo junto al río (donde estaba el rodeo)
     { place: 'west', seeds: [[34, 96]] },      // la cañada, debajo de las dos: gallinas (más pequeña)
     { place: 'west2', seeds: [[8, 108]] },    // ... y su otra mitad: calabazas
     { place: 'east', seeds: [[56, 138]] },     // la de abajo, en tres: maíz en la de en medio

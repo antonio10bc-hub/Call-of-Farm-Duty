@@ -34,7 +34,7 @@ export const FARM = {
         // (el desagüe del lago, a la derecha de los cerdos: la laguna del pescador)
         { id: 'south', rect: [0, 30, 30, 60], sale: true, field: 'fish', name: L('FISHING POND', 'LAGUNA DEL PESCADOR') },
         { id: 'se', rect: [30, 30, 60, 60], soon: true },
-        // Las otras mitades de la orilla alta (la de las ovejas), la cañada y la parcela de abajo
+        // Las otras mitades de la cañada y la parcela de abajo, y el prado de las ovejas (junto al río)
         { id: 'nw2', rect: [60, -30, 90, 0], sale: true, field: 'wool', name: L('SHEEP MEADOW', 'PRADO DE LAS OVEJAS') },
         { id: 'west2', rect: [60, 0, 90, 30], sale: true, field: 'honey', name: L('APIARY', 'COLMENAR') },
         // La de la casa (aparcada de momento, la casa personalizable: ver house.hidden) es ahora la
@@ -236,7 +236,7 @@ export const FARM = {
             id: 'wool',
             crop: 'wool',
             name: L('SHEEP MEADOW', 'PRADO DE LAS OVEJAS'),
-            corner: { x: 75, z: -15, center: true }, // (a la izquierda de las vacas, en la orilla alta)
+            corner: { x: 75, z: -15, center: true }, // (abajo, junto al río: donde estaba el rodeo)
             climb: { wheat: 60, own: 6 },
             locked: { land: 'nw2', name: L('PLOT FOR SALE', 'PARCELA EN VENTA') },
             // sheaves: ovejas del campo de tiro (un ovillo cada una)
