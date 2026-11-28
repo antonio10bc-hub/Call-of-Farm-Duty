@@ -104,7 +104,7 @@ function footAt(M, x, z, ry, id, round = false) {
 }
 
 // ---------- Las casas de los barrios ----------
-const WALLS = [0xf3e6c4, 0xe8c8a0, 0xc8dce8, 0xe0b8c8, 0xd8e0b0, 0xf0d0a0, 0xfff3d6], ROOFS = [0xc8402e, 0x3a6ab8, 0x5a8a3a, 0x8a4a8a, 0xd88a2a, 0x4a4a52];
+const WALLS = [0xf3e6c4, 0xe8c8a0, 0xc8dce8, 0xe0b8c8, 0xd8e0b0, 0xf0d0a0, 0xfff3d6], ROOFS = [0xc8402e, 0x3a6ab8, 0x9a4a2a, 0x8a4a8a, 0xd88a2a, 0x4a4a52]; // (sin tejados verdes: desde arriba se confundían con las copas de los árboles)
 const HOUSES = {
     // Chalet: casa sola de una o dos plantas, con tejado a dos aguas, a cuatro, plano o de cabaña,
     // porche, chimenea y su ventana
