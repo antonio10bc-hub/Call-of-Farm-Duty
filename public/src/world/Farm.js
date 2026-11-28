@@ -37,6 +37,19 @@ const RODEO_LAYOUT = [
     { side: 0, t: -7.0, out: 0 },   // el corral con su abrevadero
 ];
 const RODEO_SIDES = [(5 * Math.PI) / 4, -Math.PI / 4, Math.PI / 4];
+// La forma de la pista: lo que se aleja o se acerca al centro en cada ángulo (siempre suave)
+const RING_SHAPE = (a) => 1 + 0.12 * Math.sin(2 * a + 0.9) + 0.1 * Math.sin(3 * a + 2.1) + 0.04 * Math.sin(5 * a + 0.4);
+// Los prados de vacas, ovejas y gallinas, como una granja de verdad: todo junto en el centro de su
+// parcela (alrededor de un patio, donde está el cartel), con el edificio grande al fondo, lo alto
+// (silo, molino) detrás a un lado para no tapar nada, los montones junto a la puerta, el corral a
+// un lado y el comedero delante; los animales pastan alrededor. En casillas del mundo y en
+// pantalla (x a la derecha, y hacia abajo), en el orden de BARNYARD de cada uno (FARMSTEAD)
+const YARD_SPOTS = { F: [2.2, 4.0], S: [4.6, -3.8], M: [-1.4, -4.8], B: [-7.0, -3.4], L: [-5.4, -0.2], R: [6.6, 1.2], FL: [-3.6, 4.6] };
+const FARMSTEAD = {
+    wool: ['F', 'S', 'R', 'M', 'L', 'B', 'FL'],
+    milk: ['F', 'S', 'M', 'B', 'L', 'R', 'FL'],
+    egg: ['F', 'S', 'B', 'M', 'L', 'R', 'FL'],
+};
 import { reachAt, FARM, TURRETS, PLACES, toWorld, worldToPlace, inShapeOf, inFieldShape, stretchLocal, floorPlace, worldRect, worldToLocal } from '../content/farm.js';
 
 const _d = new THREE.Object3D();
@@ -1638,8 +1651,8 @@ export class Farm {
         this.placeBarnyard(v);
     }
 
-    // El rodeo: una pista casi redonda en el centro del prado (sin llegar a sus bordes, para que se
-    // vea entera), de tierra, con su valla blanca por dentro y por fuera y unas cuantas vallas de
+    // El rodeo: una pista grande e irregular (un óvalo con sus entrantes y salientes, como un
+    // circuito de campo) en el centro del prado (sin llegar a sus bordes, para que se vea entera), de tierra, con su valla blanca por dentro y por fuera y unas cuantas vallas de
     // salto atravesadas; los caballos dan vueltas por ella (cada uno por su calle) y saltan las
     // vallas. Va en las coordenadas de la parcela pero medida en el mundo (la parcela se estira):
     // así se ve redonda. Se rehace al crecer
@@ -1652,15 +1665,15 @@ export class Farm {
         // (cuánto se estira la parcela en su centro: casillas del mundo por casilla suya)
         const c0 = stretchLocal(f.cx, f.cz), cx1 = stretchLocal(f.cx + 1, f.cz), cz1 = stretchLocal(f.cx, f.cz + 1);
         const kx = Math.hypot(cx1.x - c0.x, cx1.z - c0.z), kz = Math.hypot(cz1.x - c0.x, cz1.z - c0.z);
-        const R = Math.max(1.4, (Math.min(f.w * kx, f.d * kz) / 2) * 0.4), rx = R * 1.08, rz = R * 0.94;
-        const n = Math.max(20, Math.round(R * 5)), nh = R > 7 ? 4 : 3;
+        const R = Math.max(1.4, (Math.min(f.w * kx, f.d * kz) / 2) * 0.52), rx = R * 1.12, rz = R * 0.92;
+        const n = Math.max(24, Math.round(R * 7)), nh = R > 7 ? 4 : 3;
         // (la pista, algo hacia delante: al fondo, sitio para la fila de establos)
-        const back = (Math.min(f.w * kx, f.d * kz) / 2) * 0.32, ox = c0.x, oz = c0.z;
+        const back = (Math.min(f.w * kx, f.d * kz) / 2) * 0.28, ox = c0.x, oz = c0.z;
         c0.x += Math.cos(Math.PI / 4) * back;
         c0.z += Math.sin(Math.PI / 4) * back;
-        v.track = { cx: c0.x, cz: c0.z, ox, oz, rx, rz, kx, kz, hw: Math.min(0.95, R * 0.28), hurdles: Array.from({ length: nh }, (_, k) => ((k + 0.5) / nh) * Math.PI * 2) };
+        v.track = { cx: c0.x, cz: c0.z, ox, oz, rx, rz, kx, kz, m: RING_SHAPE, hw: Math.min(0.95, R * 0.28), hurdles: Array.from({ length: nh }, (_, k) => ((k + 0.5) / nh) * Math.PI * 2) };
         // (en el mundo, alrededor del centro de la parcela: el estiramiento no la deforma)
-        const pt = (a, side) => ({ x: c0.x + Math.cos(a) * (rx + side), z: c0.z + Math.sin(a) * (rz + side) });
+        const pt = (a, side) => ({ x: c0.x + Math.cos(a) * (rx * RING_SHAPE(a) + side), z: c0.z + Math.sin(a) * (rz * RING_SHAPE(a) + side) });
         const hw = Math.min(0.95, R * 0.28); // (media anchura de la pista: en las pequeñas, más estrecha)
         for (const side of [-hw, hw]) for (let i = 0; i < n; i++) {
             const p = pt((i / n) * Math.PI * 2, side), q = pt(((i + 1) / n) * Math.PI * 2, side);
@@ -1708,7 +1721,7 @@ export class Farm {
         const f = v.rect, T = v.track;
         if (!T) return;
         for (const s of v.plants) {
-            const rx = T.rx + s.lane, rz = T.rz + s.lane, speed = (1.4 + Math.min(1, p) * 1.4) * s.sp;
+            const m = T.m(s.a), rx = T.rx * m + s.lane, rz = T.rz * m + s.lane, speed = (1.4 + Math.min(1, p) * 1.4) * s.sp;
             s.a = (s.a + (speed * dt) / Math.hypot(rx * Math.sin(s.a), rz * Math.cos(s.a))) % (Math.PI * 2);
             let air = 0;
             for (const h of T.hurdles) {
@@ -1835,14 +1848,25 @@ export class Farm {
                 x += (f.cx - x) * 0.25;
                 z += (f.cz - z) * 0.25;
             }
-            const at = stretchLocal(x, z);
+            let at = stretchLocal(x, z);
+            // (los prados de la granja: cada pieza en su sitio del patio, alrededor del centro)
+            const Y = FARMSTEAD[v.crop] && YARD_SPOTS[FARMSTEAD[v.crop][i]];
+            if (Y) {
+                // (si el campo aún es pequeño y no cabe, se arrima al centro)
+                const c0 = stretchLocal(f.cx, f.cz);
+                let dx = (Y[0] + Y[1]) / Math.SQRT2, dz = (Y[1] - Y[0]) / Math.SQRT2;
+                for (let k = 0; k < 6 && !this.inField(v, f.cx + dx / kx, f.cz + dz / kz); k++) { dx *= 0.8; dz *= 0.8; }
+                at = { x: c0.x + dx, z: c0.z + dz };
+                x = f.cx + dx / kx;
+                z = f.cz + dz / kz;
+            }
             // (el rodeo: cada pieza en su sitio del rancho, mirando a la pista, sin pisarla ni
             // salirse del prado; si no cabe, no sale)
             const T = v.track;
             let fits = true, ry = 0;
             if (T) {
                 const L = RODEO_LAYOUT[i % RODEO_LAYOUT.length], th = RODEO_SIDES[L.side], R = b.def.r * 1.45;
-                const ux = Math.cos(th), uz = Math.sin(th), ring = Math.hypot(T.rx * ux, T.rz * uz) + T.hw;
+                const ux = Math.cos(th), uz = Math.sin(th), ring = Math.hypot(T.rx * ux, T.rz * uz) * T.m(th) + T.hw;
                 const d = ring + 0.8 + R + L.out;
                 at.x = T.cx + ux * d - uz * L.t;
                 at.z = T.cz + uz * d + ux * L.t;

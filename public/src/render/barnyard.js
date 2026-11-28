@@ -195,7 +195,7 @@ export const BARNYARD = {
         } },
         { lv: 4, r: 2.1, build: (m, g) => shed(m, g, 3.4, 2.0, 1.4, 0xd8c8a8, 0x5a6a7a) }, // el esquiladero
         { lv: 4, r: 0.9, build: (m, g) => { for (const [x, y, z] of [[0, 0, 0], [0.55, 0, 0.1], [0.25, 0.5, 0.05]]) m.part(g, 0.5, 0.5, 0.5, 0xfaf6ec, x, y + 0.25, z); } },
-        { lv: 5, r: 1.3, at: [10.5, 5.2], build: (m, g) => windmill(m, g) }, // (a un lado: es alto y taparía el esquiladero)
+        { lv: 5, r: 1.3, build: (m, g) => windmill(m, g) }, // (detrás, a un lado: es alto y taparía el esquiladero)
         { lv: 5, r: 1.6, build: (m, g) => { fence(m, g, -1.4, 0, 1.4, 0); bales(m, g, [[0, 0, 0.6, 0]]); } },
     ],
     // La laguna del pescador: su cabaña desde el principio; luego el muelle con la barca, el
