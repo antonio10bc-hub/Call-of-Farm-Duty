@@ -9,7 +9,7 @@ const WOOD = 0x9a6a3a, WOOD2 = 0x7a4f2a, DARK = 0x5a3a22, STONE = 0x9a948a, STON
 const GLASS = 0x9fdcff, CREAM = 0xfff3d6, INK = 0x2a1a0e, RED = 0xd8402e, GOLD = 0xffd23f, GOLD2 = 0xd8a830;
 const GREENS = [0x4caf3c, 0x3d9a34, 0x5ab83f, 0x2f8a2c];
 const ALIEN = [0xb87dff, 0x5af0ff, 0x7dff4a, 0xff7ae0];
-const pick = (list, v) => list[((v % list.length) + list.length) % list.length];
+const pick = (list, v) => list[((Math.round(v) % list.length) + list.length) % list.length]; // (redondeado: con un índice con decimales no hay color y la pieza sale blanca)
 const sin = Math.sin;
 
 // (una caja girada: la mitad de cosas son tablas o techos inclinados)
