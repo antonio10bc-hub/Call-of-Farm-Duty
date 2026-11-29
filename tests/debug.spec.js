@@ -1,7 +1,7 @@
 // Pruebas de el menú DEBUG y borrar el progreso.
 const { test, expect, enterField, openFarm, shootNext, watchErrors } = require('./helpers');
 
-// En el móvil el debug va por pestañas (una columna cada vez): abre la de ese título
+// El debug va por pestañas (un apartado cada vez): abre la de ese título
 const tab = (page, name) => page.locator('.debug-tab', { hasText: new RegExp(`^${name}$`) }).click();
 
 test('ajustes: borrar el progreso pide confirmación y deja la granja como al empezar', { tag: '@full' }, async ({ page }) => {
@@ -18,7 +18,7 @@ test('ajustes: borrar el progreso pide confirmación y deja la granja como al em
         b.click();
         return [b.textContent, game.state.fields.wheat.level];
     });
-    expect(armed).toEqual(['¿SEGURO? TOCA OTRA VEZ', 1]);
+    expect(armed).toEqual(['¿SEGURO? HAZ CLIC OTRA VEZ', 1]);
     // El segundo toque borra y recarga la página: se espera a la recarga
     await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.getElementById('btn-reset').click())]);
     await expect.poll(() => page.evaluate(() => window.game && [game.state.fields.wheat.level, game.state.wheat])).toEqual([0, 0]);
@@ -48,6 +48,7 @@ test('debug: con COSTES 0 se mejora sin gastar nada', { tag: '@full' }, async ({
 test('debug: se elige cuántas bajas pide cada racha', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await enterField(page);
+    await page.evaluate(() => document.exitPointerLock()); // (con el ratón bloqueado no se pulsa nada: Esc)
     await page.locator('#btn-home').click();
     await expect.poll(() => page.evaluate(() => game.mode)).toBe('farm');
     await page.locator('#btn-debug').click();

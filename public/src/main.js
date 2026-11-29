@@ -34,7 +34,6 @@ import { Sfx } from './core/Audio.js';
 import { Music } from './core/Music.js';
 import { Settings } from './core/Settings.js';
 import { L, applyHtmlTexts, switchLang } from './core/I18n.js';
-import { vibrate } from './core/Haptics.js';
 import { clamp } from './core/math.js';
 import { Sky } from './render/Sky.js';
 
@@ -229,7 +228,6 @@ const sniper = new Sniper(THEME, {
             const k = KILLSTREAKS.find((r) => r.id === reward);
             medal(`${k.at} · ${k.name}`, k.track === 'alien' ? 'reward alien' : 'reward');
         }
-        if (collateral > 1 || streak >= 2 || reward) vibrate('kill');
     },
     // Misil Predator: la interfaz del francotirador se cambia por la del misil
     onPredator(on) {
@@ -263,7 +261,6 @@ const sniper = new Sniper(THEME, {
     onAlien(nx, ny) {
         killPop((nx * 0.5 + 0.5) * innerWidth, (-ny * 0.5 + 0.5) * innerHeight);
         medal(L('ALIEN DOWN!', '¡ALIEN ABATIDO!'), 'alien');
-        vibrate('kill');
         const el = $('alien-streak');
         el.classList.remove('bump');
         void el.offsetWidth;
@@ -292,7 +289,6 @@ const sniper = new Sniper(THEME, {
     onBox(what) {
         if (what === 'spawn') {
             stage(L('MYSTERY BOX!', '¡CAJA SORPRESA!'), L('JUMP TO ITS TOWER AND SHOOT IT', 'SALTA A SU TORRE Y DISPÁRALE'));
-            vibrate('pickup');
         } else if (what === 'far') medal(L('FROM ITS TOWER!', '¡DESDE SU TORRE!'), 'box');
         updateBoxHud();
     },
@@ -300,7 +296,6 @@ const sniper = new Sniper(THEME, {
     onWonder(w) {
         if (w) {
             stage(w.name, L('FROM THE MYSTERY BOX', 'DE LA CAJA SORPRESA'));
-            vibrate('kill');
         } else medal(L('OUT OF AMMO: BACK TO THE RIFLE', 'SIN MUNICIÓN: OTRA VEZ EL RIFLE'), 'box');
         updateBoxHud();
     },
@@ -319,7 +314,6 @@ const sniper = new Sniper(THEME, {
     onUfoDown() {
         if (prologue.active) return;
         medal(L('UFO DOWN!', '¡OVNI DERRIBADO!'), 'reward');
-        vibrate('kill');
     },
     onUnlock() {
         state.unlock(snipeField);
@@ -331,7 +325,6 @@ const sniper = new Sniper(THEME, {
     onFinish() {
         if (prologue.active) return;
         setTimeout(() => banner(L('ALL IN!', '¡COSECHA COMPLETA!')), 250);
-        vibrate('kill');
     },
     onDone() {
         if (!prologue.active) goFarm(true);
@@ -362,7 +355,6 @@ const sniper = new Sniper(THEME, {
     onCrash(rider) {
         if (prologue.active) return;
         if (!rider) medal(L('OUCH! SHOOT THE OBSTACLES', '¡AY! DISPARA A LOS OBSTÁCULOS'), 'stolen');
-        vibrate('kill');
     },
     // Un tiro al vaquero de chapa: una ficha menos (si hay) y tropiezo
     onFriendly() {
@@ -374,7 +366,6 @@ const sniper = new Sniper(THEME, {
         }
         medal(L("DON'T SHOOT THE COWBOY! -1 TOKEN", '¡AL VAQUERO NO! -1 FICHA'), 'stolen');
         sfx.play('stolen');
-        vibrate('kill');
     },
     // Tres aciertos seguidos sin chocar: espuelas (un acelerón)
     onSpur() {
@@ -385,7 +376,6 @@ addLights(sniper.scene);
 
 // ---------- Prólogo ----------
 // Una partida nueva empieza con él (en las pruebas, solo si la URL lleva ?prologue)
-const fineMouse = matchMedia('(pointer: fine)').matches;
 let typer = 0, typing = null;
 const prologueHooks = {
     sfx,
@@ -429,8 +419,8 @@ const prologueHooks = {
         const el = $('pro-prompt');
         if (!kind) return el.classList.add('hidden');
         el.textContent = kind === 'collect' || kind === 'magic'
-            ? (fineMouse ? L('CLICK TO HARVEST', 'HAZ CLIC PARA RECOLECTAR') : L('TAP TO HARVEST', 'TOCA PARA RECOLECTAR'))
-            : (fineMouse ? L('HOLD RIGHT CLICK TO AIM · RELEASE TO FIRE', 'MANTÉN EL CLIC DERECHO PARA APUNTAR · SUÉLTALO PARA DISPARAR') : L('HOLD THE AIM BUTTON · RELEASE IT TO FIRE', 'MANTÉN EL BOTÓN DE MIRA · SUÉLTALO PARA DISPARAR'));
+            ? L('CLICK TO HARVEST', 'HAZ CLIC PARA RECOLECTAR')
+            : L('HOLD RIGHT CLICK TO AIM · RELEASE TO FIRE', 'MANTÉN EL CLIC DERECHO PARA APUNTAR · SUÉLTALO PARA DISPARAR');
         el.classList.toggle('aim', kind === 'aim');
         el.classList.toggle('magic', kind === 'magic'); // el del trigo mágico, de colores
         el.classList.remove('hidden');
@@ -445,7 +435,7 @@ const prologueHooks = {
     },
     cine(on) {
         document.body.classList.toggle('cine', on);
-        if (on) touch = pan = pinch = null;
+        if (on) drag = pan = null;
     },
     // A la torre, frente a un campo de trigo enorme (el del trigo al máximo), con el rifle de serie
     enterTower() {
@@ -597,7 +587,6 @@ function updateBarnFx(dt) {
             renderer.flash(0xffffff, 0.6);
             rig.shake(0.6);
             sfx.play('unlock');
-            vibrate('kill');
         }
         if (t > E.end) {
             farmScene.remove(E.beam, E.ring);
@@ -872,7 +861,6 @@ function toggleFieldsPop(open = fieldsPop.classList.contains('hidden')) {
             if (!n) return sfx.play('deny'), medal(need ? L('NOT ENOUGH GOLD', 'NO HAY ORO SUFICIENTE') : L('ALL TURRETS ARE FULL', 'TODAS LAS TORRETAS ESTÁN LLENAS'));
             sfx.play('coin');
             setTimeout(() => sfx.play('reloaded'), 160);
-            vibrate('pickup');
             medal(`${L('TURRETS RELOADED', 'TORRETAS RECARGADAS')}: ${n}`, 'reward');
             updateCounts();
             refreshSigns();
@@ -1148,7 +1136,7 @@ function maybeDuckSecret() {
     select(null);
     closeSheets();
     document.body.classList.add('cine');
-    touch = pan = pinch = null;
+    drag = pan = null;
     const ps = lakeFlock().map((d) => d.g.position);
     const c = ps.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(ps.length);
     duckCine = { t: 0, done: new Set(), lake: c, cam: null };
@@ -1210,7 +1198,6 @@ function updateDuckCine(dt) {
         renderer.flash(0xffffff, 1.4);
         rig.shake(1);
         sfx.play('nuke');
-        vibrate('pickup');
         camTo(c, f.boom.x, f.boom.z, f.boom.y + 9, 3.4, 1.2);
         rig.pitchTarget = 20;
         farmParticles.burst(f.boom.x, f.boom.y + 1, f.boom.z, 80, [0xfff6b0, 0xff8a2e, 0x6a5a50, 0x2e2a30], { speed: 12, up: 9, size: 0.3, ttl: 1.6 });
@@ -1259,7 +1246,7 @@ function enterDucks() {
     select(null);
     closeSheets();
     document.body.classList.add('cine');
-    touch = pan = pinch = null;
+    drag = pan = null;
     const e = entityModel(), at = MEADOW.entry, g0 = groundAt(at.x, at.z), P = MEADOW.ponds[0] || POND_AT, yaw = Math.atan2(at.x - P.x, at.z - P.z); // (mirando al estanque grande)
     // (bajando con los brazos abiertos)
     e.arms.forEach((a, i) => a.rotation.set(-0.3, 0, (i ? 1 : -1) * 1.25));
@@ -1587,16 +1574,9 @@ $('duck-detail').addEventListener('click', (e) => {
     if (e.target.closest('#duck-mount')) mountDuck(duckSel);
     else if (e.target.closest('#duck-fav')) toggleFav(duckSel);
 });
-for (const b of document.querySelectorAll('.duck-key[data-key]')) {
-    const k = b.dataset.key, up = () => { keys.delete(k); b.classList.remove('on'); };
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); keys.add(k); b.classList.add('on'); });
-    b.addEventListener('pointerup', up);
-    b.addEventListener('pointercancel', up);
-    b.addEventListener('pointerleave', up);
-}
 
 // Ficha del edificio o del campo tocado
-// stay: sin mover la cámara (el toque largo)
+// stay: sin mover la cámara (el clic derecho)
 // Cerrar las hojas abiertas de la granja (mercader, pozo, tienda del ovni) al ir a otro sitio
 // (menos keep: la que se va a abrir)
 function closeSheets(keep = null) {
@@ -1792,7 +1772,6 @@ function buyLand(id) {
     rig.zoomTarget = 2.6;
     rig.shake(0.12);
     sfx.play('land');
-    vibrate('pickup');
     updateCounts();
     stage(L('IT IS YOURS!', '¡AHORA ES TUYA!'), L('IT IS FILTHY: BLOW UP ITS BARREL TO CLEAR IT', 'ESTÁ SUCIA: VUELA SU BARRIL PARA LIMPIARLA'));
     refreshPanel();
@@ -1807,7 +1786,6 @@ function buyTurrets(id, force = false) {
     select(null);
     rig.focus(f.cx, f.cz + 1);
     sfx.play('whoosh');
-    vibrate('pickup');
     updateCounts();
 }
 // Cada golpe de la llegada de la torreta (Farm.updateDrop): polvo, sonido y temblor; al final, su cartel
@@ -1820,7 +1798,6 @@ farm.onDrop = (kind, x, z) => {
         farmFx.burst(x, 0.6, z, 30, [THEME.dust, 0x6a7a5a, 0xffffff], { speed: 3, up: 2.4, size: 0.16, ttl: 0.7 });
         rig.shake(0.25);
         sfx.play('boom');
-        vibrate('kill');
     } else {
         farmFx.burst(x, 1.4, z, 24, [0xffe03a, 0xff9a1f, 0xffffff], { speed: 4, up: 5, size: 0.1, ttl: 0.6 });
         sfx.play('power');
@@ -1869,7 +1846,6 @@ function reloadTurret(id) {
     if (mode !== 'farm' || !state.reloadTurret(id)) return sfx.play('deny');
     sfx.play('coin');
     setTimeout(() => sfx.play('reloaded'), 160);
-    vibrate('pickup');
     medal(L('TURRET RELOADED', 'TORRETA RECARGADA'), 'reward');
     updateCounts();
     refreshSigns();
@@ -1884,7 +1860,6 @@ function upgradeField(id) {
     rig.shake(0.14);
     for (let k = 0; k < 6; k++) farmFx.burst(f.x + Math.random() * f.w, 0.2, f.z + Math.random() * f.d, 6, [THEME.dust, 0xd9b77a, 0xffe03a], { speed: 2, up: 1.6, size: 0.12, ttl: 0.5 });
     sfx.play('upgrade');
-    vibrate('pickup');
     updateCounts();
     stage(L('FIELD UPGRADED!', '¡CAMPO MEJORADO!'), `${CROPS[FIELD_BY_ID[id].crop].unit}: ${state.sheaves(id)}`);
     refreshPanel();
@@ -1995,11 +1970,10 @@ function goSnipe(id, unlock) {
     leaveMap(false); // (desde la vista MAPA: que al volver no siga puesta)
     sfx.unlock();
     sfx.play('go');
-    vibrate('pickup');
     snipeField = id;
     goSnipe.unlock = unlock;
-    // Con ratón, este mismo clic bloquea el cursor: al entrar ya se mira moviéndolo
-    if (matchMedia('(pointer: fine)').matches) lockMouse();
+    // Este mismo clic bloquea el cursor: al entrar ya se mira moviéndolo
+    lockMouse();
     mode = 'toSnipe';
     modeT = 0;
     select(null);
@@ -2130,7 +2104,7 @@ function goFarm(done = false) {
     if (mode !== 'snipe' || prologue.active) return; // (del prólogo no se sale: se quedaría a medias)
     mode = 'toFarm';
     modeT = 0;
-    touch = null;
+    drag = null;
     sniper.release(false);
     if (document.exitPointerLock && locked()) document.exitPointerLock();
     if (!done) sfx.play('ui');
@@ -2169,14 +2143,13 @@ function enterFarm() {
 }
 
 // ---------- Entrada ----------
-// Mapa: arrastrar desplaza, pellizcar o la rueda hacen zoom, tocar selecciona.
+// Mapa: arrastrar desplaza, la rueda hace zoom, clic selecciona y clic derecho enseña la ficha
+// sin mover la cámara.
 // Francotirador (como un shooter): la vista es libre y la mirilla está siempre en el centro.
-//   Dedo: arrastrar mira; dejarlo quieto un momento sube el arma (apunta), moverlo con la
-//   mira puesta la desplaza despacio y soltarlo dispara. Deslizar desde un borde cambia de torre.
-//   Ratón: el cursor se bloquea y moverlo mira; mantener el botón derecho apunta y soltarlo
-//   dispara; el izquierdo dispara al momento.
+//   El cursor se bloquea y moverlo mira; mantener el botón derecho apunta y soltarlo dispara;
+//   el izquierdo dispara al momento. Sin cursor bloqueado, arrastrar con el izquierdo mira.
 const pointers = new Map();
-let pan = null, pinch = null, touch = null, aimTouch = null;
+let pan = null, drag = null;
 
 function unitsPerPx() {
     return (rig.halfWidth * rig.zoom * 2) / innerWidth;
@@ -2198,12 +2171,11 @@ function enterMap() {
     if (mode !== 'farm' || inCine() || mapView) return;
     select(null);
     mapView = { x: rig.fx, z: rig.fz, y: rig.fy, zoom: rig.zoomTarget };
-    // Todo el valle: de lado a lado (en vertical, recortando un poco los lados para que no quede
-    // diminuto) y del pie de las montañas a la llanura de abajo
-    const V = FARM.valley, portrait = innerHeight > innerWidth;
+    // Todo el valle: de lado a lado y del pie de las montañas a la llanura de abajo
+    const V = FARM.valley;
     // (un poco hacia el fondo: que se vean las montañas de arriba)
     rigFocus(...V.toXZ(V.w / 2, V.h / 2 - 12), 0);
-    rig.zoomTarget = Math.max((V.w * (portrait ? 0.72 : 1)) / (rig.halfWidth * 2), (V.h + 24) / (rig.halfDepth * 2)) * 1.05;
+    rig.zoomTarget = Math.max(V.w / (rig.halfWidth * 2), (V.h + 24) / (rig.halfDepth * 2)) * 1.05;
     $('btn-map').classList.add('on');
     document.body.classList.add('mapview');
     sfx.play('ui');
@@ -2250,36 +2222,24 @@ addEventListener('pointerdown', (e) => {
         return lockMouse();
     }
     if (mode === 'farm') {
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (pointers.size === 2) {
-            const [a, b] = [...pointers.values()];
-            pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
-            pan = null;
-        } else {
-            pan = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
-            // Toque largo (medio segundo sin mover el dedo): la ficha de lo que hay debajo, sin
-            // mover la cámara
-            const mine = pan;
-            setTimeout(() => {
-                if (pan !== mine || mine.moved || pointers.size !== 1) return;
-                ray.setFromCamera(ndcOf(mine.x, mine.y), rig.camera);
-                const hit = farm.pick(ray);
-                if (!hit || hit.merchant) return;
-                mine.long = true;
-                vibrate('pickup');
-                select(hit, true);
-            }, 500);
+        // Clic derecho: la ficha de lo que hay debajo, sin mover la cámara
+        if (e.button === 2) {
+            ray.setFromCamera(ndcOf(e.clientX, e.clientY), rig.camera);
+            const hit = farm.pick(ray);
+            if (hit && !hit.merchant) select(hit, true);
+            return;
         }
-        return;
+        if (e.button !== 0) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        pan = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
     }
-    if (mode !== 'snipe' || e.pointerType === 'mouse') return; // el ratón va por mousedown
-    if (!touch) touch = { id: e.pointerId, lx: e.clientX, ly: e.clientY, ax: e.clientX, ay: e.clientY, t: performance.now(), moved: false };
+    // (en primera persona, el ratón va por mousedown)
 });
 
 addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
     if (p && p.walk) {
-        // (sin ratón bloqueado, p. ej. en el móvil: arrastrar mira)
+        // (sin ratón bloqueado: arrastrar mira)
         if (!locked()) (ride.mode ? ride : walk).look((e.clientX - p.x) * 1.5, (e.clientY - p.y) * 1.5);
         p.x = e.clientX; p.y = e.clientY;
         return;
@@ -2289,12 +2249,7 @@ addEventListener('pointermove', (e) => {
         p.y = e.clientY;
     }
     if (mode === 'farm') {
-        if (pinch && pointers.size >= 2) {
-            const [a, b] = [...pointers.values()];
-            const d = Math.hypot(a.x - b.x, a.y - b.y);
-            zoomBy(pinch.d / d);
-            pinch.d = d;
-        } else if (pan && e.pointerId === pan.id) {
+        if (pan && e.pointerId === pan.id) {
             const dx = e.clientX - pan.lx, dy = e.clientY - pan.ly;
             pan.lx = e.clientX;
             pan.ly = e.clientY;
@@ -2304,49 +2259,14 @@ addEventListener('pointermove', (e) => {
         return;
     }
     if (mode !== 'snipe' || prologueLocked()) return;
-    if (e.pointerType === 'mouse' && locked()) {
-        sniper.look(e.movementX, e.movementY, S.lookMouse);
-        return;
-    }
-    // El dedo del botón de mira también mueve la vista (se afina sin soltarlo)
-    if (aimTouch && e.pointerId === aimTouch.id) {
-        sniper.look(e.clientX - aimTouch.lx, e.clientY - aimTouch.ly, S.lookTouch);
-        aimTouch.lx = e.clientX;
-        aimTouch.ly = e.clientY;
-        return;
-    }
-    if (touch && e.pointerId === touch.id) {
-        sniper.look(e.clientX - touch.lx, e.clientY - touch.ly, touch.mouse ? S.lookMouse : S.lookTouch);
-        touch.lx = e.clientX;
-        touch.ly = e.clientY;
-        if (Math.hypot(e.clientX - touch.ax, e.clientY - touch.ay) > S.holdSlop) touch.moved = true;
-    }
+    if (locked()) sniper.look(e.movementX, e.movementY, S.lookMouse);
 });
 
 function endPointer(e, cancel) {
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) pinch = null;
     if (mode === 'farm' && pan && e.pointerId === pan.id) {
-        if (!pan.moved && !pan.long && !cancel) tapMap(e.clientX, e.clientY);
+        if (!pan.moved && !cancel) tapMap(e.clientX, e.clientY);
         pan = null;
-    }
-    // Soltar el botón de mira dispara (cancelado, solo la baja)
-    if (aimTouch && e.pointerId === aimTouch.id) {
-        aimTouch = null;
-        $('btn-aim').classList.remove('on');
-        if (mode === 'snipe') sniper.release(!cancel);
-        return;
-    }
-    if (touch && e.pointerId === touch.id && !touch.mouse) {
-        const t = touch;
-        touch = null;
-        if (mode !== 'snipe' || cancel) return;
-        // Toque rápido sin mover el dedo: dispara (con la mira subida, apuntando; sin ella, desde
-        // la cadera, impreciso). Mover la vista nunca dispara
-        if (!t.moved && performance.now() - t.t < S.tapTime) {
-            if (sniper.scoped) sniper.release(true);
-            else sniper.fire();
-        }
     }
 }
 addEventListener('pointerup', (e) => endPointer(e, false));
@@ -2362,40 +2282,27 @@ addEventListener('mousedown', (e) => {
         if (locked()) {
             sniper.fire();
             sniper.trigger = true; // (mantenido: las automáticas siguen disparando desde la cadera)
-        } else touch = { id: 'mouse', mouse: true, lx: e.clientX, ly: e.clientY };
+        } else drag = { lx: e.clientX, ly: e.clientY };
     }
 });
 addEventListener('mousemove', (e) => {
     if (walk.on && locked()) walk.look(e.movementX, e.movementY);
     if (ride.mode && locked() && !duckMenuOpen()) ride.look(e.movementX, e.movementY);
-    if (mode === 'snipe' && touch && touch.mouse && !locked()) {
-        sniper.look(e.clientX - touch.lx, e.clientY - touch.ly, S.lookMouse);
-        touch.lx = e.clientX;
-        touch.ly = e.clientY;
+    if (mode === 'snipe' && drag && !locked()) {
+        sniper.look(e.clientX - drag.lx, e.clientY - drag.ly, S.lookMouse);
+        drag.lx = e.clientX;
+        drag.ly = e.clientY;
     }
 });
 addEventListener('mouseup', (e) => {
     if (e.button === 0) sniper.trigger = false;
-    if (e.button === 0 && touch && touch.mouse) touch = null;
+    if (e.button === 0) drag = null;
     if (mode === 'snipe' && e.button === 2 && sniper.scoped) sniper.release(true);
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => {
     if (mode === 'farm' && !inCine() && !isUi(e)) zoomBy(Math.exp(e.deltaY * 0.0012)); // (la rueda sobre un menú lo desplaza a él, no el mapa)
 }, { passive: true });
-
-// Botón de mira (pantallas táctiles): mantenerlo sube el arma, deslizar el dedo afina la
-// puntería y soltarlo dispara. La vista se mueve arrastrando en cualquier sitio (con otro dedo
-// también, mientras se mantiene la mira)
-$('btn-aim').addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    sfx.unlock();
-    if (mode !== 'snipe' || prologueLocked() || aimTouch) return;
-    aimTouch = { id: e.pointerId, lx: e.clientX, ly: e.clientY };
-    $('btn-aim').classList.add('on');
-    sniper.setAds(true);
-});
 
 function tapMap(x, y) {
     ray.setFromCamera(ndcOf(x, y), rig.camera);
@@ -2409,7 +2316,6 @@ function tapMap(x, y) {
         farmParticles.burst(p.x, p.y + 0.5, p.z, 26, [0xffcc33, 0xffe080, 0xffffff], { speed: 3, up: 4, size: 0.12, ttl: 0.8 });
         medal(ex === 'coin' ? L(`+${n} GOLD: THE UFO DROPPED IT`, `+${n} DE ORO: SE LE CAYÓ AL OVNI`) : L(`+${n} GOLD: TODAY'S CHEST!`, `+${n} DE ORO: ¡EL COFRE DE HOY!`), 'reward');
         sfx.play('achievement');
-        vibrate('pickup');
         return;
     }
     if (ex === 'duck') {
@@ -2838,7 +2744,7 @@ function openMerchant(id = curM) {
 // La cámara, con el mercader elegido en el centro de lo que deja libre el menú (a la derecha)
 function frameMerchant() {
     const v = farm.village.byId[curM], w = mTown ? vWorld(VILLAGE.cx, VILLAGE.cz) : vWorld(v.spot.x, v.spot.z), el = $('merchant');
-    const dock = innerWidth >= 700 && !el.classList.contains('hidden') ? el.offsetWidth : 0;
+    const dock = el.classList.contains('hidden') ? 0 : el.offsetWidth;
     const shift = (dock / innerWidth) * rig.halfWidth * rig.zoomTarget; // (en el mundo, hacia la izquierda de la pantalla)
     rigFocus(w.x - Math.cos(rig.yaw) * shift, w.z + Math.sin(rig.yaw) * shift, w.y);
 }
@@ -2957,7 +2863,7 @@ function renderMerchant() {
     }).join('');
     setHtml($('merchant-orders'), html);
 }
-// Mientras se tiene pulsado algo del menú no se rehace (si no, el botón cambiaría bajo el dedo y el
+// Mientras se tiene pulsado algo del menú no se rehace (si no, el botón cambiaría bajo el cursor y el
 // clic se perdería); al soltar, lo pendiente, justo después del clic
 let merchantDown = false;
 $('merchant').addEventListener('pointerdown', () => (merchantDown = true));
@@ -3051,7 +2957,6 @@ $('merchant').addEventListener('click', (e) => {
     const res = state.deliver(visit, Number(b.dataset.i), id);
     if (!res) return sfx.play('deny'), merchantSay(MERCHANT.lines.short, true);
     sfx.play('sell');
-    vibrate('pickup');
     merchantSay(res.all ? MERCHANT.lines.done : MERCHANT.lines.thanks);
     const r = b.getBoundingClientRect();
     for (let k = 0; k < 3; k++) setTimeout(() => flyItem('gold', r.x + r.width / 2, r.y, $('gold-count'), () => {}), k * 90);
@@ -3094,7 +2999,7 @@ function openWell() {
 // La cámara, con el pozo en el centro de lo que deja libre su hoja (a la derecha)
 function frameWell() {
     const w = toWorld(135, 17), el = $('well');
-    const dock = innerWidth >= 700 && !el.classList.contains('hidden') ? el.offsetWidth : 0;
+    const dock = el.classList.contains('hidden') ? 0 : el.offsetWidth;
     const shift = (dock / innerWidth) * rig.halfWidth * rig.zoomTarget;
     rigFocus(w.x - Math.cos(rig.yaw) * shift, w.z + Math.sin(rig.yaw) * shift, w.y);
 }
@@ -3164,7 +3069,7 @@ function townShow(id) {
     const menu = !$('merchant').classList.contains('hidden'); // (al terminar, se vuelve a abrir si lo estaba)
     $('merchant').classList.add('hidden');
     document.body.classList.add('cine');
-    touch = pan = pinch = null;
+    drag = pan = null;
     townCine = { id, before, up, view: mView, menu, t: 0, done: new Set() };
 }
 // (la cámara sobre una caja del mundo: en su centro y con el zoom que la abarca)
@@ -3293,7 +3198,6 @@ function updateWellCine(dt) {
         rig.shake(0.5);
         renderer.flash(p.tier.color, 0.75);
         sfx.play({ common: 'tierCommon', rare: 'tierRare', epic: 'tierEpic' }[p.tier.id] || 'tierCommon');
-        vibrate('pickup');
         const q = w(1);
         farmParticles.burst(q.x, q.y, q.z, 50, [p.tier.color, 0xffffff, 0xffd23f], { speed: 4, up: 7, size: 0.14, ttl: 1.2, grav: 5 });
     }
@@ -3389,7 +3293,6 @@ function upgradeHouse() {
     rig.shake(0.3);
     houseFx(h.def.x, h.def.z, c);
     sfx.play('upgrade');
-    vibrate('pickup');
     updateCounts();
     stage(state.house.level === 1 ? L('HOUSE FIXED!', '¡CASA ARREGLADA!') : L('PLOT CLEARED!', '¡PARCELA LIMPIA!'), `${L('FARMHOUSE', 'CASA')} ${L('LV', 'NV')}.${state.house.level}`);
     refreshPanel();
@@ -3468,14 +3371,12 @@ CLASSES.forEach((c, i) => {
                 return;
             }
             sfx.play('coin');
-            vibrate('pickup');
             updateCounts();
         }
         // (tocarla la equipa: es la que se lleva al campo de tiro)
         loEdit = i;
         if (state.arsenal.active !== i && state.useClass(i)) {
             sfx.play('reloaded');
-            vibrate('pickup');
         } else sfx.play('ui');
         $('gear-picker').classList.add('hidden');
         refreshRifle();
@@ -3637,7 +3538,6 @@ $('gear-detail').addEventListener('click', (e) => {
         return;
     }
     sfx.play('reloaded');
-    vibrate('pickup');
     updateCounts();
     $('gear-picker').classList.add('hidden');
     refreshRifle();
@@ -3673,7 +3573,7 @@ function refreshRifle() {
         b.classList.toggle('lock', !open);
     });
     if (!$('class-name').querySelector('input')) $('class-name').textContent = className(c, loEdit);
-    $('class-name').title = L('TAP TO RENAME', 'TOCA PARA CAMBIAR EL NOMBRE');
+    $('class-name').title = L('CLICK TO RENAME', 'HAZ CLIC PARA CAMBIAR EL NOMBRE');
     for (const kind of ['rifle', 'scope', 'mag']) {
         // (el arma principal, con la foto del fusil entero tal cual va montado)
         const it = ARSENAL[kind].find((x) => x.id === c[kind]), slot = loSlots[kind], img = slot.querySelector('img');
@@ -4317,7 +4217,7 @@ tapBtn('btn-reset', () => {
     if (!resetArmed) {
         sfx.play('ui');
         el.classList.add('armed');
-        el.textContent = L('SURE? TAP AGAIN', '¿SEGURO? TOCA OTRA VEZ');
+        el.textContent = L('SURE? CLICK AGAIN', '¿SEGURO? HAZ CLIC OTRA VEZ');
         resetArmed = setTimeout(() => {
             resetArmed = 0;
             el.classList.remove('armed');
@@ -4479,7 +4379,6 @@ function magicVisit(step) {
             state.tell(step);
             if (S.give) S.give();
             sfx.play('achievement');
-            vibrate('pickup');
             updateCounts();
         },
     }, () => {
@@ -4506,14 +4405,12 @@ function merchantCall() {
     $('call').classList.remove('hidden');
     $('call-btn').textContent = L('ANSWER', 'CONTESTAR');
     ringT = 0;
-    vibrate('kill');
 }
 function updateCall(dt) {
     if ($('call').classList.contains('hidden') || callAt >= 0) return;
     if ((ringT -= dt) <= 0) {
         ringT = 1.1;
         sfx.play('ring');
-        vibrate('pickup');
     }
 }
 $('call').addEventListener('pointerdown', (e) => e.stopPropagation());

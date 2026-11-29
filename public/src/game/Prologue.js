@@ -4,7 +4,6 @@ import { Particles } from '../render/Particles.js';
 import { MagicWheat } from '../render/magicWheat.js';
 import { RifleModel } from '../render/RifleModel.js';
 import { L } from '../core/I18n.js';
-import { vibrate } from '../core/Haptics.js';
 import { toWorld } from '../content/farm.js';
 
 const _v = new THREE.Vector3();
@@ -241,7 +240,6 @@ export class Prologue {
                 R.grabbed = true;
                 this.camera.attach(R.target);
                 this.hooks.sfx.play('harvest', 0, { crop: 'wheat' });
-                vibrate('pickup');
                 const p = R.target.getWorldPosition(new THREE.Vector3());
                 this.particles.burst(p.x, 1, p.z, 18, [0xf6cf4a, 0xffe9a0, 0xd9a42e], { speed: 1.4, up: 1.6, size: 0.04, ttl: 0.7 });
                 this.hooks.popPlus();
@@ -327,7 +325,6 @@ export class Prologue {
             this.particles.burst(P.x, 1, P.z, 90, RAINBOW, { speed: 3.2, up: 3, size: 0.06, ttl: 1.6, grav: 1.5 });
             this.hooks.flash(0xffffff, 0.7);
             this.hooks.sfx.play('unlock');
-            vibrate('kill');
             this.shake = 0.5;
         }
         if (t > 1.9) {
@@ -473,7 +470,6 @@ export class Prologue {
                 sn.rifle.reload(0.6); // lo coloca con un vaivén
                 this.hooks.flash(0xffffff, 0.5);
                 this.hooks.sfx.play('reloaded');
-                vibrate('pickup');
                 this.after(0.8, () => this.talk([LINES.tool, LINES.aim], () => {
                     this.hooks.prompt('aim');
                     this.locked = false;

@@ -62,18 +62,6 @@ async function enterField(page) {
     await page.evaluate(() => { game.sniper.flyers.next = Infinity; game.sniper.walkers.reset(); game.sniper.walkers.next = Infinity; });
 }
 
-// Gesto táctil sintético (pointerType touch) sobre el lienzo (o sobre target): [x, y, ms de espera] por paso
-async function touchPath(page, steps, target = 'view', id = 7) {
-    await page.evaluate(async ([steps, target, id]) => {
-        const el = document.getElementById(target);
-        const ev = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: true }));
-        for (const [type, x, y, wait] of steps) {
-            ev(type, x, y);
-            if (wait) await new Promise((r) => setTimeout(r, wait));
-        }
-    }, [steps, target, id]);
-}
-
 // La cámara del mapa sobre un campo (la de inicio es la del granero: los carteles de los campos
 // pueden quedar fuera de la pantalla) y espera a que su cartel se vea entero
 async function focusField(page, id) {
@@ -149,4 +137,4 @@ async function enterBigField(page) {
     await page.evaluate(() => { game.sniper.flyers.next = Infinity; game.sniper.walkers.reset(); game.sniper.walkers.next = Infinity; });
 }
 
-module.exports = { test, expect, frames, focusField, watchErrors, screenOf, openFarm, enterField, touchPath, shootNext, aimAndShoot, enterBigField };
+module.exports = { test, expect, frames, focusField, watchErrors, screenOf, openFarm, enterField, shootNext, aimAndShoot, enterBigField };

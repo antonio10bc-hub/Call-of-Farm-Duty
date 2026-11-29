@@ -96,7 +96,7 @@ test.skip('casa: empieza en ruinas con la parcela sucia; 3 niveles la arreglan y
     expect(await page.evaluate(() => [game.state.house.level, game.farm.byId.house.ruin.visible, game.farm.byId.house.whole.visible])).toEqual([0, true, false]);
     const wildHidden = () => page.evaluate(() => game.farm.wild.reduce((n, e) => n + e.positions.filter((q) => q.hide).length, 0));
     const before = await wildHidden();
-    // (desde la vista de inicio la casa queda fuera de la pantalla del móvil: su ficha, directa)
+    // (desde la vista de inicio la casa puede quedar fuera de la pantalla: su ficha, directa)
     await page.evaluate(() => game.select({ structure: 'house' }));
     await expect(page.locator('#panel-title')).toHaveText('CASA NV.0/3');
     await expect(page.locator('#sign-house')).toContainText('CASA');
@@ -289,8 +289,8 @@ test('mercader: su ovni disfrazado de coche recorre su surco hasta el pueblo, sa
     expect(await page.evaluate(() => game.farm.village.visitors.filter((v) => v.present).map((v) => v.def.id))).toEqual(['m0']);
     await expect(page.locator('#sign-merchant')).not.toHaveClass(/away/); // (un solo cartel, el del pueblo: encendido)
     // Sus encargos: 3, de lo que da la granja; sin cosecha no se entregan (la cámara va a su zona:
-    // desde el principio queda fuera de la pantalla del móvil)
-    await page.evaluate(() => { const v = game.farm.village.byId.m0, p = game.farm.places.merchant.position; game.rig.fx = 45 + p.x; game.rig.fz = -15 + p.z; game.rig.zoomTarget = 0.8; }); // (el cartel del pueblo, sobre la plaza)
+    // desde el principio puede quedar fuera de la pantalla)
+    await page.evaluate(() => { const v = game.farm.village.byId.m0, p = game.farm.places.merchant.position; game.rig.fx = 45 + p.x; game.rig.fz = -15 + p.z; game.rig.zoomTarget = 1.4; }); // (el cartel del pueblo, sobre la plaza; algo alejado: en pantalla ancha cabe menos de alto)
     await page.locator('#sign-merchant').click();
     await expect(page.locator('#merchant')).toBeVisible();
     await expect(page.locator('#merchant-orders [id^=order-]')).toHaveCount(3);

@@ -21,7 +21,7 @@ En la nube, antes: `export PW_CHROMIUM=...` (lo pone solo el hook de inicio de s
 | `--snipe cultivo` | entra al campo de tiro de ese cultivo |
 | `--eval "js"` | código en la página antes de capturar (p. ej. `game.state.items.gold = 99`) |
 | `--scale 2`, `--clip x,y,w,h` | de cerca: el doble de píxeles y solo un trozo |
-| `--mobile`, `--size WxH` | tamaño de la ventana |
+| `--size WxH` | tamaño de la ventana (1280x720 por defecto) |
 | `--regions` | además `regions.png`: el valle en zonas con sus semillas, y celdas por zona |
 
 ## Sitios útiles (coordenadas de parcela)

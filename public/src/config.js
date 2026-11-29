@@ -30,12 +30,10 @@ export const CONFIG = {
         fov: 64,            // vista normal en primera persona
         scopeFov: 12,       // con la mira
         cornerTime: 0.9,    // segundos para saltar de torre
-        lookTouch: 0.0062,  // radianes por píxel al arrastrar el dedo para mirar
         lookMouse: 0.0024,  // radianes por píxel de ratón (cursor bloqueado)
         lookPad: 2.6,       // radianes por segundo con el stick a tope
         adsSlow: 0.3,       // con la mira la vista se mueve más despacio (además del zoom)
         adsTime: 0.24,      // segundos para subir el arma al ojo
-        tapTime: 180,       // ms: un toque más corto que esto dispara desde la cadera
         // Precisión (radianes de dispersión). La bala sale a cualquier punto de un cono:
         hipSpread: 0.2,     // sin mira (no scope): solo acierta de cerca o con suerte
         moveSpread: 0.5,    // extra (proporción) mientras se salta de torre
@@ -45,7 +43,6 @@ export const CONFIG = {
         settleTime: 0.5,    // s que tarda la mira en asentarse desde ese punto
         settleSpread: 0.03, // imprecisión de la mira recién subida (se va en settleTime)
         settleSway: 0.012,  // temblor de la mira recién subida
-        holdSlop: 9,        // px que puede moverse el dedo y seguir "quieto"
         pitchMin: -1.25,
         pitchMax: 0.7,
         sway: 0.0055,       // vaivén de la respiración con la mira

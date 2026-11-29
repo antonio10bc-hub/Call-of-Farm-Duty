@@ -50,7 +50,7 @@ const BASE = {
 };
 export const PROFILES = {
     medio: { name: 'Medio', desc: '45 min/día, puntería normal, reparte el oro', mod: {} },
-    casual: { name: 'Casual (móvil)', desc: '15 min/día, apunta despacio, falla y compra lo que ve', mod: { session: 15 * 60, sptK: 1.5, hit: 0.75, over: 20, urgentOk: 0.3, arsenal: 0.1, classes: 2, impulse: 0.8 } },
+    casual: { name: 'Casual', desc: '15 min/día, apunta despacio, falla y compra lo que ve', mod: { session: 15 * 60, sptK: 1.5, hit: 0.75, over: 20, urgentOk: 0.3, arsenal: 0.1, classes: 2, impulse: 0.8 } },
     hardcore: { name: 'Optimizador', desc: '2 h/día, rápido y certero, va a por el oro', mod: { session: 120 * 60, sptK: 0.7, hit: 0.95, over: 9, urgentOk: 0.95, arsenal: 0.15, classes: 5, impulse: 0.2 } },
     decorador: { name: 'Decorador', desc: '45 min/día, el pueblo antes que nada, ni mira la armería', mod: { sptK: 1.1, arsenal: 0.05, classes: 1, impulse: 1, decorFirst: true } },
     tirador: { name: 'Tirador', desc: '1 h/día, buena puntería, gasta en armas y clases', mod: { session: 60 * 60, sptK: 0.75, hit: 0.93, arsenal: 0.45, classes: 10, impulse: 0.25, urgentOk: 0.6 } },

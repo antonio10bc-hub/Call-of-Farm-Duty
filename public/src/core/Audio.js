@@ -38,13 +38,11 @@ export class Sfx {
         if (!this.ctx) {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return;
-            // Safari 16.4+: que el interruptor de silencio del iPhone no apague el juego
-            try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* no disponible */ }
             this.init(new AC());
         }
         if (this.ctx.state !== 'running') {
             this.ctx.resume().catch(() => {});
-            // Un sonido vacío dentro del gesto termina de desbloquear el audio en iOS
+            // Un sonido vacío dentro del gesto termina de desbloquear el audio (Safari)
             const src = this.ctx.createBufferSource();
             src.buffer = this.ctx.createBuffer(1, 1, 22050);
             src.connect(this.ctx.destination);

@@ -13,8 +13,7 @@
 //   --snipe cultivo   entra al campo de tiro de ese cultivo (lo desbloquea) y espera a que brote
 //   --eval "js"       código que se ejecuta en la página antes de capturar (si devuelve algo, se escribe)
 //   --wait ms         espera antes de cada captura                          [2500]
-//   --size WxH        tamaño de la ventana                                   [900x600]
-//   --mobile          390x760 (como las pruebas)
+//   --size WxH        tamaño de la ventana                                   [1280x720]
 //   --scale n         píxeles por punto (2 para verla de cerca)              [1]
 //   --clip x,y,w,h    solo ese trozo de la pantalla
 //   --regions         además, regions.png: el reparto del valle en zonas, con sus semillas
@@ -32,7 +31,7 @@ import { chromium } from '@playwright/test';
 const args = process.argv.slice(2), opt = { at: [] };
 for (let i = 0; i < args.length; i++) {
     const k = args[i].replace(/^--/, '');
-    const flag = ['map', 'merchant', 'mobile', 'regions'].includes(k);
+    const flag = ['map', 'merchant', 'regions'].includes(k);
     const v = flag ? true : args[++i];
     if (k === 'at') opt.at.push(v);
     else opt[k] = v;
@@ -40,7 +39,7 @@ for (let i = 0; i < args.length; i++) {
 const out = opt.out || 'test-results/shots';
 mkdirSync(out, { recursive: true });
 const PORT = 3400 + Math.floor(Math.random() * 400);
-const [W, H] = opt.mobile ? [390, 760] : (opt.size || '900x600').split('x').map(Number);
+const [W, H] = (opt.size || '1280x720').split('x').map(Number);
 
 // El servidor (el de siempre, en un puerto libre)
 const server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT }, stdio: 'ignore' });

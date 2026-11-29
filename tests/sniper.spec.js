@@ -1,6 +1,6 @@
-// Pruebas de el campo de tiro: controles (dedo, ratón, teclado), colaterales y los cultivos de las
+// Pruebas de el campo de tiro: controles (ratón y teclado), colaterales y los cultivos de las
 // parcelas que se compran (calabazas, maíz y las vacas del prado) y la caja sorpresa.
-const { test, expect, aimAndShoot, enterBigField, enterField, frames, openFarm, shootNext, touchPath, watchErrors } = require('./helpers');
+const { test, expect, aimAndShoot, enterBigField, enterField, frames, openFarm, shootNext, watchErrors } = require('./helpers');
 
 // Al campo de tiro de un cultivo de las parcelas que se compran (desbloqueado a la fuerza)
 async function enterCrop(page, id) {
@@ -12,30 +12,20 @@ async function enterCrop(page, id) {
     await page.evaluate(() => { game.sniper.flyers.next = Infinity; game.sniper.walkers.reset(); game.sniper.walkers.next = Infinity; });
 }
 
-test('primera persona (táctil): arrastrar mira, el botón de mira apunta y al soltarlo dispara; las flechas cambian de torre', { tag: '@full' }, async ({ page }) => {
+test('primera persona (ratón sin bloquear): arrastrar mira y no dispara; las flechas y Q/E cambian de torre', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await enterField(page);
     await expect(page.locator('#snipe-ui')).toBeVisible();
-    // Arrastrar gira la vista y no apunta ni dispara (aunque el dedo se quede quieto un rato)
+    // Sin el cursor bloqueado (el navegador no lo deja), arrastrar con el izquierdo gira la vista y
+    // no apunta ni dispara
+    await page.evaluate(() => { document.exitPointerLock(); document.getElementById('view').requestPointerLock = undefined; });
     const yaw0 = await page.evaluate(() => game.sniper.lookYaw);
-    await touchPath(page, [['pointerdown', 200, 400, 16], ['pointermove', 160, 400, 16], ['pointermove', 120, 400, 400], ['pointerup', 120, 400, 0]]);
+    await page.mouse.move(500, 300);
+    await page.mouse.down();
+    await page.mouse.move(380, 300, { steps: 6 });
+    await page.mouse.up();
     expect(await page.evaluate(() => game.sniper.lookYaw)).toBeGreaterThan(yaw0 + 0.1);
     expect(await page.evaluate(() => [game.state.wheat, game.sniper.scoped, game.sniper.bolt])).toEqual([0, false, 0]);
-    // Mirando a una mata, mantener el botón de mira sube el arma y soltarlo dispara
-    await page.evaluate(() => {
-        const s = game.sniper.field.sheaves.find((x) => x.alive);
-        game.sniper.lookAt(s.x, 0.9, s.z);
-    });
-    await touchPath(page, [['pointerdown', 380, 560, 50]], 'btn-aim', 9);
-    await expect.poll(() => page.evaluate(() => game.sniper.scoped)).toBe(true);
-    await expect.poll(() => page.evaluate(() => game.sniper.adsK === 1 && game.sniper.spread < 0.002), { timeout: 20_000 }).toBe(true);
-    await touchPath(page, [['pointerup', 380, 560, 0]], 'btn-aim', 9);
-    await expect.poll(() => page.evaluate(() => game.state.wheat)).toBeGreaterThan(0);
-    // Sin mira la dispersión es grande (no scope) y un toque rápido dispara desde la cadera
-    await expect.poll(() => page.evaluate(() => game.sniper.canFire && game.sniper.adsK === 0), { timeout: 10_000 }).toBe(true);
-    expect(await page.evaluate(() => game.sniper.spread)).toBeGreaterThan(0.05);
-    await touchPath(page, [['pointerdown', 200, 400, 40], ['pointerup', 200, 400, 0]]);
-    expect(await page.evaluate(() => game.sniper.bolt)).toBeGreaterThan(0);
     // La flecha de la izquierda: la torre de la izquierda
     await page.evaluate(() => { const sn = game.sniper; window.__view = { x: sn.pos.x, z: sn.pos.z, yaw: sn.lookYaw, corner: sn.corner }; });
     await page.locator('#btn-prev').click();
@@ -71,7 +61,8 @@ test('ratón: botón derecho apunta y al soltar dispara; al recoger todo se vuel
     // Se puede disparar mientras se salta de torre
     await page.evaluate(() => document.exitPointerLock());
     await page.locator('#btn-next').click();
-    await page.mouse.move(195, 380);
+    const v = page.viewportSize();
+    await page.mouse.move(v.width / 2, v.height / 2);
     await shootNext(page);
     // (lo demás, menos una, de golpe: con el trigo de ahora serían muchos tiros) y la última a tiro
     await page.evaluate(() => { const f = game.sniper.field, alive = f.targets.filter((x) => x.alive); game.sniper.harvest(alive.slice(1), true); });

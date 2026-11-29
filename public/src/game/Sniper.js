@@ -6,7 +6,6 @@ import { Particles } from '../render/Particles.js';
 import { Shockwaves } from '../render/Shockwaves.js';
 import { RifleModel } from '../render/RifleModel.js';
 import { SniperField } from '../world/SniperField.js';
-import { vibrate } from '../core/Haptics.js';
 import { Settings } from '../core/Settings.js';
 import { CROPS } from '../content/crops.js';
 import { KS, streakOf } from '../content/killstreaks.js';
@@ -532,7 +531,6 @@ export class Sniper {
             if (Settings.fxPlus) this.boltSfxT = 0.32 * (this.stats.bolt / S.boltTime);
             else setTimeout(() => sfx.play('bolt'), 320 * (this.stats.bolt / S.boltTime));
         }
-        vibrate(Settings.feelOn('feelHaptic') ? (heavy ? 'shotHeavy' : 'shot') : 'crate');
 
         // El disparo sale justo por la mirilla: el centro de lo que se ve ahora
         this.camera.updateMatrixWorld();
@@ -644,7 +642,6 @@ export class Sniper {
             this.hitStop = S.hitStop * Math.min(3, hits.length);
             this.trauma = Math.min(1, this.trauma + 0.2 * hits.length);
             if (this.hooks.onHitMarker) this.hooks.onHitMarker(hits.length >= 3 ? 'big' : 'harvest'); // (con 3 o más, la grande y roja)
-            if (hits.length >= 3 && Settings.feelOn('feelHaptic')) vibrate('collateral');
             // Colateral: varias de una bala
             if (hits.length > 1 && this.hooks.onMedal) this.hooks.onMedal({ collateral: hits.length });
             this.harvest(hits.map((h) => h.sheaf));
@@ -720,7 +717,6 @@ export class Sniper {
         }
         this.hooks.sfx.play('crateHit');
         if (this.hooks.onHitMarker) this.hooks.onHitMarker('hit');
-        vibrate('pickup');
     }
 
     // Blancos recogidos (por una bala, una granada, bombas...): saltan, cuentan para la racha
@@ -753,7 +749,6 @@ export class Sniper {
         });
         sfx.play('harvest', 0, { crop: this.crop });
         if (!auto) {
-            vibrate('pickup');
             this.addStreak(list.length);
             if (list.length >= 4 || (this.field.remaining === 0 && !this.practice)) this.keyMoment();
         }
@@ -817,7 +812,6 @@ export class Sniper {
         this.waves.spawn(x, z, 0xffffff, r * 0.8, 0.3);
         this.trauma = Math.min(1, this.trauma + 0.3 * k);
         sfx.play(Math.random() < 0.5 ? 'boom' : 'crateBreak');
-        vibrate('crate');
         this.catchAt(x, z, r);
     }
 
@@ -896,7 +890,6 @@ export class Sniper {
         sfx.play('boom');
         setTimeout(() => sfx.play('crateBreak'), 60);
         setTimeout(() => sfx.play('boom'), 140);
-        vibrate('kill');
         if (this.hooks.onUnlock) this.hooks.onUnlock();
         this.ending = 0;
         this.slowmo = S.slowmoTime * 1.8;
@@ -964,7 +957,6 @@ export class Sniper {
                 if (t.model) t.model.select();
                 this.particles.burst(t.x, t.floor + 0.1, t.z, 14, [this.theme.dust, 0xb07a44], { speed: 1.6, up: 1.2, size: 0.08, ttl: 0.5 });
                 this.hooks.sfx.play('drop');
-                vibrate('pickup');
                 if (this.hooks.onCorner) this.hooks.onCorner(this.corner);
             }
         }

@@ -2,16 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1b0b33">
     <title>Call of Farm Duty</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" href="icons/favicon-64.png">
-    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Farm Duty">
     <link rel="preload" href="fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/silkscreen.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -102,9 +97,6 @@
         </div>
         <div class="duck-pad">
             <button id="duck-throw" class="duck-key duck-lasso-only" data-es="LAZO">LASSO</button>
-            <button id="duck-jump" class="duck-key" data-key=" ">&#9650;</button>
-            <button id="duck-down" class="duck-key duck-ride-only" data-key="shift">&#9660;</button>
-            <button id="duck-go" class="duck-key" data-key="w" data-es="AVANZAR">GO</button>
         </div>
     </div>
     <!-- La colección de patos (los 100) y, con uno ya atrapado, MONTAR (solo desde el prado) -->
@@ -176,12 +168,10 @@
         <div id="snipe-wheat" class="coins-badge coin-counter"><span id="hud-ico" class="ico wheat-ico"></span><span id="hud-wheat">0</span></div>
         <div class="left-badge"><span data-es="QUEDAN">LEFT</span> <b id="left-count">0</b></div>
         <div id="corners" class="corners"><i></i><i></i><i></i><i></i></div>
-        <button id="btn-aim" class="aim-btn" aria-label="Aim" data-es-aria="Apuntar"><i></i></button>
         <button id="btn-prev" class="arrow-btn prev" aria-label="Previous corner" data-es-aria="Esquina anterior">&lt;<span class="key-cap">Q</span></button>
         <button id="btn-next" class="arrow-btn next" aria-label="Next corner" data-es-aria="Esquina siguiente">&gt;<span class="key-cap">E</span></button>
         <div class="hint" id="snipe-hint">
-            <span class="for-touch" data-es="ARRASTRA: MIRAR · BOTÓN DE MIRA: MANTÉN Y SUELTA&lt;br&gt;TOQUE: DISPARAR&lt;span class=&quot;tower-hint&quot;&gt; · &lt; &gt;: TORRE&lt;/span&gt;&lt;span class=&quot;ride-hint&quot;&gt; · EL CABALLO VA SOLO&lt;/span&gt;">DRAG: LOOK · AIM BUTTON: HOLD, THEN RELEASE<br>TAP: FIRE<span class="tower-hint"> · &lt; &gt;: TOWER</span><span class="ride-hint"> · THE HORSE RUNS ON ITS OWN</span></span>
-            <span class="for-mouse" data-es="RATÓN PARA MIRAR · MANTÉN CLIC DERECHO PARA APUNTAR, SUELTA PARA DISPARAR&lt;br&gt;CLIC IZQUIERDO: DISPARAR · R: RECARGAR&lt;span class=&quot;tower-hint&quot;&gt; · Q/E: TORRE&lt;/span&gt;&lt;span class=&quot;ride-hint&quot;&gt; · EL CABALLO VA SOLO&lt;/span&gt; · ESC: SOLTAR RATÓN · H: GRANJA">MOUSE TO LOOK · HOLD RIGHT CLICK TO AIM, RELEASE TO FIRE<br>LEFT CLICK: FIRE · R: RELOAD<span class="tower-hint"> · Q/E: TOWER</span><span class="ride-hint"> · THE HORSE RUNS ON ITS OWN</span> · ESC: FREE MOUSE · H: FARM</span>
+            <span data-es="RATÓN PARA MIRAR · MANTÉN CLIC DERECHO PARA APUNTAR, SUELTA PARA DISPARAR&lt;br&gt;CLIC IZQUIERDO: DISPARAR · R: RECARGAR&lt;span class=&quot;tower-hint&quot;&gt; · Q/E: TORRE&lt;/span&gt;&lt;span class=&quot;ride-hint&quot;&gt; · EL CABALLO VA SOLO&lt;/span&gt; · ESC: SOLTAR RATÓN · H: GRANJA">MOUSE TO LOOK · HOLD RIGHT CLICK TO AIM, RELEASE TO FIRE<br>LEFT CLICK: FIRE · R: RELOAD<span class="tower-hint"> · Q/E: TOWER</span><span class="ride-hint"> · THE HORSE RUNS ON ITS OWN</span> · ESC: FREE MOUSE · H: FARM</span>
         </div>
         <div id="reticle" class="reticle"><i></i><i></i><i></i><i></i><b></b></div>
         <div id="optic" class="optic"><b></b></div>
@@ -240,7 +230,7 @@
     </div>
 
     <!-- El comerciante: hoja abajo con él, sus monedas de oro, cuánto le queda y sus encargos -->
-    <!-- El menú de los mercaderes (uno para todos): en el ordenador, pegado a la izquierda y de
+    <!-- El menú de los mercaderes (uno para todos): pegado a la izquierda y de
          arriba abajo, con el mercader elegido en el centro de lo que queda a la derecha. De arriba
          abajo: el pueblo (su nivel), elegir mercader, y lo de ese mercader -->
     <div id="merchant" class="ufo-shop merchant-sheet merchant-dock hidden">
@@ -308,11 +298,11 @@
                 </div>
                 <div class="lo-streaks">
                     <section class="lo-sec lo-sec-crop">
-                        <div class="lo-h lo-h-crop"><span data-es="RACHAS DE CULTIVOS">CROP STREAKS</span><small class="lo-tip" data-es="TOCA PARA PONER O QUITAR">TAP TO ADD OR REMOVE</small></div>
+                        <div class="lo-h lo-h-crop"><span data-es="RACHAS DE CULTIVOS">CROP STREAKS</span><small class="lo-tip" data-es="CLIC PARA PONER O QUITAR">CLICK TO ADD OR REMOVE</small></div>
                         <div id="lo-ks-crop" class="lo-ks-row"></div>
                     </section>
                     <section class="lo-sec lo-sec-alien">
-                        <div class="lo-h lo-h-alien"><span data-es="RACHAS ALIENÍGENAS">ALIEN STREAKS</span><small class="lo-tip" data-es="TOCA PARA PONER O QUITAR">TAP TO ADD OR REMOVE</small></div>
+                        <div class="lo-h lo-h-alien"><span data-es="RACHAS ALIENÍGENAS">ALIEN STREAKS</span><small class="lo-tip" data-es="CLIC PARA PONER O QUITAR">CLICK TO ADD OR REMOVE</small></div>
                         <div id="lo-ks-alien" class="lo-ks-row"></div>
                     </section>
                 </div>
@@ -335,8 +325,8 @@
     <!-- Depuración (botón discreto abajo a la derecha de la granja). Dos tablas: la granja
          (mejoras gratis, bajas por racha, desbloquear y borrar la partida) y, a la derecha, la casa
          (sus costes, su nivel y la tienda) -->
-    <!-- Depuración: columnas una al lado de otra que caben en la pantalla sin desplazar (en las
-         estrechas, pestañas). VOLVER arriba a la izquierda. Las filas que dependen del contenido
+    <!-- Depuración: columnas una al lado de otra que caben en la pantalla sin desplazar.
+         VOLVER arriba a la izquierda. Las filas que dependen del contenido
          (campos, rachas, desbloqueos) las rellena main.js -->
     <!-- El botón del debug: siempre a mano (en la granja, el mapa, el campo de tiro...) -->
     <!-- Para probar el pueblo: añade una cosa al azar, como si se la compraras a un mercader -->
@@ -405,7 +395,6 @@
             <div class="ks-row unlock-row dbg-card feel-sub"><span><b data-es="GOLPE DE ZOOM">ZOOM PUNCH</b><small data-es="la vista se abre un instante al disparar">the view opens up for an instant when you fire</small></span><button class="unlock-one dbg-flag" id="dbg-feel-fov" data-flag="feelFov"></button></div>
             <div class="ks-row unlock-row dbg-card feel-sub"><span><b data-es="MIRILLA QUE SE ABRE">CROSSHAIR OPENS</b><small data-es="la cruz de cadera se abre al disparar; con la mira, el visor da un pulso">the hip crosshair widens when you fire; scoped, the scope pulses</small></span><button class="unlock-one dbg-flag" id="dbg-feel-bloom" data-flag="feelBloom"></button></div>
             <div class="ks-row unlock-row dbg-card feel-sub"><span><b data-es="MARCAS POR NIVELES">TIERED HIT MARKS</b><small data-es="la X de acierto: amarilla al recoger, roja y grande con 3 o más">the hit X turns yellow when harvesting and big red with 3+ collateral</small></span><button class="unlock-one dbg-flag" id="dbg-feel-marks" data-flag="feelMarks"></button></div>
-            <div class="ks-row unlock-row dbg-card feel-sub"><span><b data-es="VIBRACIÓN DEL DISPARO">SHOT VIBRATION</b><small data-es="vibración más fuerte del móvil al disparar y en colaterales">stronger phone vibration on shots and collaterals</small></span><button class="unlock-one dbg-flag" id="dbg-feel-haptic" data-flag="feelHaptic"></button></div>
             <div class="ks-row unlock-row dbg-card feel-sub"><span><b data-es="SACUDIDA SUAVE HACIA ARRIBA">SMOOTH UPWARD SHAKE</b><small data-es="la sacudida va hacia arriba, suave y con un poco de giro (apagada: temblor al azar)">the camera shake goes up, smooth, with a little roll (off: random jitter)</small></span><button class="unlock-one dbg-flag" id="dbg-feel-shake" data-flag="feelShake"></button></div>
             <div class="ks-debug-title dbg-group" data-es="2 · LO QUE VES AL DISPARAR">2 · WHAT YOU SEE WHEN YOU SHOOT</div>
             <div class="ks-row unlock-row dbg-card feel-main"><span><b data-es="EFECTOS VISIBLES (TODO)">VISIBLE EFFECTS (ALL)</b><small data-es="apaga todo lo de este grupo">turns off everything in this group</small></span><button class="unlock-one" id="dbg-fxplus"></button></div>
@@ -490,7 +479,6 @@
             <label class="vol-row"><span data-es="MÚSICA">MUSIC</span><input id="vol-music" class="vol" type="range" min="0" max="10" step="1" aria-label="Music volume" data-es-aria="Volumen de la música"><b id="vol-music-n"></b></label>
             <label class="vol-row"><span data-es="SONIDO">SOUND</span><input id="vol-sfx" class="vol" type="range" min="0" max="10" step="1" aria-label="Sound volume" data-es-aria="Volumen del sonido"><b id="vol-sfx-n"></b></label>
             <div class="nb-lbl" data-es="JUEGO">GAME</div>
-            <button class="toggle" data-key="vibration" data-es="VIBRACIÓN">VIBRATION</button>
             <button id="btn-lang" class="btn btn-small set-btn" data-es="IDIOMA: ESPAÑOL">LANGUAGE: ENGLISH</button>
             <button id="btn-settings-close" class="btn home-btn"><span data-es="VOLVER">BACK</span></button>
         </div>

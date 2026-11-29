@@ -12,11 +12,11 @@ const KEY = 'cofd.settings';
 // cowsFull: depuración, las vacas salen con la ubre llena (gigantes y botando)
 // noAliens: depuración, sin alienígenas a pie ni ovnis en el campo de tiro
 // musicVol, sfxVol: el volumen de la música y de los efectos (0..1; a 0, apagados: music y sfx)
-const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, vibration: true, freeCosts: false, freeHome: false, streaks: null, daytime: null, merchant: null, boxFast: false, boxPick: null, startWonder: null, cowsFull: false, noAliens: false, fxPlus: true,
+const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: false, freeHome: false, streaks: null, daytime: null, merchant: null, boxFast: false, boxPick: null, startWonder: null, cowsFull: false, noAliens: false, fxPlus: true,
     // La sensación del disparo: feel (RESPUESTA DEL DISPARO, todo junto) y cada parte (sonido variado y eco,
-    // golpe de zoom, mirilla que se abre, marcas por niveles, vibración, sacudida suave hacia arriba);
+    // golpe de zoom, mirilla que se abre, marcas por niveles, sacudida suave hacia arriba);
     // fxPlus (EFECTOS VISIBLES: fogonazo, casquillo, trozos, cámara lenta)
-    feel: true, feelSound: true, feelFov: true, feelBloom: true, feelMarks: true, feelHaptic: true, feelShake: true,
+    feel: true, feelSound: true, feelFov: true, feelBloom: true, feelMarks: true, feelShake: true,
     // Lo visible, cada cosa suelta (con fxPlus): fogonazo, humo (de serie, quitado), casquillo, trozos grandes y
     // cámara lenta; y al acertar: las partículas del blanco (con sus colores, el polvo y la onda) y la marca X
     fxFlash: true, fxSmoke: false, fxCasing: true, fxChunks: true, fxSlowmo: true, hitParticles: true, hitMark: true,

@@ -21,8 +21,7 @@ module.exports = defineConfig({
     use: {
         baseURL: `http://localhost:${PORT}`,
         browserName: 'chromium',
-        viewport: { width: 390, height: 760 },
-        hasTouch: true,
+        viewport: { width: 1280, height: 720 }, // (una ventana de ordenador: el juego es solo para PC)
         locale: 'es-ES',
         serviceWorkers: 'block',
         // Con GPU (el Mac), el Chromium de Playwright con Metal; sin ella, WebGL por software (GL_ARGS)
