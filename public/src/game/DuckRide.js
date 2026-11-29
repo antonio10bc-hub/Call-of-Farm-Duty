@@ -11,8 +11,10 @@ import { damp } from '../core/math.js';
 //            posa y anda (WASD) por cualquier parte del valle; espacio despega otra vez.
 // update() devuelve lo que ha pasado (para los carteles y los sonidos de main.js).
 const EYE = 1.6, WALK = 5, RUN = 9, GRAV = 22, JUMP = 7;
-const CRUISE = 13, BOOST = 24, SLOW = 6, CLIMB = 9, TOP = 95, EDGE = 160;
+const CRUISE = 13, SLOW = 6, CLIMB = 9, TURN = 1.6, TOP = 95, EDGE = 160;
+export const BOOST = 24; // (la punta con W: con ella y un pato raro se calculan las medallas)
 export const RUN_IDLE = 15; // (s sin pasar un aro: el circuito se cancela)
+export const GHOST_HZ = 8; // (muestras por segundo de la vuelta grabada: el fantasma)
 const _f = new THREE.Vector3(), _v = new THREE.Vector3();
 
 export class DuckRide {
@@ -28,6 +30,7 @@ export class DuckRide {
         this.run = null; // el circuito en marcha: { i, t, k, idle }
         this.kick = 0; // (el golpe de velocidad al empezar o pasar un aro: la cámara abre el ángulo)
         this.prev = new THREE.Vector3();
+        this.ghostFor = null; // (main.js) ghostFor(i): la mejor vuelta guardada de ese circuito
     }
 
     startLasso(at = null) {
@@ -43,7 +46,8 @@ export class DuckRide {
     startRide(def) {
         this.mode = 'ride';
         this.rider = this.pond.mount(def);
-        this.speedK = def.rarity.speed;
+        // (cómo vuela este pato: su rareza, su especie y su tamaño)
+        this.speedK = def.speed; this.turnK = def.turn; this.climbK = def.climb;
         this.air = false; this.spd = 0; this.vy = 0; this.held = true;
         this.y = groundAt(this.x, this.z);
         this.endLasso();
@@ -115,9 +119,17 @@ export class DuckRide {
             L.v.y -= 14 * dt;
             L.p.addScaledVector(L.v, dt);
             for (const w of pond.ducks) {
-                if (w.pull) continue;
+                if (w.pull || w.safe > 0) continue;
                 const s = w.def.size, gp = w.m.g.position;
                 if (Math.hypot(L.p.x - gp.x, L.p.y - (gp.y + 0.35 * s * 1.9), L.p.z - gp.z) < 0.8 + 0.45 * s) {
+                    if (w.hp > 1) {
+                        // (no basta: se suelta, huye y queda más cansado; el lazo vuelve)
+                        w.hp--;
+                        pond.escape(w, this);
+                        L.back = 0.001;
+                        ev.push({ type: 'break', def: w.def, left: w.hp });
+                        break;
+                    }
                     L.hit = w;
                     w.pull = 0.001;
                     w.from = gp.clone();
@@ -126,7 +138,7 @@ export class DuckRide {
                     break;
                 }
             }
-            if (!L.hit && (L.p.y < groundAt(L.p.x, L.p.z) || L.t > 1.3)) {
+            if (!L.hit && !L.back && (L.p.y < groundAt(L.p.x, L.p.z) || L.t > 1.3)) {
                 L.back = 0.001;
                 ev.push({ type: 'miss' });
             }
@@ -140,10 +152,18 @@ export class DuckRide {
     }
 
     // ---------- Los circuitos ----------
-    startRun(i) {
-        this.run = { i, t: 0, k: 0, idle: 0 };
-        this.pond.startCircuit(i);
+    // ghost: la mejor vuelta grabada ({ d: id del pato, p: [x, y, z, giro, ...] }), para el fantasma
+    startRun(i, ghost = null) {
+        // path: la vuelta, grabada (GHOST_HZ veces por segundo); splits: cuándo pasa cada aro
+        this.run = { i, t: 0, k: 0, idle: 0, path: [], splits: [] };
+        this.record();
+        this.pond.startCircuit(i, ghost);
         this.kick = 1;
+    }
+
+    record() {
+        const r = this.run, q = (v) => Math.round(v * 10) / 10;
+        r.path.push(q(this.x), q(this.y), q(this.z), Math.round(this.yaw * 100) / 100);
     }
 
     stopRun() {
@@ -172,7 +192,7 @@ export class DuckRide {
                 if (!s.g.visible) continue;
                 const side = this.crossed(s.at, s.at.n, START_R);
                 if (side > 0) {
-                    this.startRun(s.c.i);
+                    this.startRun(s.c.i, this.ghostFor ? this.ghostFor(s.c.i) : null);
                     ev.push({ type: 'start', c: s.c, at: s.at });
                     return;
                 }
@@ -183,16 +203,20 @@ export class DuckRide {
         const r = this.run, A = pond.active, ring = A.rings[r.k], mesh = A.meshes[r.k];
         r.t += dt;
         r.idle += dt;
+        A.t = r.t; // (para el fantasma)
+        while (r.path.length / 4 <= r.t * GHOST_HZ) this.record();
         if (this.crossed(ring, mesh.userData.n, RING_R + 0.4)) {
             pond.passRing(r.k);
             r.k++;
             r.idle = 0;
+            r.splits.push(Math.round(r.t * 100) / 100);
             A.k = r.k;
             this.kick = Math.max(this.kick, 0.6);
             if (r.k >= A.rings.length) {
-                ev.push({ type: 'finish', c: CIRCUITS[r.i], time: r.t, at: ring });
+                this.record();
+                ev.push({ type: 'finish', c: CIRCUITS[r.i], time: r.t, at: ring, path: r.path, splits: r.splits, duck: this.rider && this.rider.def.id });
                 this.stopRun();
-            } else ev.push({ type: 'ring', k: r.k, n: A.rings.length, at: ring, c: CIRCUITS[r.i] });
+            } else ev.push({ type: 'ring', k: r.k, n: A.rings.length, at: ring, c: CIRCUITS[r.i], t: r.t });
         } else if (r.idle > RUN_IDLE) {
             ev.push({ type: 'cancel', c: CIRCUITS[r.i] });
             this.stopRun();
@@ -246,13 +270,14 @@ export class DuckRide {
         const g = groundAt(this.x, this.z), kS = this.speedK || 1, m = this.rider.m;
         this.flapT += dt;
         if (this.air) {
-            this.yaw -= turn * 1.6 * dt;
+            this.yaw -= turn * TURN * (this.turnK || 1) * dt;
             const target = (f > 0 ? BOOST : f < 0 ? SLOW : CRUISE) * kS;
             this.spd = damp(this.spd, target, 2, dt);
             const dir = this.forward();
             this.x += dir.x * this.spd * dt;
             this.z += dir.z * this.spd * dt;
-            this.y += (dir.y * this.spd + (up ? CLIMB : 0) - (down ? CLIMB : 0)) * dt;
+            const cl = CLIMB * (this.climbK || 1);
+            this.y += (dir.y * this.spd + (up ? cl : 0) - (down ? cl : 0)) * dt;
             this.x = Math.max(-EDGE, Math.min(EDGE, this.x));
             this.z = Math.max(-EDGE, Math.min(EDGE, this.z));
             this.y = Math.min(TOP, this.y);

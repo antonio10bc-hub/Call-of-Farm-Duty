@@ -91,8 +91,10 @@
         <div class="duck-top">
             <div id="duck-count" class="coins-badge static duck-badge"></div>
             <div id="duck-run" class="duck-run hidden"></div>
+            <div id="duck-split" class="duck-split"></div>
         </div>
         <div id="duck-hint" class="duck-hint"></div>
+        <div id="duck-arrow" class="duck-arrow hidden"><i></i><b></b></div>
         <div class="duck-side">
             <button id="duck-book-btn" class="map-btn duck-btn"><span data-es="PATOS">DUCKS</span></button>
             <button id="duck-times-btn" class="map-btn duck-btn"><span data-es="CIRCUITOS">CIRCUITS</span></button>
@@ -116,7 +118,7 @@
     <!-- Los circuitos: el mejor tiempo de cada uno y sus últimos intentos -->
     <div id="duck-times" class="album duck-menu hidden" role="dialog" aria-labelledby="duck-times-title">
         <div class="album-card">
-            <div class="album-head"><b id="duck-times-title" data-es="CIRCUITOS">CIRCUITS</b><button id="duck-times-close" class="album-x" aria-label="Close" data-es-aria="Cerrar">×</button></div>
+            <div class="album-head"><b id="duck-times-title" data-es="CIRCUITOS">CIRCUITS</b><span id="duck-times-sum" class="duck-sum"></span><button id="duck-times-close" class="album-x" aria-label="Close" data-es-aria="Cerrar">×</button></div>
             <div id="duck-times-list" class="duck-times-list"></div>
         </div>
     </div>

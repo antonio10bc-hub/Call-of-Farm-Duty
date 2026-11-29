@@ -220,6 +220,32 @@ export class Sfx {
         for (const [d, f] of [[0, 520], [0.16, 470]]) this.tone('sawtooth', f, f * 0.6, 0.13, 0.07, 0, d, { lp: 1600, lp1: 700, q: 4 });
     }
 
+    // El viento al volar (montado en un pato): un soplo continuo que sube y se aclara con la
+    // velocidad. k: de 0 (callado) a 1 (en picado a toda velocidad). Se llama cada fotograma
+    wind(k) {
+        if (!this.ctx) return;
+        k = this.ok ? Math.max(0, Math.min(1, k)) : 0;
+        if (!this.windG) {
+            if (!k) return;
+            const c = this.ctx, src = c.createBufferSource();
+            src.buffer = this.noiseBuf;
+            src.loop = true;
+            this.windF = c.createBiquadFilter();
+            this.windF.type = 'bandpass';
+            this.windF.Q.value = 0.8;
+            this.windG = c.createGain();
+            this.windG.gain.value = 0;
+            src.connect(this.windF).connect(this.windG).connect(this.fx);
+            src.start();
+            this.windK = 0;
+        }
+        if (Math.abs(k - this.windK) < 0.01) return;
+        this.windK = k;
+        const t = this.ctx.currentTime;
+        this.windG.gain.setTargetAtTime(k * k * 0.16, t, 0.12);
+        this.windF.frequency.setTargetAtTime(350 + k * 1500, t, 0.12);
+    }
+
     // Sonido de ambiente de la zona, muy suave: pájaros, agua, viento; de noche grillos y búho;
     // y los animales de las granjas cercanas (pan: de qué lado)
     ambient(kind, vol = 1, pan = 0) {

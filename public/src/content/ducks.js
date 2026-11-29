@@ -9,12 +9,14 @@ import { L } from '../core/I18n.js';
 //   w: lo que pesa al salir en el prado (de cada 100 patos que salen: 80 raros, 18 épicos, 1,5
 //      legendarios y 0,2 míticos: casi siempre raros, algún épico, muy rara vez un legendario
 //      y casi nunca un mítico); cap: tope de esa rareza a la vez (por si acaso)
-//   speed: lo rápido que huye por el suelo y vuela con jinete; sfx: su sonido al atraparlo
+//   speed: lo rápido que huye por el suelo y vuela con jinete (en el pato, además, su especie y
+//   su tamaño); sfx: su sonido al atraparlo
 export const RARITY = [
-    { id: 'rare', name: L('RARE', 'RARO'), color: '#4fa8e8', w: 80, cap: 10, speed: 1, sfx: 'tierCommon' },
-    { id: 'epic', name: L('EPIC', 'ÉPICO'), color: '#b060e0', w: 18, cap: 3, speed: 1.15, sfx: 'tierRare' },
-    { id: 'legendary', name: L('LEGENDARY', 'LEGENDARIO'), color: '#ffd23f', w: 1.5, cap: 1, speed: 1.3, sfx: 'tierEpic' },
-    { id: 'mythic', name: L('MYTHIC', 'MÍTICO'), color: '#e8402e', w: 0.2, cap: 1, speed: 1.5, sfx: 'achievement' }, // (la más difícil)
+//   hp: los lazos que hacen falta (con cada uno que no basta se suelta y huye, más cansado: más lento)
+    { id: 'rare', name: L('RARE', 'RARO'), color: '#4fa8e8', w: 80, cap: 10, speed: 1, hp: 1, sfx: 'tierCommon' },
+    { id: 'epic', name: L('EPIC', 'ÉPICO'), color: '#b060e0', w: 18, cap: 3, speed: 1.15, hp: 1, sfx: 'tierRare' },
+    { id: 'legendary', name: L('LEGENDARY', 'LEGENDARIO'), color: '#ffd23f', w: 1.5, cap: 1, speed: 1.3, hp: 2, sfx: 'tierEpic' },
+    { id: 'mythic', name: L('MYTHIC', 'MÍTICO'), color: '#e8402e', w: 0.2, cap: 1, speed: 1.5, hp: 3, sfx: 'achievement' }, // (la más difícil)
 ];
 const COLORS = [
     [0xd8402e, 'RED', 'ROJO'], [0xf08a1e, 'ORANGE', 'NARANJA'], [0xffd23f, 'YELLOW', 'AMARILLO'], [0xa8e04a, 'LIME', 'LIMA'],
@@ -41,26 +43,34 @@ export const sizeName = (s) => (s < 0.9 ? L('SMALL', 'PEQUEÑO') : s < 1.3 ? L('
 // o los de la lista, por su índice en COLORS). Cuanto más rara, menos especies en la colección:
 // 50 raras, 30 épicas, 15 legendarias y 5 míticas
 const ALL = COLORS.map((c, i) => i);
+// fly: cómo vuela la especie (spd: velocidad; turn: giro con A/D; climb: lo que sube y baja con
+// espacio y Mayús). Además, dentro de la especie, el grande corre más y gira peor, y el pequeño al revés
 const KINDS = [
-    { tier: 0, en: 'DUCK', es: 'PATO', size: [0.85, 1.2], colors: ALL },
-    { tier: 0, en: 'DUCKLING', es: 'PATITO', size: [0.55, 0.75], colors: ALL },
-    { tier: 1, en: 'MALLARD', es: 'ÁNADE', size: [0.8, 1.5], colors: ALL },
-    { tier: 1, en: 'GOOSE', es: 'GANSO', size: [1.4, 1.7], colors: [20, 21, 22, 16, 18] },
-    { tier: 2, en: 'EIDER', es: 'ÉIDER', size: [0.7, 1.8], colors: [0, 2, 4, 6, 7, 9, 11, 13, 14, 15, 17, 19, 21, 23, 24] },
-    { tier: 3, en: 'DRAGON DUCK', es: 'PATO DRAGÓN', size: [1.6, 2.2], colors: [24, 22, 0, 11, 7] },
+    { tier: 0, en: 'DUCK', es: 'PATO', size: [0.85, 1.2], colors: ALL, fly: { spd: 1, turn: 1, climb: 1 } },
+    { tier: 0, en: 'DUCKLING', es: 'PATITO', size: [0.55, 0.75], colors: ALL, fly: { spd: 0.9, turn: 1.35, climb: 1.15 } },
+    { tier: 1, en: 'MALLARD', es: 'ÁNADE', size: [0.8, 1.5], colors: ALL, fly: { spd: 1, turn: 1.1, climb: 1 } },
+    { tier: 1, en: 'GOOSE', es: 'GANSO', size: [1.4, 1.7], colors: [20, 21, 22, 16, 18], fly: { spd: 1.1, turn: 0.8, climb: 1.3 } },
+    { tier: 2, en: 'EIDER', es: 'ÉIDER', size: [0.7, 1.8], colors: [0, 2, 4, 6, 7, 9, 11, 13, 14, 15, 17, 19, 21, 23, 24], fly: { spd: 1.02, turn: 1.2, climb: 0.9 } },
+    { tier: 3, en: 'DRAGON DUCK', es: 'PATO DRAGÓN', size: [1.6, 2.2], colors: [24, 22, 0, 11, 7], fly: { spd: 1.08, turn: 1, climb: 1.25 } },
 ];
+export const KIND_NAME = (d) => L(KINDS[d.kind].en, KINDS[d.kind].es);
 
 // Los 100 patos: d0..d99 (los raros, luego los épicos, los legendarios y los míticos)
 //   body, head, wing, beak: sus colores; size: escala; ring: collar blanco; crest: cresta;
-//   plume: penacho en la cola; glow: brilla (los míticos)
+//   plume: penacho en la cola; glow: brilla (los míticos); kind: su especie (en KINDS)
+//   speed, turn, climb: cómo vuela montado (la rareza, la especie y el tamaño)
 export const DUCKS = [];
-for (const K of KINDS) {
+const r2 = (x) => Math.round(x * 100) / 100;
+KINDS.forEach((K, kind) => {
     const t = K.tier;
     for (const i of K.colors) {
         const [c, en, es] = COLORS[i], n = DUCKS.length, h = hash(n + 1), [s0, s1] = K.size;
-        const other = COLORS[(i + 7 + t * 5) % 25][0];
+        const other = COLORS[(i + 7 + t * 5) % 25][0], big = s1 > s0 ? h - 0.5 : 0; // (de -0,5 el más pequeño a 0,5 el más grande)
         DUCKS.push({
-            id: `d${n}`, n, tier: t, rarity: RARITY[t],
+            id: `d${n}`, n, tier: t, rarity: RARITY[t], kind,
+            speed: r2(RARITY[t].speed * K.fly.spd * (1 + big * 0.14)),
+            turn: r2(K.fly.turn * (1 - big * 0.3)),
+            climb: r2(K.fly.climb),
             name: L(`${en} ${K.en}`, `${K.es} ${es}`),
             body: c,
             head: t === 0 ? mix(c, 0xffffff, 0.15) : t === 1 ? mix(c, 0x1a5a2a, 0.55) : other,
@@ -70,17 +80,32 @@ for (const K of KINDS) {
             ring: t >= 1, crest: t >= 2, plume: t === 3, glow: t === 3,
         });
     }
-}
+});
 export const TIER_DUCKS = RARITY.map((r, t) => DUCKS.filter((d) => d.tier === t));
 export const DUCK_BY_ID = Object.fromEntries(DUCKS.map((d) => [d.id, d]));
+// La suerte garantizada: tras PITY.legendary patos atrapados sin ningún legendario o mítico, el
+// siguiente que sale es legendario; tras PITY.mythic sin mítico, mítico. NEW: la probabilidad,
+// por rareza, de que salga una especie que aún no se tiene (si queda alguna). Así la colección
+// entera cuesta unos 700 patos atrapados (mediana) en vez de unos 5.300 (simulado con estos pesos)
+export const PITY = { legendary: 40, mythic: 120 };
+const NEW = [0.25, 0.4, 0.6, 0.75];
 // Un pato al azar para el prado, por el peso de su rareza
-// ok(t): si cabe uno más de esa rareza (null: ninguna cabe)
-export function rollDuck(ok = () => true, rnd = Math.random) {
-    const tiers = RARITY.map((r, t) => t).filter(ok);
-    if (!tiers.length) return null;
-    let x = rnd() * tiers.reduce((s, t) => s + RARITY[t].w, 0), t = tiers[0];
-    for (const k of tiers) if ((x -= RARITY[k].w) <= 0) { t = k; break; }
-    const list = TIER_DUCKS[t];
+// ok(t): si cabe uno más de esa rareza (null: ninguna cabe); has(id): si ya se tiene esa especie;
+// force: la rareza que tiene que salir (la suerte garantizada)
+export function rollDuck(ok = () => true, rnd = Math.random, has = null, force = null) {
+    let t = force;
+    if (t == null || !ok(t)) {
+        const tiers = RARITY.map((r, k) => k).filter(ok);
+        if (!tiers.length) return null;
+        let x = rnd() * tiers.reduce((s, k) => s + RARITY[k].w, 0);
+        t = tiers[0];
+        for (const k of tiers) if ((x -= RARITY[k].w) <= 0) { t = k; break; }
+    }
+    let list = TIER_DUCKS[t];
+    if (has && rnd() < NEW[t]) {
+        const miss = list.filter((d) => !has(d.id));
+        if (miss.length) list = miss;
+    }
     return list[Math.floor(rnd() * list.length)];
 }
 
@@ -100,6 +125,15 @@ export const CIRCUITS = [
     { id: 'c8', name: L('WATERFALL DIVE', 'PICADO DE LA CASCADA'), at: [77, 8], h: 4, shape: 'dive', n: 9, r: 0, color: 0xf6f3ea },
     { id: 'c9', name: L('GRAND TOUR', 'GRAN VUELTA'), at: [90, 100], h: 10, shape: 'tour', n: 14, r: 0, color: 0xffd23f },
 ].map((c, i) => ({ ...c, i }));
+// Las medallas de un circuito: el tiempo que hay que bajar para cada una, en múltiplos de lo
+// que tarda (su recorrido entre la velocidad punta de un pato raro); se calcula en DuckPond
+export const MEDALS = [
+    { id: 'gold', name: L('GOLD', 'ORO'), color: '#ffd23f', k: 1.25 },
+    { id: 'silver', name: L('SILVER', 'PLATA'), color: '#d8dce4', k: 1.6 },
+    { id: 'bronze', name: L('BRONZE', 'BRONCE'), color: '#d0844a', k: 2.2 },
+];
+// La medalla de un tiempo (índice en MEDALS, o -1: ninguna); par: los tiempos de cada una
+export const medalOf = (time, par) => (time ? par.findIndex((p) => time <= p) : -1);
 export const CIRCUIT_BY_ID = Object.fromEntries(CIRCUITS.map((c) => [c.id, c]));
 
 // Los aros de un circuito en el boceto: [u, v, altura extra] por aro (shapes fijas: siempre igual)

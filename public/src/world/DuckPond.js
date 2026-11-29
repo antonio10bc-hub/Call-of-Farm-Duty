@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel } from '../render/VoxelModel.js';
 import { box, toon } from '../render/materials.js';
 import { REGIONS, G, GN, cellX, cellZ, regionAt, groundAt, isWater, toXZ, VW } from './valley.js';
-import { CIRCUITS, RARITY, circuitPath, rollDuck } from '../content/ducks.js';
+import { CIRCUITS, RARITY, MEDALS, circuitPath, rollDuck } from '../content/ducks.js';
 
 // El prado de los patos (la margen este, la parcela de PRONTO), en coordenadas del mundo.
 // Hasta la bomba es un terreno abandonado; después, un prado idílico: estanques, hierba verde con
@@ -17,6 +17,11 @@ const MAX = 12; // patos de especie en el prado a la vez (y, por rareza, su cap)
 const RING_BOX = new THREE.BoxGeometry(0.4, 0.7, 0.4); // (cada trozo de un aro)
 export const RING_R = 3.2, START_R = 4.4; // (radio de los aros y de los de salida)
 const FLOW = { n: 8, len: 14, speed: 0.45 }; // (el flujo de los aros de salida: puntos por hilo, largo y velocidad)
+const REF = 24; // (la punta de un pato raro con W: BOOST en DuckRide; con ella se miden las medallas)
+const SHOW_N = 6; // (patos en el estanque de exhibición)
+// Lo que se ve de lejos crece (en el render de pocos píxeles, un aro a 100 m es un punto): de 1 a
+// max, a partir de near metros
+const farK = (d, near, max) => Math.min(max, Math.max(1, d / near));
 
 export const SE = REGIONS.findIndex((r) => r.place === 'se');
 const CELLS = [];
@@ -110,6 +115,13 @@ export class DuckPond extends VoxelModel {
         this.meadow = null;
         // Los aros de salida de los circuitos (de su color, de cara al primer aro)
         this.rings = CIRCUITS.map((c) => circuitRings(c));
+        // Los tiempos de las medallas de cada circuito (oro, plata, bronce): lo largo de su
+        // recorrido (del aro de salida a la meta) entre la punta de un pato raro, por su factor
+        this.par = CIRCUITS.map((c, i) => {
+            const len = this.curve(circuitStart(c, this.rings[i]), this.rings[i]).getLength();
+            return MEDALS.map((m) => Math.round((len / REF) * m.k * 2) / 2);
+        });
+        this.unlocked = () => true; // (main.js: qué circuitos están abiertos)
         this.starts = CIRCUITS.map((c, i) => {
             const at = circuitStart(c, this.rings[i]), g = this.ringModel(c.color, START_R, 40, 0.85);
             const inner = this.ringModel(0xffffff, START_R - 0.7, 28, 0.5);
@@ -122,11 +134,22 @@ export class DuckPond extends VoxelModel {
             g.lookAt(at.x + at.n.x, at.y + at.n.y, at.z + at.n.z);
             g.visible = false;
             this.root.add(g);
-            return { g, inner, flow, at, c };
+            // Su columna de luz: se ve desde lejos (encima del aro, hasta el cielo)
+            const beam = new THREE.Mesh(box(1, 1, 1), this.glowMat(c.color, 0.16));
+            beam.scale.set(0.9, 60, 0.9);
+            beam.position.set(at.x, at.y + START_R + 30, at.z);
+            beam.visible = false;
+            this.root.add(beam);
+            return { g, inner, flow, at, c, beam };
         });
         this.ringGroup = new THREE.Group();
         this.root.add(this.ringGroup);
-        this.active = null; // { i, k, meshes, rings }
+        this.active = null; // { i, k, t, meshes, rings, trail, ghost }
+        this.show = []; // los del estanque de exhibición: { def, m, a, r, sp }
+        this.has = null; // (main.js) has(id): si ya se tiene esa especie
+        this.force = () => null; // (main.js) la rareza que tiene que salir (la suerte garantizada)
+        this.onRare = null; // (main.js) sale un legendario o un mítico
+        this.onOpen = null; // (main.js) se abre el prado (y se llena el estanque de exhibición)
         this.pops = []; // aros que revientan al pasarlos
         // El lazo: su lazada (un aro de cubitos) y la cuerda hasta la mano
         this.loop = new THREE.Group();
@@ -149,6 +172,17 @@ export class DuckPond extends VoxelModel {
         const key = `${color}/${opacity}`;
         if (!this.glow.has(key)) this.glow.set(key, make());
         return this.glow.get(key);
+    }
+
+    // Los aros de salida (con su columna): los de los circuitos abiertos, con el prado abierto y
+    // sin ningún circuito en marcha
+    showStarts() {
+        for (const s of this.starts) s.g.visible = s.beam.visible = this.open && !this.active && this.unlocked(s.c.i);
+    }
+
+    // La curva suave del aro de salida por cada aro en orden (la de la estela)
+    curve(st, rings) {
+        return new THREE.CatmullRomCurve3([st, ...rings].map((r) => new THREE.Vector3(r.x, r.y, r.z)), false, 'centripetal');
     }
 
     // Un aro de cubitos brillantes en el plano XY (se cruza por su eje z)
@@ -462,7 +496,7 @@ export class DuckPond extends VoxelModel {
             ...MEADOW.bushes.map((b) => ({ kind: 'bush', o: b, cap: 1, n: 0 })),
             ...MEADOW.trees.map((t) => ({ kind: 'tree', o: t, cap: 2, n: 0 })),
             ...MEADOW.caves.map((c) => ({ kind: 'cave', o: c, cap: 2, n: 0 })),
-            ...MEADOW.ponds.map((p) => ({ kind: 'pond', o: p, cap: 3, n: 0 })),
+            ...MEADOW.ponds.slice(1).map((p) => ({ kind: 'pond', o: p, cap: 3, n: 0 })), // (el grande es el de exhibición)
         ];
     }
 
@@ -479,7 +513,7 @@ export class DuckPond extends VoxelModel {
         this.open = on;
         if (!on) return;
         this.buildMeadow();
-        for (const s of this.starts) s.g.visible = !this.active;
+        this.showStarts();
         for (const d of lifeDucks) {
             if (d.gone) continue;
             d.gone = true;
@@ -489,10 +523,13 @@ export class DuckPond extends VoxelModel {
             this.flock.push(this.walker(null, m, at.x, at.z));
         }
         for (let i = 0; i < 7; i++) this.spawn(); // (unos cuantos de entrada)
+        if (this.onOpen) this.onOpen();
     }
 
     walker(def, m, x, z) {
-        return { def, m, x, z, y: groundAt(x, z), ry: Math.random() * 6, tx: x, tz: z, wait: Math.random() * 3, flee: 0, t: Math.random() * 10, state: 'out', life: 30 + Math.random() * 30 };
+        // hp: los lazos que le faltan; tired: los que ya se ha soltado (más lento); safe: un rato
+        // en que el lazo no lo coge (recién soltado)
+        return { def, m, x, z, y: groundAt(x, z), ry: Math.random() * 6, tx: x, tz: z, wait: Math.random() * 3, flee: 0, t: Math.random() * 10, state: 'out', life: 30 + Math.random() * 30, hp: def ? def.rarity.hp : 1, tired: 0, safe: 0 };
     }
 
     // Un pato de especie nuevo: aparece en un escondite (asomado en una mata o en la boca de una
@@ -500,7 +537,7 @@ export class DuckPond extends VoxelModel {
     // especie, menos de ella a la vez
     spawn(def) {
         const count = (t) => this.ducks.filter((d) => d.def.tier === t).length;
-        def = def || rollDuck((t) => count(t) < RARITY[t].cap);
+        def = def || rollDuck((t) => count(t) < RARITY[t].cap, Math.random, this.has, this.force());
         const free = (this.spots || []).filter((s) => s.n < s.cap);
         if (!def || !free.length || this.ducks.length >= MAX) return null;
         const spot = free[(Math.random() * free.length) | 0], m = this.model(def), w = this.walker(def, m, 0, 0);
@@ -515,6 +552,14 @@ export class DuckPond extends VoxelModel {
         this.ducks.push(w);
         this.place(w, 0);
         if (this.onFx) this.onFx(spot.kind, w.x, w.y + 0.6, w.z);
+        if (def.tier >= 2) {
+            // (un legendario o un mítico: una columna de luz de su color encima, que lo delata aunque
+            // esté escondido)
+            w.beam = new THREE.Mesh(box(1, 1, 1), this.glowMat(parseInt(def.rarity.color.slice(1), 16), 0.28));
+            w.beam.scale.set(0.5, 40, 0.5);
+            this.root.add(w.beam);
+            if (this.onRare) this.onRare(w);
+        }
         return w;
     }
 
@@ -523,31 +568,37 @@ export class DuckPond extends VoxelModel {
         w.spot = null;
         if (fx && this.onFx) this.onFx('puff', w.x, w.y + 0.5, w.z);
         w.m.g.removeFromParent();
+        if (w.beam) w.beam.removeFromParent();
         this.ducks = this.ducks.filter((d) => d !== w);
     }
 
     // ---------- Cada fotograma ----------
-    // player: { x, z } del que caza (null: nadie en el prado)
-    update(dt, time, player) {
+    // player: { x, z } del que caza (null: nadie en el prado); eye: la cámara (lo lejano crece)
+    update(dt, time, player, eye = null) {
+        const far = (p, near, max) => (eye ? farK(eye.distanceTo(p), near, max) : 1);
         for (const s of this.starts) {
             if (!s.g.visible) continue;
-            const k = Math.sin(time * 3 + s.c.i);
+            const k = Math.sin(time * 3 + s.c.i), f = far(s.g.position, 50, 2.6);
             s.g.rotation.z = time * 0.6;
             s.inner.rotation.z = -time * 1.4;
-            s.g.scale.setScalar(1 + k * 0.04);
+            s.g.scale.setScalar((1 + k * 0.04) * f);
+            s.beam.scale.x = s.beam.scale.z = 0.9 * f;
             s.g.userData.mat.opacity = 0.7 + k * 0.15;
             this.updateFlow(s.flow, time + s.c.i);
         }
         if (this.active) {
             const { meshes, k } = this.active;
-            this.updateTrail(this.active, time);
+            this.updateTrail(this.active, time, eye);
             meshes.forEach((r, i) => {
                 if (r.userData.popT !== undefined) return;
                 r.visible = i >= k;
                 r.userData.mat.opacity = i === k ? 0.95 : 0.35;
-                r.scale.setScalar(i === k ? 1 + Math.sin(time * 8) * 0.08 : 0.9);
+                // (el siguiente, un poco más grande de lejos; los demás, igual)
+                r.scale.setScalar(i === k ? (1 + Math.sin(time * 8) * 0.08) * far(r.position, 40, 1.8) : 0.9);
             });
+            this.updateGhost(this.active, time);
         }
+        this.updateShow(dt, time);
         for (const p of this.pops) {
             p.userData.popT += dt;
             const k = p.userData.popT / 0.45;
@@ -572,8 +623,13 @@ export class DuckPond extends VoxelModel {
     // Un pato de especie según su estado: escondido, posado, nadando, saltando, fuera o volviendo
     // a esconderse (y entonces desaparece)
     tick(w, dt, time, player) {
+        if (w.beam) {
+            w.beam.visible = !w.pull;
+            w.beam.position.set(w.x, w.y + 20.5, w.z);
+        }
         if (w.pull) return;
         w.t += dt;
+        w.safe = Math.max(0, w.safe - dt);
         const near = player ? Math.hypot(w.x - player.x, w.z - player.z) : 99, scare = 7 + w.def.tier * 1.5;
         if (w.state === 'hide' || w.state === 'perch') {
             w.hideT -= dt;
@@ -614,6 +670,19 @@ export class DuckPond extends VoxelModel {
         if (w.state === 'leave' && near < scare) w.state = 'out';
         if (w.state === 'leave' && Math.hypot(w.x - w.home.x, w.z - w.home.z) < 1.2) return this.remove(w, true);
         this.walk(w, dt, player);
+    }
+
+    // Un lazo que no basta: se suelta con un salto, huye del que caza y queda más cansado
+    escape(w, from) {
+        w.tired++;
+        w.safe = 0.7;
+        if (this.onFx) this.onFx('puff', w.x, w.y + 0.5, w.z);
+        if (w.spot || w.state === 'hide' || w.state === 'perch' || w.state === 'swim') return this.goOut(w, from);
+        if (w.state === 'leave') w.state = 'out';
+        const dx = w.x - from.x, dz = w.z - from.z, d = Math.hypot(dx, dz) || 1;
+        w.flee = 1;
+        w.tx = w.x + (dx / d) * 8; w.tz = w.z + (dz / d) * 8;
+        w.y += 0.8; // (un saltito: el aleteo lo baja)
     }
 
     // Sale del escondite: un salto hacia fuera (huyendo del que caza, si es por él)
@@ -673,7 +742,7 @@ export class DuckPond extends VoxelModel {
         }
         w.flee = Math.max(0, w.flee - dt * 0.6);
         const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
-        const sp = (1.1 + w.flee * 3.6) * rs * (w.state === 'leave' ? 1.6 : 1);
+        const sp = (1.1 + w.flee * 3.6) * rs * (w.state === 'leave' ? 1.6 : 1) * (1 - Math.min(0.5, (w.tired || 0) * 0.2)); // (cansado: más lento)
         if (d > 0.3) {
             const nx = w.x + (dx / d) * sp * dt, nz = w.z + (dz / d) * sp * dt;
             if (inPond(nx, nz)) { w.x = nx; w.z = nz; } else { w.tx = w.x; w.tz = w.z; w.wait = 0; }
@@ -694,7 +763,7 @@ export class DuckPond extends VoxelModel {
 
     // ---------- Los circuitos ----------
     // Los aros de uno, de su color (la meta, blanca con su color dentro); los de salida se apagan
-    startCircuit(i) {
+    startCircuit(i, ghost = null) {
         this.stopCircuit();
         const rings = this.rings[i], color = CIRCUITS[i].color;
         const meshes = rings.map((r, k) => {
@@ -707,8 +776,8 @@ export class DuckPond extends VoxelModel {
             this.ringGroup.add(g);
             return g;
         });
-        this.active = { i, k: 0, meshes, rings, trail: this.trail(i, rings, color) };
-        for (const s of this.starts) s.g.visible = false;
+        this.active = { i, k: 0, t: 0, meshes, rings, trail: this.trail(i, rings, color), ghost: this.ghostOf(ghost) };
+        this.showStarts();
         return this.active;
     }
 
@@ -716,7 +785,7 @@ export class DuckPond extends VoxelModel {
     // a cada aro en orden (seg: el tramo que lleva al aro seg; d: lo recorrido, para el pulso)
     trail(i, rings, color) {
         const st = this.starts[i].at, pts = [st, ...rings].map((r) => new THREE.Vector3(r.x, r.y, r.z));
-        const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n = pts.length - 1, dots = [];
+        const curve = this.curve(st, rings), n = pts.length - 1, dots = [];
         let d = 0;
         for (let seg = 0; seg < n; seg++) {
             const len = pts[seg].distanceTo(pts[seg + 1]), steps = Math.max(2, Math.ceil(len / 1.5));
@@ -751,13 +820,13 @@ export class DuckPond extends VoxelModel {
         mesh.instanceMatrix.needsUpdate = true;
     }
 
-    updateTrail(A, time) {
+    updateTrail(A, time, eye) {
         const { mesh, dots } = A.trail, d = new THREE.Object3D();
         dots.forEach((t, i) => {
             // (lo ya recorrido, fuera; el tramo al aro siguiente, grande; el resto, más pequeño; y un
-            // pulso que corre hacia delante, para que se vea el sentido)
+            // pulso que corre hacia delante, para que se vea el sentido; de lejos, más gordos)
             const on = t.seg >= A.k, pulse = Math.max(0, Math.sin(t.d * 0.45 - time * 9));
-            const s = !on ? 0.0001 : (t.seg === A.k ? 0.42 : 0.26) * (1 + pulse * 0.6);
+            const s = !on ? 0.0001 : (t.seg === A.k ? 0.42 : 0.26) * (1 + pulse * 0.6) * (eye ? farK(eye.distanceTo(t.p), 30, 3) : 1);
             d.position.copy(t.p);
             d.scale.setScalar(s);
             d.updateMatrix();
@@ -784,9 +853,60 @@ export class DuckPond extends VoxelModel {
         T.removeFromParent();
         T.material.dispose();
         T.dispose();
+        if (this.active.ghost) this.active.ghost.m.g.removeFromParent();
         this.pops = this.pops.filter((p) => !old.includes(p));
         this.active = null;
-        if (this.open) for (const s of this.starts) s.g.visible = true;
+        this.showStarts();
+    }
+
+    // ---------- El fantasma: la mejor vuelta, repetida ----------
+    // ghost: { def, p: [x, y, z, giro, ...] } (GHOST_HZ muestras por segundo)
+    ghostOf(ghost) {
+        if (!ghost || !ghost.def || !(ghost.p && ghost.p.length >= 8)) return null;
+        const m = this.model(ghost.def, 2.8);
+        m.g.traverse((o) => {
+            if (!o.isMesh) return;
+            if (o.material === this.outlineMat) o.visible = false;
+            else o.material = this.glowMat(0xffffff, 0.32);
+        });
+        this.ringGroup.add(m.g);
+        return { m, p: ghost.p, hz: ghost.hz || 8 };
+    }
+
+    updateGhost(A, time) {
+        const G = A.ghost;
+        if (!G) return;
+        const n = G.p.length / 4, f = A.t * G.hz, i = Math.min(n - 2, Math.floor(f)), k = Math.min(1, f - i), p = G.p, j = i * 4;
+        G.m.g.visible = f < n - 1 + 0.5; // (al acabar su vuelta, desaparece)
+        const lerp = (a, b) => a + (b - a) * k;
+        let dy = p[j + 7] - p[j + 3];
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        G.m.g.position.set(lerp(p[j], p[j + 4]), lerp(p[j + 1], p[j + 5]), lerp(p[j + 2], p[j + 6]));
+        G.m.g.rotation.set(0, p[j + 3] + dy * k + Math.PI / 2, 0);
+        this.flap(G.m, 1, time);
+    }
+
+    // ---------- El estanque de exhibición: los patos elegidos (o los últimos), nadando ----------
+    setShow(defs) {
+        for (const s of this.show) s.m.g.removeFromParent();
+        this.show = [];
+        const P = MEADOW.ponds[0];
+        if (!this.open || !P) return;
+        defs.slice(0, SHOW_N).forEach((def, i) => {
+            const m = this.model(def);
+            this.root.add(m.g);
+            this.show.push({ def, m, a: (i / SHOW_N) * Math.PI * 2, r: P.r * (0.35 + (i % 3) * 0.17), sp: (i % 2 ? 1 : -1) * (0.18 + (i % 3) * 0.05) });
+        });
+    }
+
+    updateShow(dt, time) {
+        const P = MEADOW.ponds[0];
+        for (const s of this.show) {
+            s.a += dt * s.sp;
+            const x = P.x + Math.cos(s.a) * s.r, z = P.z + Math.sin(s.a) * s.r, dir = s.sp > 0 ? 1 : -1;
+            s.m.g.position.set(x, (P.y ?? groundAt(P.x, P.z)) + Math.sin(time * 2 + s.a) * 0.04, z);
+            s.m.g.rotation.set(0, Math.atan2(-Math.cos(s.a) * dir, -Math.sin(s.a) * dir), 0);
+        }
     }
 
     // Todo como antes de la bomba (DEBUG): sin prado, sin patos, sin bandada (vuelven al lago) y
@@ -794,13 +914,15 @@ export class DuckPond extends VoxelModel {
     reset(lifeDucks) {
         this.stopCircuit();
         this.dismount();
-        for (const w of [...this.ducks, ...this.flock]) w.m.g.removeFromParent();
+        for (const w of [...this.ducks]) this.remove(w);
+        for (const w of this.flock) w.m.g.removeFromParent();
+        this.setShow([]);
         if (this.flight) for (const f of this.flight) f.m.g.removeFromParent();
         if (this.bomb) this.bomb.g.removeFromParent();
         if (this.cloud) this.cloud.g.removeFromParent();
         if (this.meadow) this.meadow.removeFromParent();
         Object.assign(this, { ducks: [], flock: [], flight: null, bomb: null, cloud: null, meadow: null, spots: null, open: false });
-        for (const s of this.starts) s.g.visible = false;
+        this.showStarts();
         this.loop.visible = this.rope.visible = false;
         for (const d of lifeDucks) { d.gone = false; d.g.visible = true; }
     }

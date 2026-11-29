@@ -2612,9 +2612,48 @@ body.ducking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 
 .duck-pic .h { left: 20px; top: 2px; width: 12px; height: 12px; background: var(--h); }
 .duck-pic .k { left: 32px; top: 7px; width: 6px; height: 3px; background: var(--k); }
 .duck-pic .w { left: 6px; top: 14px; width: 12px; height: 5px; background: var(--w); border-width: 1px; }
-.duck-cell.none .duck-pic i { background: #a89a88; border-color: #8a7a68; }
 .duck-times-list { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow-y: auto; font-family: var(--font); color: var(--ink); }
 .duck-time { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px; font-size: 9px; line-height: 1.6; background: #fffaf0; border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
 .duck-time b { font-size: 10px; }
 .duck-time .best { color: #c8402e; font-size: 11px; text-align: right; }
 .duck-time small { grid-column: 1 / -1; font-size: 7px; color: #6a5a48; }
+/* Medallas de los circuitos (oro, plata, bronce): una pastilla de su color */
+.duck-medal { display: inline-block; padding: 1px 4px; color: var(--ink); background: var(--m); border: 2px solid var(--ink); font-size: 8px; text-shadow: none; }
+.duck-run { white-space: nowrap; text-align: center; }
+.duck-run .duck-medal { display: table; margin: 4px auto 0; }
+.duck-top { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 20px); }
+.duck-pars { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.duck-pars .duck-medal { font-size: 7px; }
+.duck-medal-ico { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; background: var(--m); border: 2px solid var(--ink); border-radius: 50%; }
+.duck-time.locked { background: #d8cdb8; color: #8a7a68; }
+.duck-time.locked .best { color: #8a7a68; }
+/* La diferencia con la mejor vuelta: aparece y se va */
+.duck-split { padding: 6px 8px; font-size: 12px; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); opacity: 0; }
+.duck-split.ahead { background: #7dd84a; }
+.duck-split.behind { background: #ff7a5a; }
+.duck-split.show { animation: splitShow 2s steps(8) forwards; }
+@keyframes splitShow { 0% { opacity: 0; transform: translateY(-6px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+/* La flecha hacia el siguiente aro, en el borde de la pantalla */
+.duck-arrow { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.duck-arrow.hidden { display: none; }
+.duck-arrow i { width: 0; height: 0; border-top: 12px solid transparent; border-bottom: 12px solid transparent; border-left: 22px solid var(--run, var(--yellow)); filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink)); animation: signGlow .5s steps(2) infinite; }
+.duck-arrow b { font-size: 8px; font-weight: normal; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
+/* Cómo vuela cada pato, en barras */
+.duck-stats { display: grid; grid-template-columns: auto 80px; gap: 3px 8px; align-items: center; margin-top: 4px; font-size: 7px; }
+.duck-stats i { height: 7px; border: 2px solid var(--ink); background: linear-gradient(90deg, #7dd84a var(--v), #fffaf0 var(--v)); }
+.duck-acts { margin-left: auto; display: flex; flex-direction: column; gap: 6px; }
+.duck-detail { flex-shrink: 0; flex-wrap: wrap; }
+.duck-sum { line-height: 1.5; }
+@media (max-width: 520px) {
+    .duck-acts { flex-direction: row; width: 100%; justify-content: flex-end; }
+    .duck-sum { font-size: 7px; }
+}
+.duck-detail .duck-acts .btn { margin-left: 0; }
+.duck-fav { font-size: 8px; padding: 6px 8px; }
+.duck-fav.on { background: var(--yellow); color: var(--ink); text-shadow: none; }
+.duck-cell.fav::after { content: ''; position: absolute; top: 3px; left: 4px; width: 7px; height: 7px; background: var(--yellow); border: 2px solid var(--ink); }
+/* (la cresta y el penacho del dibujo; los que no se tienen, en silueta de tinta) */
+.duck-pic .c { left: 23px; top: -2px; width: 4px; height: 4px; background: var(--w); border-width: 1px; }
+.duck-pic .p { left: 0; top: 4px; width: 4px; height: 8px; background: #ffd23f; border-width: 1px; }
+.duck-cell.none { cursor: pointer; }
+.duck-cell.none .duck-pic i { background: #6a5a48; border-color: #4a3a2a; }

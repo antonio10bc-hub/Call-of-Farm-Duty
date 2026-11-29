@@ -22,10 +22,10 @@ import { TRUST, LEVEL_NAMES, HELLO, MOOD_LINES, MOODS, GIFT_EVERY, URGENT, FORCE
 import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
 import { Walk } from './game/Walk.js';
-import { DuckRide, RUN_IDLE } from './game/DuckRide.js';
+import { DuckRide, RUN_IDLE, GHOST_HZ } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
 import { entityModel } from './game/Prologue.js';
-import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, sizeName } from './content/ducks.js';
+import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
 import { Prologue } from './game/Prologue.js';
 import { Scope } from './ui/Scope.js';
@@ -1100,6 +1100,29 @@ const ease = (k) => k * k * (3 - 2 * k);
 // Las partículas de los patos al salir de un escondite o esconderse (hojas, polvo, salpicón...)
 const SPOT_FX = { bush: [0x3d8a34, 0x6cc04a, 0xe8402e], tree: [0x4fae4a, 0xff9ac0, 0xffffff], cave: [0x9a948a, 0xd9c8a8], pond: [0xffffff, 0x9fdcff, 0x4aa8e0], puff: [0xffffff, 0xf6f3ea] };
 pond.onFx = (kind, x, y, z) => farmParticles.burst(x, y, z, 12, SPOT_FX[kind] || SPOT_FX.puff, { speed: 2, up: 2.4, size: 0.12, ttl: 0.5 });
+// Los circuitos se abren en orden: cada uno, al acabar el anterior
+const circuitOpen = (i) => i === 0 || !!state.ducks.best[CIRCUITS[i - 1].id];
+pond.unlocked = circuitOpen;
+// Al salir un pato: más fácil una especie que aún no se tiene, y la suerte garantizada
+pond.has = (id) => !!state.ducks.caught[id];
+pond.force = () => (state.ducks.dryM >= PITY.mythic ? 3 : state.ducks.dryL >= PITY.legendary ? 2 : null);
+// Un legendario o un mítico en el prado: se avisa (si se está en él)
+pond.onRare = (w) => {
+    if (!ride.mode) return;
+    medal(w.def.tier === 3 ? L('A MYTHIC DUCK APPEARED! FOLLOW ITS LIGHT', '¡HA SALIDO UN PATO MÍTICO! SIGUE SU LUZ') : L('A LEGENDARY DUCK APPEARED! FOLLOW ITS LIGHT', '¡HA SALIDO UN PATO LEGENDARIO! SIGUE SU LUZ'), 'reward');
+    sfx.play('secret');
+};
+// El estanque de exhibición: los elegidos en la colección o, si no hay, las últimas especies atrapadas
+const showDucks = () => {
+    const D = state.ducks;
+    return (D.fav.length ? D.fav : D.recent).map((id) => DUCK_BY_ID[id]).filter(Boolean);
+};
+pond.onOpen = () => pond.setShow(showDucks());
+// El fantasma de cada circuito: su mejor vuelta
+ride.ghostFor = (i) => {
+    const g = state.ducks.ghosts[CIRCUITS[i].id];
+    return g && DUCK_BY_ID[g.d] ? { def: DUCK_BY_ID[g.d], p: g.p, hz: GHOST_HZ } : null;
+};
 // El prado ya limpio (el suelo verde, sin lo abandonado, con su decorado) y su cartel
 function cleanPond() {
     farm.setLush(lushColor);
@@ -1316,10 +1339,45 @@ function duckHud(hint) {
     const r = ride.run, el = $('duck-run');
     el.classList.toggle('hidden', !r);
     if (!r) return;
-    const left = RUN_IDLE - r.idle, c = CIRCUITS[r.i];
+    const left = RUN_IDLE - r.idle, c = CIRCUITS[r.i], par = pond.par[r.i], m = par.findIndex((p) => r.t <= p);
     el.style.setProperty('--run', hex(c.color));
     el.classList.toggle('warn', left < 5);
-    el.textContent = `${c.name} · ${r.k}/${pond.active.rings.length} · ${r.t.toFixed(1)}s${left < 5 ? ` · ${Math.ceil(left)}!` : ''}`;
+    // (y la mejor medalla que aún se puede sacar, con su tiempo)
+    setHtml(el, `${c.name} · ${r.k}/${pond.active.rings.length} · ${r.t.toFixed(1)}s${left < 5 ? ` · ${Math.ceil(left)}!` : ''}${m >= 0 ? `<span class="duck-medal" style="--m:${RUN_MEDALS[m].color}">${RUN_MEDALS[m].name} ${fmtTime(par[m])}</span>` : ''}`);
+}
+// La diferencia con la mejor vuelta al pasar un aro (o al acabar): en verde si se va por delante
+function showSplit(d) {
+    const el = $('duck-split');
+    el.textContent = `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(2)}`;
+    el.className = `duck-split ${d < 0 ? 'ahead' : 'behind'}`;
+    void el.offsetWidth; // (para que la animación empiece otra vez)
+    el.classList.add('show');
+}
+// La flecha hacia el siguiente aro (o, sin circuito, hacia el aro de salida del circuito nuevo,
+// el abierto que aún no se ha acabado) cuando queda fuera de la pantalla, con su distancia
+const _arrow = new THREE.Vector3(), _ndc = new THREE.Vector3();
+function duckArrow() {
+    const el = $('duck-arrow'), r = ride.run;
+    let to = null, color = 0xffffff;
+    if (r && pond.active) { to = pond.active.rings[r.k]; color = CIRCUITS[r.i].color; }
+    else if (ride.mode === 'ride' && !tut) {
+        const i = CIRCUITS.findIndex((c, k) => circuitOpen(k) && !state.ducks.best[c.id]);
+        if (i >= 0) { to = pond.starts[i].at; color = CIRCUITS[i].color; }
+    }
+    if (!to || duckMenuOpen()) return el.classList.add('hidden');
+    const cam = rig.camera;
+    cam.updateMatrixWorld();
+    const p = _arrow.set(to.x, to.y, to.z).applyMatrix4(cam.matrixWorldInverse);
+    const ndc = _ndc.set(to.x, to.y, to.z).project(cam);
+    if (p.z < 0 && Math.abs(ndc.x) < 0.92 && Math.abs(ndc.y) < 0.88) return el.classList.add('hidden'); // (se ve: sin flecha)
+    // (hacia dónde queda, visto desde la cámara; justo detrás, hacia abajo)
+    const a = Math.hypot(p.x, p.y) < 0.001 ? -Math.PI / 2 : Math.atan2(p.y, p.x), W = innerWidth, H = innerHeight;
+    el.classList.remove('hidden');
+    el.style.setProperty('--run', hex(color));
+    el.style.left = `${W / 2 + Math.cos(a) * (W / 2 - 46)}px`;
+    el.style.top = `${H / 2 - Math.sin(a) * (H / 2 - 56)}px`;
+    el.querySelector('i').style.transform = `rotate(${-a}rad)`;
+    el.querySelector('b').textContent = `${Math.round(Math.hypot(to.x - ride.x, to.y - ride.y, to.z - ride.z))}m`;
 }
 function throwLasso() {
     if (ride.throw(rig.camera)) sfx.play('whoosh');
@@ -1383,9 +1441,18 @@ function duckEvents(evs) {
         tutEvent(e);
         if (e.type === 'hit') sfx.play('boing');
         else if (e.type === 'miss') sfx.play('miss');
-        else if (e.type === 'catch') {
-            const d = e.def, fresh = !state.ducks.caught[d.id];
-            state.ducks.caught[d.id] = (state.ducks.caught[d.id] || 0) + 1;
+        else if (e.type === 'break') {
+            sfx.play('boing');
+            sfx.play('deny');
+            medal(e.left > 1 ? L(`IT BROKE FREE! ${e.left} MORE LASSOS`, `¡SE HA SOLTADO! ${e.left} LAZOS MÁS`) : L('IT BROKE FREE! ONE MORE LASSO', '¡SE HA SOLTADO! UN LAZO MÁS'));
+        } else if (e.type === 'catch') {
+            const d = e.def, D = state.ducks, fresh = !D.caught[d.id];
+            D.caught[d.id] = (D.caught[d.id] || 0) + 1;
+            // (la suerte garantizada: lo que se lleva sin un legendario y sin un mítico)
+            D.dryL = d.tier >= 2 ? 0 : D.dryL + 1;
+            D.dryM = d.tier === 3 ? 0 : D.dryM + 1;
+            D.recent = [d.id, ...D.recent.filter((id) => id !== d.id)].slice(0, 6);
+            if (!D.fav.length) pond.setShow(showDucks());
             state.save();
             sfx.quack();
             sfx.play(d.rarity.sfx);
@@ -1401,18 +1468,34 @@ function duckEvents(evs) {
             rig.shake(0.3);
             farmParticles.burst(e.at.x, e.at.y, e.at.z, 70, [col, 0xffffff, col], { speed: 9, up: 3, size: 0.2, ttl: 0.9 });
         } else if (e.type === 'ring') {
+            const S = state.ducks.splits[e.c.id];
+            if (S && S[e.k - 1] != null) showSplit(e.t - S[e.k - 1]);
             sfx.play('coin', 0, { rate: 1 + e.k * 0.07, vary: 0 });
             renderer.flash(e.c.color, 0.15);
             farmParticles.burst(e.at.x, e.at.y, e.at.z, 30, [e.c.color, 0xffffff], { speed: 6, up: 1.5, size: 0.16, ttl: 0.6 });
         } else if (e.type === 'finish') {
-            const D = state.ducks, id = e.c.id, best = D.best[id], rec = !best || e.time < best;
-            if (rec) D.best[id] = e.time;
+            const D = state.ducks, id = e.c.id, best = D.best[id], rec = !best || e.time < best, par = pond.par[e.c.i];
+            const was = medalOf(best, par), got = medalOf(e.time, par);
+            if (best) showSplit(e.time - best);
+            if (rec) {
+                D.best[id] = e.time;
+                // (la vuelta del récord: el fantasma y sus tiempos por aro)
+                if (e.duck && e.path) D.ghosts[id] = { d: e.duck, p: e.path };
+                D.splits[id] = e.splits;
+            }
             D.runs[id] = [e.time, ...(D.runs[id] || [])].slice(0, 5);
             D.tries[id] = (D.tries[id] || 0) + 1;
             state.save();
-            stage(fmtTime(e.time), rec ? L('NEW RECORD!', '¡NUEVO RÉCORD!') : `${L('BEST', 'MEJOR')} ${fmtTime(best)}`);
+            const mName = got >= 0 ? ` · ${RUN_MEDALS[got].name}` : '';
+            stage(fmtTime(e.time), (rec ? L('NEW RECORD!', '¡NUEVO RÉCORD!') : `${L('BEST', 'MEJOR')} ${fmtTime(best)}`) + mName);
             sfx.play('win');
             if (rec) sfx.play('achievement');
+            if (got >= 0 && (was < 0 || got < was)) medal(L(`${RUN_MEDALS[got].name} MEDAL!`, `¡MEDALLA DE ${RUN_MEDALS[got].name}!`), 'reward');
+            // (el primero acabado abre el siguiente)
+            if (!best && CIRCUITS[e.c.i + 1]) {
+                medal(`${L('NEW CIRCUIT', 'NUEVO CIRCUITO')}: ${CIRCUITS[e.c.i + 1].name}`, 'reward');
+                pond.showStarts();
+            }
             renderer.flash(0xffffff, 0.4);
             for (let i = 0; i < 3; i++) farmParticles.burst(e.at.x, e.at.y + i, e.at.z, 50, [e.c.color, 0xffffff, 0xffd23f], { speed: 10, up: 5, size: 0.22, ttl: 1.2 });
         } else if (e.type === 'cancel') {
@@ -1428,24 +1511,57 @@ function duckEvents(evs) {
 }
 // La colección: los 100 (los que no se tienen, en gris), y el elegido arriba con MONTAR
 let duckSel = null;
-const duckPic = (d) => `<span class="duck-pic" style="--b:${hex(d.body)};--h:${hex(d.head)};--k:${hex(d.beak)};--w:${hex(d.wing)}"><i class="b"></i><i class="w"></i><i class="h"></i><i class="k"></i></span>`;
+// (su dibujo: cuerpo, ala, cabeza, pico y, según la especie, cresta y penacho; los que no se tienen,
+// en silueta)
+const duckPic = (d) => `<span class="duck-pic" style="--b:${hex(d.body)};--h:${hex(d.head)};--k:${hex(d.beak)};--w:${hex(d.wing)}"><i class="b"></i><i class="w"></i><i class="h"></i><i class="k"></i>${d.crest ? '<i class="c"></i>' : ''}${d.plume ? '<i class="p"></i>' : ''}</span>`;
+// Cómo vuela, en barras (contra el mejor de los 100 en cada cosa)
+const STAT_MAX = { speed: Math.max(...DUCKS.map((d) => d.speed)), turn: Math.max(...DUCKS.map((d) => d.turn)), climb: Math.max(...DUCKS.map((d) => d.climb)) };
+const duckStats = (d) => `<div class="duck-stats">${[['speed', L('SPEED', 'VELOCIDAD')], ['turn', L('TURN', 'GIRO')], ['climb', L('CLIMB', 'SUBIDA')]].map(([k, n]) => `<span>${n}</span><i style="--v:${Math.round((d[k] / STAT_MAX[k]) * 100)}%"></i>`).join('')}</div>`;
+const FAV_N = 6;
 function renderDuckBook() {
-    const C = state.ducks.caught;
+    const D = state.ducks, C = D.caught;
     $('duck-book-sum').textContent = `${caughtN()}/${DUCKS.length} · ${RARITY.map((r, t) => `${r.name} ${TIER_DUCKS[t].filter((d) => C[d.id]).length}/${TIER_DUCKS[t].length}`).join(' · ')}`;
     const d = DUCK_BY_ID[duckSel];
-    setHtml($('duck-detail'), d && C[d.id]
-        ? `${duckPic(d)}<div><b style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.name}</b><br>${d.rarity.name} · ${sizeName(d.size)} · x${C[d.id]}<br>${L('FLIGHT SPEED', 'VELOCIDAD DE VUELO')} x${d.rarity.speed}</div>`
-            + (ride.mode ? `<button class="btn" id="duck-mount">${L('RIDE', 'MONTAR')}</button>` : '')
-        : `<div>${L('CATCH DUCKS WITH THE LASSO IN THE EAST MEADOW. PICK ONE TO RIDE IT.', 'ATRAPA PATOS CON EL LAZO EN EL PRADO DEL ESTE. ELIGE UNO PARA MONTARLO.')}</div>`);
-    setHtml($('duck-grid'), DUCKS.map((x) => C[x.id]
-        ? `<button class="duck-cell${x.id === duckSel ? ' on' : ''}" data-duck="${x.id}" style="--r:${x.rarity.color}"><em>${x.n + 1}</em>${duckPic(x)}${x.name}</button>`
-        : `<div class="duck-cell none" style="--r:${x.rarity.color}"><em>${x.n + 1}</em>${duckPic(x)}???<br>${x.rarity.name}</div>`).join(''));
+    let html;
+    if (d && C[d.id]) {
+        const fav = D.fav.includes(d.id);
+        html = `${duckPic(d)}<div><b style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.name}</b><br>${d.rarity.name} · ${sizeName(d.size)} · x${C[d.id]}${duckStats(d)}</div>`
+            + `<div class="duck-acts"><button class="btn duck-fav${fav ? ' on' : ''}" id="duck-fav">${fav ? L('IN THE POND', 'EN EL ESTANQUE') : L('TO THE POND', 'AL ESTANQUE')}</button>`
+            + (ride.mode ? `<button class="btn" id="duck-mount">${L('RIDE', 'MONTAR')}</button>` : '') + '</div>';
+    } else if (d) {
+        // (uno que falta: su especie, su rareza y lo raro que es que salga)
+        const chance = (RARITY[d.tier].w / RARITY.reduce((a, r) => a + r.w, 0) / TIER_DUCKS[d.tier].length) * 100;
+        html = `${duckPic(d)}<div><b>#${d.n + 1} · ???</b><br>${KIND_NAME(d)} · <span style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.rarity.name}</span><br>${L('CHANCE PER DUCK', 'PROBABILIDAD POR PATO')} ~${chance < 0.1 ? chance.toFixed(2) : chance.toFixed(1)}%${d.rarity.hp > 1 ? `<br>${L(`NEEDS ${d.rarity.hp} LASSOS`, `HACEN FALTA ${d.rarity.hp} LAZOS`)}` : ''}</div>`;
+    } else {
+        // (la suerte garantizada: cuánto falta)
+        html = `<div>${L('CATCH DUCKS WITH THE LASSO IN THE EAST MEADOW. PICK ONE TO RIDE IT.', 'ATRAPA PATOS CON EL LAZO EN EL PRADO DEL ESTE. ELIGE UNO PARA MONTARLO.')}<br>`
+            + `${L('LEGENDARY GUARANTEED WITHIN', 'LEGENDARIO ASEGURADO EN')} ${Math.max(1, PITY.legendary - D.dryL)} · ${L('MYTHIC WITHIN', 'MÍTICO EN')} ${Math.max(1, PITY.mythic - D.dryM)}</div>`;
+    }
+    setHtml($('duck-detail'), html);
+    setHtml($('duck-grid'), DUCKS.map((x) => `<button class="duck-cell${C[x.id] ? '' : ' none'}${x.id === duckSel ? ' on' : ''}${D.fav.includes(x.id) ? ' fav' : ''}" data-duck="${x.id}" style="--r:${x.rarity.color}"><em>${x.n + 1}</em>${duckPic(x)}${C[x.id] ? x.name : `???<br>${KIND_NAME(x)}`}</button>`).join(''));
+}
+function toggleFav(id) {
+    const D = state.ducks;
+    if (D.fav.includes(id)) D.fav = D.fav.filter((f) => f !== id);
+    else if (D.fav.length >= FAV_N) { medal(L(`THE POND FITS ${FAV_N} DUCKS`, `EN EL ESTANQUE CABEN ${FAV_N} PATOS`)); return sfx.play('deny'); }
+    else D.fav = [...D.fav, id];
+    state.save();
+    pond.setShow(showDucks());
+    sfx.quack();
+    renderDuckBook();
 }
 function renderDuckTimes() {
     const D = state.ducks;
-    setHtml($('duck-times-list'), CIRCUITS.map((c) => `<div class="duck-time"><b>${c.i + 1}. ${c.name}</b><span class="best">${D.best[c.id] ? fmtTime(D.best[c.id]) : '--:--'}</span>`
-        + `<span>${c.n} ${L('RINGS', 'AROS')} · ${L('RUNS', 'INTENTOS')} ${D.tries[c.id] || 0}</span><span></span>`
-        + `<small>${(D.runs[c.id] || []).length ? `${L('LAST', 'ÚLTIMOS')}: ${D.runs[c.id].map(fmtTime).join(' · ')}` : L('FLY THROUGH ITS GLOWING RING TO START', 'CRUZA SU ARO BRILLANTE PARA EMPEZAR')}</small></div>`).join(''));
+    const got = RUN_MEDALS.map((m, k) => CIRCUITS.filter((c) => medalOf(D.best[c.id], pond.par[c.i]) === k).length);
+    $('duck-times-sum').textContent = RUN_MEDALS.map((m, k) => `${m.name} ${got[k]}`).join(' · ');
+    setHtml($('duck-times-list'), CIRCUITS.map((c) => {
+        if (!circuitOpen(c.i)) return `<div class="duck-time locked"><b>${c.i + 1}. ???</b><span class="best">${ico('lock')}</span><small>${L('FINISH', 'ACABA')} ${CIRCUITS[c.i - 1].name} ${L('TO OPEN IT', 'PARA ABRIRLO')}</small></div>`;
+        const best = D.best[c.id], m = medalOf(best, pond.par[c.i]);
+        return `<div class="duck-time"${m >= 0 ? ` style="--m:${RUN_MEDALS[m].color}"` : ''}><b>${c.i + 1}. ${c.name}</b><span class="best">${m >= 0 ? `<i class="duck-medal-ico"></i>` : ''}${best ? fmtTime(best) : '--:--'}</span>`
+            + `<span>${c.n} ${L('RINGS', 'AROS')} · ${L('RUNS', 'INTENTOS')} ${D.tries[c.id] || 0}${D.ghosts[c.id] ? ` · ${L('GHOST', 'FANTASMA')}` : ''}</span><span></span>`
+            + `<span class="duck-pars">${RUN_MEDALS.map((x, k) => `<span class="duck-medal" style="--m:${x.color}">${x.name} ${fmtTime(pond.par[c.i][k])}</span>`).join(' ')}</span>`
+            + `<small>${(D.runs[c.id] || []).length ? `${L('LAST', 'ÚLTIMOS')}: ${D.runs[c.id].map(fmtTime).join(' · ')}` : L('FLY THROUGH ITS GLOWING RING TO START', 'CRUZA SU ARO BRILLANTE PARA EMPEZAR')}</small></div>`;
+    }).join(''));
 }
 function openDuckMenu(id) {
     if (tut) return sfx.play('deny');
@@ -1464,10 +1580,13 @@ $('duck-grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-duck]');
     if (!b) return;
     duckSel = b.dataset.duck;
-    sfx.quack();
+    if (state.ducks.caught[duckSel]) sfx.quack(); else sfx.play('ui');
     renderDuckBook();
 });
-$('duck-detail').addEventListener('click', (e) => e.target.closest('#duck-mount') && mountDuck(duckSel));
+$('duck-detail').addEventListener('click', (e) => {
+    if (e.target.closest('#duck-mount')) mountDuck(duckSel);
+    else if (e.target.closest('#duck-fav')) toggleFav(duckSel);
+});
 for (const b of document.querySelectorAll('.duck-key[data-key]')) {
     const k = b.dataset.key, up = () => { keys.delete(k); b.classList.remove('on'); };
     b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); keys.add(k); b.classList.add('on'); });
@@ -3833,7 +3952,7 @@ function resetDucks() {
     farm.disownLand('se');
     SE_LAND.sign.className = `field-sign locked${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
     SE_LAND.sign.innerHTML = `${ico('lock')}<span>${L('LOCKED', 'BLOQUEADO')}</span>`;
-    state.ducks = { open: false, flown: false, caught: {}, best: {}, runs: {}, tries: {} };
+    state.ducks = { open: false, flown: false, caught: {}, best: {}, runs: {}, tries: {}, ghosts: {}, splits: {}, dryL: 0, dryM: 0, fav: [], recent: [] };
     state.save();
 }
 function refreshDucksDbg() {
@@ -4510,13 +4629,16 @@ function frame(now) {
         updateFireworks(dt);
         if (welcomeFrom && farm.introT > 2.6) showWelcome();
         updateAmbient(dt);
-        pond.update(dt, time, ride.mode === 'lasso' ? ride : null);
+        pond.update(dt, time, ride.mode === 'lasso' ? ride : null, ride.mode ? rig.camera.position : null);
+        // (el viento al volar: más cuanto más rápido)
+        sfx.wind(ride.mode === 'ride' && ride.air && !duckMenuOpen() ? (ride.spd - 5) / 30 : 0);
         if (!duckCine) pond.updateCloud(dt);
         if (entryCine) updateEntryCine(dt);
         else if (mode === 'farm' && ride.mode) {
             duckEvents(ride.update(dt, duckMenuOpen() ? NO_KEYS : keys, rig.camera));
             updateTut(dt);
             duckHud();
+            duckArrow();
             // (el golpe de velocidad abre el ángulo; y volando rápido, algo más)
             const c = rig.camera, fov = 70 + ride.kick * 14 + (ride.mode === 'ride' && ride.air ? Math.max(0, ride.spd - 13) * 0.5 : 0);
             if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
@@ -4732,4 +4854,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { pond, ride, resetDucks, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
