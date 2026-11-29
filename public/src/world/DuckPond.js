@@ -134,13 +134,7 @@ export class DuckPond extends VoxelModel {
             g.lookAt(at.x + at.n.x, at.y + at.n.y, at.z + at.n.z);
             g.visible = false;
             this.root.add(g);
-            // Su columna de luz: se ve desde lejos (encima del aro, hasta el cielo)
-            const beam = new THREE.Mesh(box(1, 1, 1), this.glowMat(c.color, 0.16));
-            beam.scale.set(0.9, 60, 0.9);
-            beam.position.set(at.x, at.y + START_R + 30, at.z);
-            beam.visible = false;
-            this.root.add(beam);
-            return { g, inner, flow, at, c, beam };
+            return { g, inner, flow, at, c };
         });
         this.ringGroup = new THREE.Group();
         this.root.add(this.ringGroup);
@@ -174,10 +168,10 @@ export class DuckPond extends VoxelModel {
         return this.glow.get(key);
     }
 
-    // Los aros de salida (con su columna): los de los circuitos abiertos, con el prado abierto y
-    // sin ningún circuito en marcha
+    // Los aros de salida: los de los circuitos abiertos, con el prado abierto y sin ningún circuito
+    // en marcha
     showStarts() {
-        for (const s of this.starts) s.g.visible = s.beam.visible = this.open && !this.active && this.unlocked(s.c.i);
+        for (const s of this.starts) s.g.visible = this.open && !this.active && this.unlocked(s.c.i);
     }
 
     // La curva suave del aro de salida por cada aro en orden (la de la estela)
@@ -582,7 +576,6 @@ export class DuckPond extends VoxelModel {
             s.g.rotation.z = time * 0.6;
             s.inner.rotation.z = -time * 1.4;
             s.g.scale.setScalar((1 + k * 0.04) * f);
-            s.beam.scale.x = s.beam.scale.z = 0.9 * f;
             s.g.userData.mat.opacity = 0.7 + k * 0.15;
             this.updateFlow(s.flow, time + s.c.i);
         }
