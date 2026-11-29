@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { groundAt, regionAt, OUT } from '../world/valley.js';
+import { groundAt, regionAt, OUT, toUV, toXZ, VW, VH } from '../world/valley.js';
 import { inPond, MEADOW, RING_R, START_R } from '../world/DuckPond.js';
 import { CIRCUITS } from '../content/ducks.js';
 import { damp } from '../core/math.js';
@@ -11,7 +11,11 @@ import { damp } from '../core/math.js';
 //            posa y anda (WASD) por cualquier parte del valle; espacio despega otra vez.
 // update() devuelve lo que ha pasado (para los carteles y los sonidos de main.js).
 const EYE = 1.6, WALK = 5, RUN = 9, GRAV = 22, JUMP = 7;
-const CRUISE = 13, SLOW = 6, CLIMB = 9, TURN = 1.6, TOP = 95, EDGE = 160;
+const CRUISE = 13, SLOW = 6, CLIMB = 9, TURN = 1.6, TOP = 95;
+// Hasta dónde se vuela (en u, v del valle): un poco más allá de todos los aros, sin llegar a ver
+// el valle por fuera (la cara de atrás de las montañas, los lados cortados). A SOFT del borde el
+// pato empieza a girar solo hacia el centro; en el borde, se para ahí
+const BOUND = { u0: -14, u1: VW + 14, v0: -26, v1: VH + 26 }, SOFT = 14; // (los aros: u 5-182, v -9-205)
 export const BOOST = 24; // (la punta con W: con ella y un pato raro se calculan las medallas)
 export const RUN_IDLE = 15; // (s sin pasar un aro: el circuito se cancela)
 export const GHOST_HZ = 8; // (muestras por segundo de la vuelta grabada: el fantasma)
@@ -260,6 +264,15 @@ export class DuckRide {
         camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     }
 
+    // Dentro de los límites del vuelo (si se pasa, se le deja en el borde); devuelve si está cerca
+    // del borde (para girar hacia dentro)
+    bound() {
+        const [u, v] = toUV(this.x, this.z), B = BOUND;
+        const cu = Math.max(B.u0, Math.min(B.u1, u)), cv = Math.max(B.v0, Math.min(B.v1, v));
+        if (cu !== u || cv !== v) [this.x, this.z] = toXZ(cu, cv);
+        return cu < B.u0 + SOFT || cu > B.u1 - SOFT || cv < B.v0 + SOFT || cv > B.v1 - SOFT;
+    }
+
     // Montado: volando o andando por el valle
     ride(dt, keys, camera, ev) {
         const up = keys.has(' '), down = keys.has('shift') || keys.has('control') || keys.has('c');
@@ -278,8 +291,12 @@ export class DuckRide {
             this.z += dir.z * this.spd * dt;
             const cl = CLIMB * (this.climbK || 1);
             this.y += (dir.y * this.spd + (up ? cl : 0) - (down ? cl : 0)) * dt;
-            this.x = Math.max(-EDGE, Math.min(EDGE, this.x));
-            this.z = Math.max(-EDGE, Math.min(EDGE, this.z));
+            if (this.bound()) {
+                // (gira solo hacia el centro del valle, que está en el origen)
+                let d = Math.atan2(this.x, this.z) - this.yaw;
+                d = Math.atan2(Math.sin(d), Math.cos(d));
+                this.yaw += d * Math.min(1, dt * 1.6);
+            }
             this.y = Math.min(TOP, this.y);
             // Al tocar el suelo, se posa (aunque venga en picado: el pato frena con las patas)
             if (this.y <= g + 0.05) {
@@ -299,6 +316,7 @@ export class DuckRide {
             const ok = (x, z) => regionAt(x, z) !== OUT && Math.abs(groundAt(x, z) - this.y) < 2.5;
             if (ok(nx, this.z)) this.x = nx;
             if (ok(this.x, nz)) this.z = nz;
+            this.bound();
             this.y = damp(this.y, groundAt(this.x, this.z), 14, dt);
             const moving = !!(f || s);
             this.bob += moving ? dt * 9 : 0;

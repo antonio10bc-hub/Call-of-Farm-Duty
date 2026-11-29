@@ -52,6 +52,10 @@ const FARMSTEAD = {
 };
 import { reachAt, FARM, TURRETS, PLACES, toWorld, worldToPlace, inShapeOf, inFieldShape, stretchLocal, floorPlace, worldRect, worldToLocal } from '../content/farm.js';
 
+// Primera persona: lo que se hunden los bancos de nubes del borde, y cuánto suben y crecen las
+// nubes que cruzan el valle
+const FP_SINK = 8, FP_CLOUD_Y = 28, FP_CLOUD_K = 2.6, FP_CLOUD_H = 4.5; // (H: de alto, más que de ancho: bolas, no tablones)
+
 const _d = new THREE.Object3D();
 const _frustum = new THREE.Frustum(), _m4 = new THREE.Matrix4(), _sph = new THREE.Sphere();
 const _c = new THREE.Color();
@@ -1415,8 +1419,19 @@ export class Farm {
         this.updateClouds(0);
     }
 
+    // En primera persona (en el prado de los patos): los bancos de nubes del borde, hundidos en el
+    // mar de nubes (de cerca eran muros; asoman solo sus copas) y las nubes que cruzan el valle,
+    // más arriba y más grandes (a 10-14 de alto parecían tablones flotando). Al salir, como estaban
+    setFirstPerson(on) {
+        this.fp = on;
+        // (troceados para recortarlos por cámara: sus trozos, por sus piezas)
+        this.edgeClouds = this.edgeClouds || this.animated.filter((e) => e.positions.length && e.positions[0].sink).map((e) => e.mesh);
+        for (const m of this.edgeClouds) m.position.y = on ? -FP_SINK : 0;
+        this.updateClouds(0);
+    }
+
     updateClouds(dt) {
-        const V = FARM.valley;
+        const V = FARM.valley, fp = this.fp, k = fp ? FP_CLOUD_K : 1, kh = fp ? FP_CLOUD_H : 1, lift = fp ? FP_CLOUD_Y : 0;
         let i = 0;
         for (const c of this.clouds) {
             c.u += c.speed * dt;
@@ -1424,9 +1439,9 @@ export class Farm {
             const [x, z] = V.toXZ(c.u, c.v);
             for (const p of c.parts) {
                 for (const [m, o] of [[this.cloudMesh, 0], [this.cloudHull, OUTLINE * 2]]) {
-                    _d.position.set(x + p.dx, c.y + p.dy, z + p.dz);
+                    _d.position.set(x + p.dx * k, c.y + lift + p.dy * kh, z + p.dz * k);
                     _d.rotation.set(0, 0, 0);
-                    _d.scale.set(p.w + o, p.h + o, p.d + o);
+                    _d.scale.set(p.w * k + o, p.h * kh + o, p.d * k + o);
                     _d.updateMatrix();
                     m.setMatrixAt(i, _d.matrix);
                 }

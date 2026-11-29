@@ -299,7 +299,8 @@ export function buildScenery(farm) {
         for (let t = -30; t < VH + 24; t += step) { edge(o, t, k++); edge(VW - o, t, k++); }
         for (let t = -20; t < VW + 20; t += step) edge(t, VH - o, k++);
     }
-    colored(bank, 1.0, true, true);
+    // (sink: en primera persona se hunden en el mar de nubes, Farm.setFirstPerson)
+    colored(bank.map((p) => ({ ...p, sink: true })), 1.0, true, true);
 
     // ---------- Bosque: por las laderas, el monte bajo, el bosque del mercader y las parcelas sin uso ----------
     const spots = [], lampNear = (x, z) => posts.some((p) => Math.hypot(p.x - x, p.z - z) < 1.6);

@@ -137,6 +137,14 @@ function updateClock() {
 const farmScene = new THREE.Scene();
 farmScene.background = new THREE.Color(THEME.sky);
 addLights(farmScene, false);
+// En primera persona (los patos), el horizonte: la cúpula de cielo y una niebla de su color que
+// funde con ella el mar de nubes (si no, un plano gris liso hasta el fondo). En el mapa, sin
+// cielo y con la niebla tan lejos que no hace nada (así no cambian los sombreadores al entrar)
+const FP_FOG = [180, 520], NO_FOG = [1e5, 2e5];
+farmScene.fog = new THREE.Fog(THEME.sky, ...NO_FOG);
+const farmSky = new Sky();
+farmSky.root.visible = false;
+farmScene.add(farmSky.root);
 const farm = new Farm(THEME, state.fields, state.barn.level, state.house.level, state.lands);
 farmScene.add(farm.root);
 const farmParticles = new Particles(farmScene, 2400);
@@ -1287,6 +1295,9 @@ function setDuckView(on) {
     c.fov = on ? 70 : M.fov;
     c.near = on ? 0.1 : 0.5;
     c.updateProjectionMatrix();
+    farm.setFirstPerson(on);
+    farmSky.root.visible = on;
+    [farmScene.fog.near, farmScene.fog.far] = on ? FP_FOG : NO_FOG;
     document.body.classList.toggle('ducking', on);
     $('duck-ui').classList.toggle('hidden', !on);
     if (on) lockMouse();
@@ -4510,6 +4521,10 @@ function frame(now) {
             // (el golpe de velocidad abre el ángulo; y volando rápido, algo más)
             const c = rig.camera, fov = 70 + ride.kick * 14 + (ride.mode === 'ride' && ride.air ? Math.max(0, ride.spd - 13) * 0.5 : 0);
             if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
+            // (el cielo va con la cámara; la niebla, del color de su horizonte, también de noche)
+            farmSky.update(kSmooth, dSmooth);
+            farmSky.root.position.copy(c.position);
+            farmScene.fog.color.copy(farmSky.horizon);
         } else rig.update(dt);
         farm.setFar(rig.zoom > 4); // (muy lejos: sin contornos de lo pequeño)
         updateBarnFx(dt);
