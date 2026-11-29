@@ -5,6 +5,10 @@
 //   --at nombre:x,z   cámara sobre (x, z) en coordenadas de parcela (se repite: una captura por cada una)
 //   --zoom n          zoom de la cámara (0.6 cerca, 1 normal, 2 lejos)        [1]
 //   --map             vista MAPA (todo el valle)
+//   --fp nombre:x,z,rumbo[,alto[,cabeceo]]  en primera persona, montado en un pato y quieto, en (x, z) de
+//                     parcela mirando al rumbo (grados: 0 = al fondo, como mira el mapa; 180 = hacia delante,
+//                     90 = a la izquierda) a esa altura sobre el suelo [0] y con ese cabeceo (grados) [0];
+//                     se repite (una captura por cada una)
 //   --unlock a,b      desbloquea esos campos (wheat, tomato, pumpkin, corn, milk, wool, egg, truffle, fish)
 //   --level n         pone esos campos a ese nivel (0-4)
 //   --merchant        el primer mercader (m0) aquí (espera a que monte el puesto)
@@ -34,6 +38,7 @@ for (let i = 0; i < args.length; i++) {
     const flag = ['map', 'merchant', 'regions'].includes(k);
     const v = flag ? true : args[++i];
     if (k === 'at') opt.at.push(v);
+    else if (k === 'fp') (opt.fp = opt.fp || []).push(v);
     else opt[k] = v;
 }
 const out = opt.out || 'test-results/shots';
@@ -91,7 +96,33 @@ const shoot = async (name) => {
     await page.screenshot({ path: file, clip });
     shots.push(file);
 };
-if (opt.at.length) {
+if (opt.fp) {
+    // El prado abierto y un pato montado (sin la cinemática); el pato no se mueve (paso de 0 s)
+    await page.evaluate(async () => {
+        document.querySelector('#dbg-ducks-open').click();
+        Object.assign(game.state.ducks, { flown: true, caught: { ...game.state.ducks.caught, d0: 1 } });
+        game.cineSpeed = 50;
+        game.enterDucks();
+    });
+    await page.waitForFunction(() => game.ride.mode === 'lasso', null, { timeout: 120000 });
+    await page.evaluate(() => {
+        game.mountDuck('d0');
+        const r = game.ride, ride = Object.getPrototypeOf(r).ride;
+        r.ride = function (dt, ...a) { return ride.call(this, 0, ...a); };
+        document.querySelectorAll('.stage, #duck-ui').forEach((e) => (e.style.visibility = 'hidden'));
+    });
+    for (const a of opt.fp) {
+        const [name, rest] = a.split(':');
+        const [x, z, yaw, alt = 0, pitch = 0] = rest.split(',').map(Number);
+        await page.evaluate(async ([x, z, yaw, alt, pitch]) => {
+            const { toWorld } = await import('/src/content/farm.js'), { groundAt } = await import('/src/world/valley.js');
+            const w = toWorld(x, z), r = game.ride;
+            Object.assign(r, { x: w.x, z: w.z, y: groundAt(w.x, w.z) + alt, air: alt > 0, spd: 0, vy: 0, yaw: game.rig.yaw + (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 });
+        }, [x, z, yaw, alt, pitch]);
+        await wait();
+        await shoot(`fp-${name}`);
+    }
+} else if (opt.at.length) {
     for (const a of opt.at) {
         const [name, xz] = a.includes(':') ? a.split(':') : [`at-${a}`, a];
         const [x, z] = xz.split(',').map(Number);

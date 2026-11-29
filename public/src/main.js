@@ -21,7 +21,6 @@ import { FarmState, MERCHANT_FRESH, orderWants } from './game/FarmState.js';
 import { TRUST, LEVEL_NAMES, HELLO, MOOD_LINES, MOODS, GIFT_EVERY, URGENT, FORCE } from './content/merchantLife.js';
 import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
-import { Walk } from './game/Walk.js';
 import { DuckRide, RUN_IDLE, GHOST_HZ } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
 import { entityModel } from './game/Prologue.js';
@@ -126,9 +125,9 @@ function updateClock() {
     if (el.innerHTML !== html) el.innerHTML = html;
     if (el.title !== title) el.title = title;
     el.classList.toggle('is-night', night);
-    // A la derecha de los botones MAPA y ANDAR (en la granja; a la altura de MAPA)
-    const m = $('btn-map').getBoundingClientRect(), w = $('btn-walk').getBoundingClientRect();
-    if (m.width) placeAt(el, Math.max(m.right, w.right) + 8, m.top);
+    // A la derecha del botón MAPA (en la granja; a su altura)
+    const m = $('btn-map').getBoundingClientRect();
+    if (m.width) placeAt(el, m.right + 8, m.top);
     // (y el álbum del pueblo, a su derecha)
     const d = el.getBoundingClientRect();
     if (d.width) placeAt($('btn-album'), d.right + 8, d.top);
@@ -152,27 +151,6 @@ rig.free = true;
 rig.setBounds(M.view, M.view);
 rig.yaw = rig.yawTarget = M.yaw;
 const rigFocus = rig.focus.bind(rig);
-// Paseo en primera persona (experimental): V o el botón ANDAR entra y sale
-const walk = new Walk();
-function toggleWalk(on = !walk.on) {
-    if (on === walk.on || (on && mode !== 'farm')) return;
-    const c = rig.camera;
-    if (on) {
-        select(null);
-        // (un poco hacia la cámara: no aparecer dentro de lo que se miraba)
-        walk.start(rig.x + Math.sin(rig.yaw) * 12, rig.z + Math.cos(rig.yaw) * 12, rig.yaw);
-        c.fov = 70; c.near = 0.1;
-        lockMouse();
-    } else {
-        walk.stop();
-        rig.focus(walk.x, walk.z);
-        c.fov = M.fov; c.near = 0.5;
-        if (locked()) document.exitPointerLock();
-    }
-    c.updateProjectionMatrix();
-    document.body.classList.toggle('walking', walk.on);
-    $('btn-walk').classList.toggle('on', walk.on);
-}
 rig.focus = (x, z) => {
     const w = toWorld(x, z);
     rigFocus(w.x, w.z, w.y);
@@ -1132,7 +1110,6 @@ if (state.ducks.open) {
 let duckCine = null;
 function maybeDuckSecret() {
     if (state.ducks.open || duckCine || townCine || mode !== 'farm' || !villageFull()) return;
-    toggleWalk(false);
     select(null);
     closeSheets();
     document.body.classList.add('cine');
@@ -1242,7 +1219,6 @@ let entryCine = null;
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 function enterDucks() {
     if (!state.ducks.open || ride.mode || entryCine || mode !== 'farm' || inCine()) return;
-    toggleWalk(false);
     select(null);
     closeSheets();
     document.body.classList.add('cine');
@@ -2216,8 +2192,8 @@ addEventListener('pointerdown', (e) => {
     // Con el trigo mágico hablando, tocar pasa el texto
     if (prologue.talking) return prologue.next();
     if (isUi(e) || inCine() || prologueLocked()) return;
-    if (mode === 'farm' && (walk.on || ride.mode)) {
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, walk: true });
+    if (mode === 'farm' && ride.mode) {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, look: true });
         if (ride.mode === 'lasso' && locked() && e.button === 0) throwLasso(); // (con el ratón ya bloqueado, el clic lanza el lazo)
         return lockMouse();
     }
@@ -2238,9 +2214,9 @@ addEventListener('pointerdown', (e) => {
 
 addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
-    if (p && p.walk) {
+    if (p && p.look) {
         // (sin ratón bloqueado: arrastrar mira)
-        if (!locked()) (ride.mode ? ride : walk).look((e.clientX - p.x) * 1.5, (e.clientY - p.y) * 1.5);
+        if (!locked()) ride.look((e.clientX - p.x) * 1.5, (e.clientY - p.y) * 1.5);
         p.x = e.clientX; p.y = e.clientY;
         return;
     }
@@ -2286,7 +2262,6 @@ addEventListener('mousedown', (e) => {
     }
 });
 addEventListener('mousemove', (e) => {
-    if (walk.on && locked()) walk.look(e.movementX, e.movementY);
     if (ride.mode && locked() && !duckMenuOpen()) ride.look(e.movementX, e.movementY);
     if (mode === 'snipe' && drag && !locked()) {
         sniper.look(e.clientX - drag.lx, e.clientY - drag.ly, S.lookMouse);
@@ -2370,8 +2345,6 @@ addEventListener('keydown', (e) => {
         return;
     }
     if (mode === 'farm') {
-        if (k === 'v' || (k === 'escape' && walk.on)) return toggleWalk();
-        if (walk.on) return;
         if (k === 'escape') select(null);
         if ((k === 'enter' || k === ' ') && !menuOpen() && !storyBusy && $('welcome').classList.contains('hidden')) quickAction(); // (con un menú abierto, no)
         return;
@@ -2397,7 +2370,7 @@ function keyInput(dt) {
     const y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
     if (!x && !y) return;
     if (mode === 'snipe') sniper.look(x, y, S.lookPad * 0.6 * dt);
-    else if (mode === 'farm' && !walk.on) panBy(-x * dt * 500, -y * dt * 500);
+    else if (mode === 'farm') panBy(-x * dt * 500, -y * dt * 500);
 }
 
 // Mando: sticks miran (con curva de respuesta), LT apunta (soltarlo dispara), RT/A disparan,
@@ -2499,7 +2472,6 @@ tapBtn('panel-upgrade', () => {
     else if (selected.structure === 'house') upgradeHouse();
 });
 tapBtn('panel-close', () => select(null));
-tapBtn('btn-walk', () => toggleWalk());
 tapBtn('btn-map', () => {
     if (mapView) {
         leaveMap();
@@ -4479,7 +4451,6 @@ function frame(now) {
         checkStory();
         updateCall(dt);
     }
-    if (walk.on && mode !== 'farm') toggleWalk(false);
     if (mode === 'farm' || mode === 'toSnipe') {
         const progress = progressNow;
         for (const f of FARM.fields) progress[f.id] = state.progress(f.id); // (el mismo objeto cada fotograma)
@@ -4539,8 +4510,7 @@ function frame(now) {
             // (el golpe de velocidad abre el ángulo; y volando rápido, algo más)
             const c = rig.camera, fov = 70 + ride.kick * 14 + (ride.mode === 'ride' && ride.air ? Math.max(0, ride.spd - 13) * 0.5 : 0);
             if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
-        } else if (mode === 'farm' && walk.on) walk.update(dt, keys, rig.camera);
-        else rig.update(dt);
+        } else rig.update(dt);
         farm.setFar(rig.zoom > 4); // (muy lejos: sin contornos de lo pequeño)
         updateBarnFx(dt);
         shopClouds();
