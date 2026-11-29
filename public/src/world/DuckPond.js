@@ -16,6 +16,7 @@ const FLOCK = { body: WHITE, head: WHITE, wing: 0xd8d4c8, beak: ORANGE, size: 1 
 const MAX = 12; // patos de especie en el prado a la vez (y, por rareza, su cap)
 const RING_BOX = new THREE.BoxGeometry(0.4, 0.7, 0.4); // (cada trozo de un aro)
 export const RING_R = 3.2, START_R = 4.4; // (radio de los aros y de los de salida)
+const FLOW = { n: 8, len: 14, speed: 0.45 }; // (el flujo de los aros de salida: puntos por hilo, largo y velocidad)
 
 export const SE = REGIONS.findIndex((r) => r.place === 'se');
 const CELLS = [];
@@ -113,11 +114,15 @@ export class DuckPond extends VoxelModel {
             const at = circuitStart(c, this.rings[i]), g = this.ringModel(c.color, START_R, 40, 0.85);
             const inner = this.ringModel(0xffffff, START_R - 0.7, 28, 0.5);
             g.add(inner);
+            // Su flujo: tres hilos de puntos que lo cruzan en el sentido de entrada (girando con él)
+            const flow = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(c.color, 0.6), FLOW.n * 3);
+            flow.frustumCulled = false;
+            g.add(flow);
             g.position.set(at.x, at.y, at.z);
             g.lookAt(at.x + at.n.x, at.y + at.n.y, at.z + at.n.z);
             g.visible = false;
             this.root.add(g);
-            return { g, inner, at, c };
+            return { g, inner, flow, at, c };
         });
         this.ringGroup = new THREE.Group();
         this.root.add(this.ringGroup);
@@ -531,6 +536,7 @@ export class DuckPond extends VoxelModel {
             s.inner.rotation.z = -time * 1.4;
             s.g.scale.setScalar(1 + k * 0.04);
             s.g.userData.mat.opacity = 0.7 + k * 0.15;
+            this.updateFlow(s.flow, time + s.c.i);
         }
         if (this.active) {
             const { meshes, k } = this.active;
@@ -722,10 +728,27 @@ export class DuckPond extends VoxelModel {
                 dots.push({ p, seg, d });
             }
         }
-        const mesh = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(color, 0.85, true), Math.max(1, dots.length));
+        const mesh = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(color, 0.45, true), Math.max(1, dots.length));
         mesh.frustumCulled = false;
         this.ringGroup.add(mesh);
         return { mesh, dots };
+    }
+
+    // El flujo de un aro de salida: los puntos avanzan por su eje (z local: el sentido de entrada)
+    // y se encogen en las puntas, como un trozo de estela que lo atraviesa
+    updateFlow(mesh, time) {
+        const d = new THREE.Object3D();
+        for (let h = 0; h < 3; h++) {
+            const a = (h / 3) * Math.PI * 2;
+            for (let j = 0; j < FLOW.n; j++) {
+                const f = (j / FLOW.n + time * FLOW.speed) % 1, z = (f - 0.5) * FLOW.len;
+                d.position.set(Math.cos(a) * 1.6, Math.sin(a) * 1.6, z);
+                d.scale.setScalar(0.42 * Math.sin(f * Math.PI));
+                d.updateMatrix();
+                mesh.setMatrixAt(h * FLOW.n + j, d.matrix);
+            }
+        }
+        mesh.instanceMatrix.needsUpdate = true;
     }
 
     updateTrail(A, time) {
@@ -734,7 +757,7 @@ export class DuckPond extends VoxelModel {
             // (lo ya recorrido, fuera; el tramo al aro siguiente, grande; el resto, más pequeño; y un
             // pulso que corre hacia delante, para que se vea el sentido)
             const on = t.seg >= A.k, pulse = Math.max(0, Math.sin(t.d * 0.45 - time * 9));
-            const s = !on ? 0.0001 : (t.seg === A.k ? 0.7 : 0.45) * (1 + pulse * 0.7);
+            const s = !on ? 0.0001 : (t.seg === A.k ? 0.42 : 0.26) * (1 + pulse * 0.6);
             d.position.copy(t.p);
             d.scale.setScalar(s);
             d.updateMatrix();
