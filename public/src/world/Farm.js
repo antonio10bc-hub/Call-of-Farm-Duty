@@ -490,8 +490,9 @@ export class Farm {
 
     paintTile(mesh, t, i) {
         const { theme } = this, { k } = t, c = Math.floor(t.wx), r = Math.floor(t.wz); // (las vetas, por las casillas del mundo)
+        const lush = this.lush ? this.lush(t.wx, t.wz) : null; // (el prado de los patos, ya limpio: su suelo)
         const pond = k && k.field && !k.locked && CROPS[this.fields[k.field].crop].pond ? this.fields[k.field] : null;
-        const col = k && k.field
+        const col = lush !== null ? lush : k && k.field
             ? (k.locked ? JUNK.ground[mod(c * 7 + r * 5 + mod(c * r, 3), JUNK.ground.length)]
                 : pond && this.inPond(pond, t.c + 0.5, t.r + 0.5) ? (CROPS[pond.crop].pool ? POOL : POND)[(c + r) & 1] : pond && this.inPond(pond, t.c + 0.5, t.r + 0.5, 1) ? (CROPS[pond.crop].pool ? POOL_RIM : SAND)[(c + r) & 1] // (la laguna en el centro, o la piscina)
                 : FARMSTEAD[this.fields[k.field].crop] && this.onLane(this.fields[k.field], t.c + 0.5, t.r + 0.5) ? theme.path[mod(c * 7 + r * 3, 2)] // (la senda y el patio de la granja)
@@ -721,6 +722,27 @@ export class Farm {
         return inRect(this.yard, x, z, 0.6) || inRect(this.houseYard, x, z, 0.4) || this.inClearing(x, z, 0.4) || this.views.some((v) => inRect(v.rect, x, z, 0.5))
             // Una parcela comprada y desbloqueada: limpia, menos lo que su campo aún no ocupa
             || FARM.lands.some((l) => l.field && !this.fields[l.field].locked && inRect(rectOf(l.rect), x, z) && !inRect(this.fields[l.field].zone, x, z, 0.3));
+    }
+
+    // Una zona del valle, limpia (el prado de los patos tras la bomba): fn(x, z) da el color del
+    // suelo en un punto del mundo (o null: fuera). Lo abandonado y la decoración que caen en ella
+    // se apartan, y su suelo se repinta
+    setLush(fn) {
+        this.lush = fn;
+        for (const e of [...this.wild, ...this.decor]) {
+            e.positions.forEach((p) => {
+                const w = p.world ? p : toWorld(p.x, p.z);
+                if (fn(w.x, w.z) !== null) p.hide = true;
+            });
+            this.layout(e, this.introT);
+        }
+        const meshes = new Set();
+        for (const t of this.floor.tiles) {
+            if (fn(t.wx, t.wz) === null) continue;
+            this.paintTile(t.mesh, t, t.i);
+            meshes.add(t.mesh);
+        }
+        for (const m of meshes) m.instanceColor.needsUpdate = true;
     }
 
     // La casa sube de nivel: se arregla (del 0 al 1) y se limpia más parcela

@@ -2583,8 +2583,11 @@ body.ducking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 
 .duck-ui button { pointer-events: auto; }
 .duck-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
 .duck-badge { font-size: 11px; padding: 6px 10px; }
-.duck-run { padding: 6px 10px; font-size: 12px; background: var(--yellow); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.duck-run { padding: 6px 10px; font-size: 12px; background: var(--run, var(--yellow)); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
 .duck-run.hidden { display: none; }
+.duck-run.warn { animation: signGlow .4s steps(2) infinite; color: #c8402e; }
+.duck-ui.tut .duck-side { display: none; } /* (aprendiendo a volar: ni bajarse ni menús) */
+.duck-ui.tut .duck-hint { font-size: 11px; background: rgba(42, 26, 14, .7); color: var(--yellow); }
 .duck-hint { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 10px; font-size: 8px; line-height: 1.6; text-align: center; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); background: rgba(42, 26, 14, .45); }
 .duck-side { position: absolute; left: 10px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
 .duck-side .map-btn { position: static; }

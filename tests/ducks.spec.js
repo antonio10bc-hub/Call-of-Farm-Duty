@@ -1,9 +1,17 @@
 // El final secreto: con el pueblo al 100 %, al cerrar el menú de los mercaderes los patos del lago
-// se van volando a la margen este (su candado pasa a ser una interrogación); dentro se caza un pato
-// con el lazo, se monta, se vuela y un cubo brillante empieza un circuito de aros.
+// se van volando a la margen este con una bomba, la sueltan y, tras la seta, queda un prado limpio
+// con su interrogación. Dentro (el ente brillante baja del cielo) se caza un pato con el lazo, se
+// aprende a volar a la fuerza y un aro de salida, cruzado por el lado bueno, empieza un circuito.
 const { test, expect, watchErrors, frames } = require('./helpers');
 
-test('patos: cinemática del pueblo completo, lazo, montar, volar y circuito', { tag: '@smoke' }, async ({ page }) => {
+// Pone al jinete justo detrás de un aro (centro c, normal n), mirando a través de él
+const aim = (page, c, n, back = 2) => page.evaluate(([c, n, back]) => {
+    const r = game.ride;
+    Object.assign(r, { x: c.x - n.x * back, y: c.y - 0.6 - n.y * back, z: c.z - n.z * back, air: true, spd: 13, yaw: Math.atan2(-n.x, -n.z), pitch: Math.asin(Math.max(-1, Math.min(1, n.y))) });
+    r.prev.set(r.x, r.y + 0.6, r.z);
+}, [c, n, back]);
+
+test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '@smoke' }, async ({ page }) => {
     const errors = watchErrors(page);
     const tap = (sel) => page.evaluate((sel) => document.querySelector(sel).click(), sel); // (como las demás pruebas: el clic, por JS)
     await page.goto('/?test');
@@ -11,65 +19,81 @@ test('patos: cinemática del pueblo completo, lazo, montar, volar y circuito', {
     // Sin el pueblo completo, cerrar el mercado no hace nada
     await page.evaluate(() => game.maybeDuckSecret());
     expect(await page.evaluate(() => !!game.duckCine)).toBe(false);
-    // Pueblo al 100 %: abrir y cerrar el menú de los mercaderes lanza la cinemática
+    // Pueblo al 100 %: abrir y cerrar el menú de los mercaderes lanza la cinemática (con su bomba y su seta)
     await page.evaluate(() => { game.state.village = [...game.allDecor]; game.openMerchant(); });
     await tap('#merchant-close');
     expect(await page.evaluate(() => !!game.duckCine && document.body.classList.contains('cine'))).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!game.pond.bomb), { timeout: 20_000, intervals: [50] }).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!game.pond.cloud), { timeout: 20_000, intervals: [50] }).toBe(true);
     await expect.poll(() => page.evaluate(() => game.state.ducks.open), { timeout: 30_000 }).toBe(true);
-    expect(await page.evaluate(() => [document.body.classList.contains('cine'), game.pond.flock.length, game.pond.ducks.length > 0])).toEqual([false, 6, true]);
+    expect(await page.evaluate(() => [document.body.classList.contains('cine'), game.pond.flock.length, !!game.pond.meadow, game.pond.ducks.length > 0])).toEqual([false, 6, true, true]);
+    // Cuanto más rara la especie, menos a la vez
+    expect(await page.evaluate(() => [0, 1, 2, 3].every((t) => game.pond.ducks.filter((d) => d.def.tier === t).length <= [7, 4, 2, 1][t]))).toBe(true);
     await expect(page.locator('#sign-land-se')).toHaveClass(/secret/);
 
-    // Dentro: a pie con el lazo
+    // Dentro: el ente baja del cielo y la cámara acaba en sus ojos (a pie, con el lazo)
     await page.evaluate(() => game.enterDucks());
-    expect(await page.evaluate(() => [game.ride.mode, document.body.classList.contains('ducking')])).toEqual(['lasso', true]);
-    // Un lazo con un pato justo delante (se le pone donde va la lazada: aquí no se prueba la puntería)
+    expect(await page.evaluate(() => !!game.entryCine)).toBe(true);
+    await expect.poll(() => page.evaluate(() => game.ride.mode)).toBe('lasso');
+    expect(await page.evaluate(() => [document.body.classList.contains('ducking'), document.body.classList.contains('cine')])).toEqual([true, false]);
+    // Un lazo con un pato justo delante (se le saca del escondite y se le pone donde va la lazada)
     await expect.poll(() => page.evaluate(() => {
         const r = game.ride, w = game.pond.ducks.find((d) => !d.pull);
         if (!r.lasso && !Object.keys(game.state.ducks.caught).length) { r.pitch = -0.1; r.throw(game.rig.camera); }
-        else if (r.lasso && !r.lasso.hit && w) { w.x = w.tx = r.lasso.p.x; w.z = w.tz = r.lasso.p.z; w.flee = 0; }
+        else if (r.lasso && !r.lasso.hit && w) {
+            if (w.spot) { w.spot.n--; w.spot = null; }
+            Object.assign(w, { state: 'out', x: r.lasso.p.x, tx: r.lasso.p.x, z: r.lasso.p.z, tz: r.lasso.p.z, flee: 0 });
+        }
         return Object.keys(game.state.ducks.caught).length;
     }), { timeout: 20_000, intervals: [50] }).toBe(1);
-    const id = await page.evaluate(() => Object.keys(game.state.ducks.caught)[0]);
-    // La colección: los 100, uno atrapado, y MONTAR
-    await page.keyboard.press('e');
-    await expect(page.locator('#duck-book')).toBeVisible();
-    await expect(page.locator('#duck-grid > *')).toHaveCount(100);
-    await tap(`[data-duck="${id}"]`);
-    await tap('#duck-mount');
-    await expect(page.locator('#duck-book')).toBeHidden();
-    expect(await page.evaluate(() => [game.ride.mode, game.ride.air, !!game.pond.rider])).toEqual(['ride', false, true]);
-    // Despega con espacio
+    // El primero obliga a volar: se monta solo y no se puede bajar ni salir hasta aterrizar
+    await expect.poll(() => page.evaluate(() => [game.ride.mode, game.tut && game.tut.step])).toEqual(['ride', 'takeoff']);
+    await tap('#duck-exit');
+    expect(await page.evaluate(() => game.ride.mode)).toBe('ride');
     await page.keyboard.down(' ');
     await expect.poll(() => page.evaluate(() => game.ride.air)).toBe(true);
     await page.keyboard.up(' ');
-    // El cubo del primer circuito lo empieza; cada aro, en orden, hasta la meta (y su tiempo)
-    await page.evaluate(() => { const c = game.pond.cubes[0].g.position; Object.assign(game.ride, { x: c.x, y: c.y, z: c.z, spd: 0 }); });
+    await expect.poll(() => page.evaluate(() => game.tut && game.tut.step)).toBe('land');
+    await page.keyboard.down('Shift');
+    await expect.poll(() => page.evaluate(() => [game.tut, game.state.ducks.flown, game.ride.air]), { timeout: 20_000 }).toEqual([null, true, false]);
+    await page.keyboard.up('Shift');
+
+    // Los aros de salida: al revés no empieza nada; por el lado bueno empieza y apaga los demás
+    const start = await page.evaluate(() => { const a = game.pond.starts[0].at; return { c: { x: a.x, y: a.y, z: a.z }, n: { x: a.n.x, y: a.n.y, z: a.n.z } }; });
+    await aim(page, start.c, { x: -start.n.x, y: -start.n.y, z: -start.n.z });
+    await frames(page, 10);
+    expect(await page.evaluate(() => game.ride.run)).toBe(null);
+    await aim(page, start.c, start.n);
     await expect.poll(() => page.evaluate(() => game.ride.run && game.ride.run.i)).toBe(0);
-    const n = await page.evaluate(() => game.pond.active.rings.length);
-    for (let k = 0; k < n; k++) {
-        await expect.poll(() => page.evaluate((k) => {
-            const r = game.ride;
-            if (!r.run || r.run.k > k) return true;
-            const p = game.pond.active.rings[k];
-            Object.assign(r, { x: p.x, y: p.y - 0.6, z: p.z, spd: 0 });
-            return false;
-        }, k), { intervals: [50] }).toBe(true);
+    expect(await page.evaluate(() => game.pond.starts.filter((s) => s.g.visible).length)).toBe(0);
+    // Cada aro, en orden, hasta la meta (y su tiempo en el registro)
+    const rings = await page.evaluate(() => game.pond.active.meshes.map((m, k) => ({ c: game.pond.active.rings[k], n: { x: m.userData.n.x, y: m.userData.n.y, z: m.userData.n.z } })));
+    for (let k = 0; k < rings.length; k++) {
+        await aim(page, rings[k].c, rings[k].n);
+        await expect.poll(() => page.evaluate((k) => !game.ride.run || game.ride.run.k > k, k)).toBe(true);
     }
     await expect.poll(() => page.evaluate(() => game.state.ducks.tries.c0)).toBe(1);
-    expect(await page.evaluate(() => game.state.ducks.best.c0 > 0)).toBe(true);
+    expect(await page.evaluate(() => [game.state.ducks.best.c0 > 0, game.pond.starts.every((s) => s.g.visible)])).toEqual([true, true]);
+    // Mucho rato sin pasar un aro: se cancela y vuelven todos los de salida
+    await page.evaluate(() => { game.ride.startRun(1); game.ride.run.idle = 99; });
+    await expect.poll(() => page.evaluate(() => [game.ride.run, game.pond.starts.every((s) => s.g.visible)])).toEqual([null, true]);
     // El registro de los circuitos
     await page.keyboard.press('t');
     await expect(page.locator('#duck-times .duck-time')).toHaveCount(10);
     await tap('#duck-times-close');
+    // La colección: los 100, uno atrapado
+    await page.keyboard.press('e');
+    await expect(page.locator('#duck-grid > *')).toHaveCount(100);
+    await tap('#duck-book-close');
     // Bajarse (vuelve al prado) y salir al mapa
     await tap('#duck-exit');
     expect(await page.evaluate(() => game.ride.mode)).toBe('lasso');
     await tap('#duck-exit');
     expect(await page.evaluate(() => [game.ride.mode, document.body.classList.contains('ducking')])).toEqual([null, false]);
-    // Se guarda: al volver a cargar, el prado sigue abierto con su interrogación
+    // Se guarda: al volver a cargar, el prado sigue limpio y abierto con su interrogación
     await page.reload();
     await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
-    expect(await page.evaluate(() => [game.state.ducks.open, game.pond.open, Object.keys(game.state.ducks.caught).length])).toEqual([true, true, 1]);
+    expect(await page.evaluate(() => [game.state.ducks.open, game.state.ducks.flown, game.pond.open, !!game.pond.meadow, Object.keys(game.state.ducks.caught).length])).toEqual([true, true, true, true, 1]);
     await frames(page, 2);
     await expect(page.locator('#sign-land-se')).toHaveClass(/secret/);
     expect(errors).toEqual([]);

@@ -94,7 +94,9 @@ export class CameraRig {
         const sx = (Math.random() * 2 - 1) * s, sz = (Math.random() * 2 - 1) * s;
         this.trauma = Math.max(0, this.trauma - dt * 2.2);
 
-        const p = this.cfg.pitch * DEG;
+        // (pitchTarget: otra inclinación, para una toma de cine; null vuelve a la de siempre)
+        this.pitch = damp(this.pitch ?? this.cfg.pitch, this.pitchTarget ?? this.cfg.pitch, 2.5, dt);
+        const p = this.pitch * DEG;
         const d = this.dist * this.zoom;
         const tx = this.x + sx, tz = this.z + sz;
         this.camera.position.set(

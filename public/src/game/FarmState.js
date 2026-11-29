@@ -93,8 +93,8 @@ export class FarmState {
         }]));
         // El final secreto (los patos): open, el prado abierto; caught, cuántos de cada especie;
         // best, el mejor tiempo de cada circuito; runs, sus últimos intentos (s, del más nuevo al
-        // más viejo); tries, cuántas veces se ha terminado
-        this.ducks = { open: false, caught: {}, best: {}, runs: {}, tries: {} };
+        // más viejo); tries, cuántas veces se ha terminado; flown, si ya aprendió a volar
+        this.ducks = { open: false, flown: false, caught: {}, best: {}, runs: {}, tries: {} };
         this.load();
     }
 

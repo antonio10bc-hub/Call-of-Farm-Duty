@@ -22,8 +22,9 @@ import { TRUST, LEVEL_NAMES, HELLO, MOOD_LINES, MOODS, GIFT_EVERY, URGENT, FORCE
 import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
 import { Walk } from './game/Walk.js';
-import { DuckRide } from './game/DuckRide.js';
-import { DuckPond, POND_AT } from './world/DuckPond.js';
+import { DuckRide, RUN_IDLE } from './game/DuckRide.js';
+import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
+import { entityModel } from './game/Prologue.js';
 import { DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, sizeName } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
 import { Prologue } from './game/Prologue.js';
@@ -1078,11 +1079,16 @@ const SOON_LANDS = FARM.lands.filter((l) => l.soon).map((l) => {
 });
 
 // ---------- El final secreto: los patos ----------
-// Con el pueblo al 100 %, al cerrar el menú de los mercaderes: la cámara pasea por el lago, los
-// patos salen volando hacia la margen este (la parcela de PRONTO), la cámara los sigue, se posan y
-// el candado de la parcela se vuelve una interrogación. Dentro, en primera persona, se cazan
-// patos con el lazo (100 distintos, de raro a legendario); con uno atrapado, MONTAR: se vuela (y
-// se anda) por todo el valle, y los cubos brillantes empiezan los 10 circuitos de aros.
+// Con el pueblo al 100 %, al cerrar el menú de los mercaderes: la cámara va despacio al lago y lo
+// recorre; los patos salen volando hacia la margen este (la parcela de PRONTO), uno con una bomba
+// gigante colgando; dan vueltas sobre ella, el pato suelta la bomba (la cámara, incrédula, se
+// acerca y se aleja), explota en forma de seta y, cuando se va el humo, queda un prado idílico.
+// Los patos se posan y el candado de la parcela pasa a ser una interrogación. Al tocarla, el ente
+// blanco y brillante del principio baja del cielo al prado y la cámara se pone en sus ojos: en
+// primera persona se cazan patos con el lazo (100 distintos, de raro a legendario, que salen de
+// sus escondites y vuelven a ellos); el primero que se atrapa obliga a aprender a volar; con
+// cualquiera, MONTAR: se vuela (y se anda) por todo el valle, y los aros de salida (uno por
+// circuito, de su color) empiezan los 10 circuitos de aros.
 const pond = new DuckPond(INK);
 farmScene.add(pond.root);
 const ride = new DuckRide(pond);
@@ -1090,15 +1096,28 @@ const lakeFlock = () => farm.life.ducks.slice(1); // (el del lacito se queda en 
 const SE_LAND = SOON_LANDS.find((l) => l.id === 'se');
 const villageFull = () => ALL_DECOR.every((d) => state.village.includes(d.id));
 const caughtN = () => Object.keys(state.ducks.caught).length;
-function openPond(animate) {
-    pond.setOpen(true, lakeFlock());
-    farm.ownLand('se', animate); // (su sombra se retira)
-    farm.landPosts.se.root.visible = false; // (sin poste: lo dice la interrogación)
-    SE_LAND.sign.className = `field-sign secret${animate ? ' pop' : ''}${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
-    SE_LAND.sign.innerHTML = `<span class="q">?</span><span>${L("DUCK MEADOW", "PRADO DE LOS PATOS")}</span>`;
+const ease = (k) => k * k * (3 - 2 * k);
+// Las partículas de los patos al salir de un escondite o esconderse (hojas, polvo, salpicón...)
+const SPOT_FX = { bush: [0x3d8a34, 0x6cc04a, 0xe8402e], tree: [0x4fae4a, 0xff9ac0, 0xffffff], cave: [0x9a948a, 0xd9c8a8], pond: [0xffffff, 0x9fdcff, 0x4aa8e0], puff: [0xffffff, 0xf6f3ea] };
+pond.onFx = (kind, x, y, z) => farmParticles.burst(x, y, z, 12, SPOT_FX[kind] || SPOT_FX.puff, { speed: 2, up: 2.4, size: 0.12, ttl: 0.5 });
+// El prado ya limpio (el suelo verde, sin lo abandonado, con su decorado) y su cartel
+function cleanPond() {
+    farm.setLush(lushColor);
+    pond.buildMeadow();
+    farm.ownLand('se', false); // (sin sombra)
+    farm.landPosts.se.root.visible = false; // (sin poste: lo dice el cartel)
 }
-if (state.ducks.open) openPond(false);
+function showPondSign(pop) {
+    SE_LAND.sign.className = `field-sign secret${pop ? ' pop' : ''}${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
+    SE_LAND.sign.innerHTML = `<span class="q">?</span><span>${L('DUCK MEADOW', 'PRADO DE LOS PATOS')}</span>`;
+}
+if (state.ducks.open) {
+    cleanPond();
+    pond.setOpen(true, lakeFlock());
+    showPondSign(false);
+}
 
+// ---------- La cinemática del prado ----------
 let duckCine = null;
 function maybeDuckSecret() {
     if (state.ducks.open || duckCine || townCine || mode !== 'farm' || !villageFull()) return;
@@ -1109,70 +1128,167 @@ function maybeDuckSecret() {
     touch = pan = pinch = null;
     const ps = lakeFlock().map((d) => d.g.position);
     const c = ps.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(ps.length);
-    duckCine = { t: 0, done: new Set(), lake: c };
+    duckCine = { t: 0, done: new Set(), lake: c, cam: null };
+}
+// Una toma suave: de donde mira la cámara a (x, z, y) con zoom, en len s (con su curva)
+function camTo(c, x, z, y, zoom, len) {
+    c.cam = { from: { x: rig.fx, z: rig.fz, y: rig.fy, zoom: rig.zoomTarget }, to: { x, z, y, zoom }, t: 0, len };
+}
+function camStep(c, k) {
+    const m = c.cam;
+    if (!m) return;
+    m.t += k;
+    const e = ease(Math.min(1, m.t / m.len)), f = m.from, to = m.to;
+    rigFocus(f.x + (to.x - f.x) * e, f.z + (to.z - f.z) * e, f.y + (to.y - f.y) * e);
+    rig.zoomTarget = f.zoom + (to.zoom - f.zoom) * e;
+    if (m.t >= m.len) c.cam = null;
 }
 function updateDuckCine(dt) {
     const c = duckCine;
     if (!c) return;
     const k = dt * CINE_SPEED;
     c.t += k;
-    const at = (time, key) => c.t >= time && !c.done.has(key) && c.done.add(key);
-    // La panorámica del lago (de un lado al otro)
-    if (at(0, 'lake')) { rigFocus(c.lake.x - 16, c.lake.z + 8, c.lake.y); rig.zoomTarget = 1.5; }
-    if (at(1.4, 'pan')) rigFocus(c.lake.x + 14, c.lake.z - 6, c.lake.y);
-    // Los patos levantan el vuelo y la cámara los sigue
-    if (at(3.4, 'fly')) {
-        pond.takeOff(lakeFlock());
+    const at = (time, key) => time !== undefined && c.t >= time && !c.done.has(key) && c.done.add(key);
+    const gy = groundAt(POND_AT.x, POND_AT.z), L0 = c.lake;
+    // El lago: la cámara llega despacio a un lado y lo recorre hasta el otro
+    if (at(0, 'lake')) camTo(c, L0.x - 16, L0.z + 8, L0.y, 1.5, 2.8);
+    if (at(2.8, 'pan')) camTo(c, L0.x + 14, L0.z - 6, L0.y, 1.4, 2.6);
+    // Los patos levantan el vuelo (uno con la bomba) y la cámara los sigue
+    if (at(5.2, 'fly')) {
+        pond.takeOff(lakeFlock(), { x: POND_AT.x, y: gy + 17, z: POND_AT.z });
         sfx.quack();
-        stage(L('THE DUCKS!', '¡LOS PATOS!'), L('WHERE ARE THEY GOING?', '¿ADÓNDE VAN?'), true);
+        stage(L('THE DUCKS!', '¡LOS PATOS!'), L('...IS THAT A BOMB?', '...¿ESO ES UNA BOMBA?'), true);
+    }
+    const f = pond.flight && pond.updateFlight(k, time, 5);
+    if (f && !c.done.has('over')) {
+        rigFocus(rig.fx + (f.center.x - rig.fx) * Math.min(1, k * 3), rig.fz + (f.center.z - rig.fz) * Math.min(1, k * 3), Math.max(0, f.center.y - 8));
         rig.zoomTarget = 2.2;
     }
-    if (c.done.has('fly') && !c.done.has('land')) {
-        const f = pond.updateFlight(k, time, 5);
-        if (f) rigFocus(f.center.x, f.center.z, Math.max(0, f.center.y - 6));
-        if (f && f.landed) {
-            c.done.add('land');
-            c.landT = c.t;
-            pond.land();
-            for (const w of pond.flock) farmParticles.burst(w.x, w.y + 0.2, w.z, 10, [THEME.dust, 0xffffff], { speed: 1.6, up: 1.4, size: 0.12, ttl: 0.5 });
-            sfx.play('drop');
-            sfx.quack();
-        }
+    // Sobre el prado: la cámara se abre a toda la zona
+    if (f && f.circling && at(c.t, 'over')) {
+        c.overT = c.t;
+        camTo(c, POND_AT.x, POND_AT.z, gy, 2.8, 1.8);
     }
-    // Se posan en la margen este: su candado se vuelve una interrogación
-    if (c.landT !== undefined) {
-        if (at(c.landT + 0.8, 'open')) {
-            rigFocus(POND_AT.x, POND_AT.z, groundAt(POND_AT.x, POND_AT.z));
-            rig.zoomTarget = 2.4;
-            openPond(true);
-            farmParticles.burst(pond.sign.position.x, pond.sign.position.y + 2, pond.sign.position.z, 40, [0xffd23f, 0xfff6b0, 0xffffff], { speed: 4, up: 3, size: 0.16, ttl: 1 });
-            sfx.play('secret');
-            stage('???', L('SOMETHING AWAITS IN THE EAST MEADOW', 'ALGO TE ESPERA EN EL PRADO DEL ESTE'));
-        }
-        if (at(c.landT + 4, 'end')) {
-            document.body.classList.remove('cine');
-            duckCine = null;
-            state.ducks.open = true;
-            state.save();
-        }
+    // El pato suelta la bomba; la cámara no se lo cree (se acerca, se aleja, se acerca)
+    if (at(c.overT + 2.2, 'drop')) {
+        pond.dropBomb();
+        sfx.play('nukeFall');
+        c.dropT = c.t;
     }
+    if (at(c.dropT + 0.1, 'z1')) rig.zoomTarget = 1.2;
+    if (at(c.dropT + 0.5, 'z2')) rig.zoomTarget = 3;
+    if (at(c.dropT + 0.9, 'z3')) rig.zoomTarget = 1.6;
+    // ¡Bum! Un destello blanco (tapado por él, el prado se limpia), la seta y la onda; la cámara
+    // se echa atrás y baja para verla de perfil
+    if (f && f.boom) {
+        c.boomT = c.t;
+        cleanPond();
+        pond.boom(f.boom);
+        renderer.flash(0xffffff, 1.4);
+        rig.shake(1);
+        sfx.play('nuke');
+        vibrate('pickup');
+        camTo(c, f.boom.x, f.boom.z, f.boom.y + 9, 3.4, 1.2);
+        rig.pitchTarget = 20;
+        farmParticles.burst(f.boom.x, f.boom.y + 1, f.boom.z, 80, [0xfff6b0, 0xff8a2e, 0x6a5a50, 0x2e2a30], { speed: 12, up: 9, size: 0.3, ttl: 1.6 });
+    }
+    pond.updateCloud(k);
+    // Se va el humo: el prado idílico; la cámara vuelve arriba y los patos bajan a él
+    if (at(c.boomT + 4.6, 'up')) {
+        rig.pitchTarget = null;
+        camTo(c, POND_AT.x, POND_AT.z, gy, 2.6, 2);
+    }
+    if (at(c.boomT + 5.6, 'down')) pond.landFlock();
+    if (f && f.landed && at(c.t, 'landed')) {
+        pond.land();
+        c.landT = c.t;
+        for (const w of pond.flock) farmParticles.burst(w.x, w.y + 0.2, w.z, 10, [0xffffff, 0x9fdcff], { speed: 1.6, up: 1.4, size: 0.12, ttl: 0.5 });
+        sfx.quack();
+    }
+    // El candado pasa a ser la interrogación (y salen los primeros patos de sus escondites)
+    if (at(c.landT + 0.6, 'sign')) {
+        pond.setOpen(true);
+        showPondSign(true);
+        sfx.play('secret');
+        stage('?', L('THE DUCK MEADOW', 'EL PRADO DE LOS PATOS'));
+    }
+    if (at(c.landT + 4, 'end')) {
+        document.body.classList.remove('cine');
+        duckCine = null;
+        state.ducks.open = true;
+        state.save();
+    }
+    camStep(c, k);
 }
 
 // ---------- En el prado: el lazo y los patos montados ----------
 const duckMenuOpen = () => !$('duck-book').classList.contains('hidden') || !$('duck-times').classList.contains('hidden');
 const NO_KEYS = new Set();
+const HINT_LASSO = () => L('CLICK: THROW THE LASSO · WASD: WALK · E: DUCKS · T: CIRCUITS', 'CLIC: LANZAR EL LAZO · WASD: ANDAR · E: PATOS · T: CIRCUITOS');
+const HINT_RIDE = () => L('SPACE: TAKE OFF / CLIMB · SHIFT: DESCEND · W: FASTER · Q: DISMOUNT · FLY THROUGH A GLOWING RING!', 'ESPACIO: DESPEGAR / SUBIR · MAYÚS: BAJAR · W: MÁS RÁPIDO · Q: BAJARSE · ¡CRUZA UN ARO BRILLANTE!');
+// La entrada: el ente brillante baja del cielo al prado, la cámara gira a su alrededor y acaba en
+// sus ojos (y entonces se juega en primera persona)
+let entryCine = null;
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 function enterDucks() {
-    if (!state.ducks.open || ride.mode || mode !== 'farm' || inCine()) return;
+    if (!state.ducks.open || ride.mode || entryCine || mode !== 'farm' || inCine()) return;
     toggleWalk(false);
     select(null);
     closeSheets();
-    ride.startLasso();
-    setDuckView(true);
-    duckHud(L('CLICK: THROW THE LASSO · WASD: WALK · E: DUCKS · T: CIRCUITS', 'CLIC: LANZAR EL LAZO · WASD: ANDAR · E: PATOS · T: CIRCUITOS'));
-    sfx.play('open');
+    document.body.classList.add('cine');
+    touch = pan = pinch = null;
+    const e = entityModel(), at = MEADOW.entry, g0 = groundAt(at.x, at.z), P = MEADOW.ponds[0] || POND_AT, yaw = Math.atan2(at.x - P.x, at.z - P.z); // (mirando al estanque grande)
+    // (bajando con los brazos abiertos)
+    e.arms.forEach((a, i) => a.rotation.set(-0.3, 0, (i ? 1 : -1) * 1.25));
+    e.torso.rotation.x = 0.05;
+    e.g.position.set(at.x, g0 + 26, at.z);
+    e.g.rotation.y = yaw + Math.PI;
+    farmScene.add(e.g);
+    const c = rig.camera;
+    c.fov = 70; c.near = 0.1;
+    c.updateProjectionMatrix();
+    entryCine = { t: 0, e, at, g0, yaw, done: new Set() };
+    sfx.play('secret');
+}
+function updateEntryCine(dt) {
+    const c = entryCine, cam = rig.camera;
+    c.t += dt * CINE_SPEED;
+    const T = 3.6, k = Math.min(1, c.t / T), down = 1 - (1 - k) ** 3, p = c.e.g.position;
+    p.y = c.g0 + 26 * (1 - down) + (k < 1 ? Math.sin(c.t * 3) * 0.15 : 0);
+    c.e.g.rotation.y = c.yaw + Math.PI + (1 - down) * 4; // (gira despacio al bajar)
+    if (k < 1 && Math.random() < 0.6) farmParticles.spawn(p.x + (Math.random() - 0.5) * 1.2, p.y + 1 + Math.random(), p.z + (Math.random() - 0.5) * 1.2, 0, -0.6, 0, 0.12, 0.7, Math.random() < 0.5 ? 0xc4ecff : 0xffffff, 0);
+    const at = (time, key) => c.t >= time && !c.done.has(key) && c.done.add(key);
+    if (at(T, 'land')) {
+        farmParticles.burst(p.x, p.y + 0.2, p.z, 40, [0xffffff, 0xc4ecff, 0xfff6b0], { speed: 4, up: 1.6, size: 0.14, ttl: 0.7 });
+        sfx.play('drop');
+        c.p0 = cam.position.clone();
+        c.q0 = cam.quaternion.clone();
+    }
+    if (c.t < T) {
+        // Girando a su alrededor, mirándolo
+        const a = c.yaw + Math.PI + 1.1 - c.t * 0.35, r = 10 - down * 3;
+        cam.position.set(p.x + Math.sin(a) * r, p.y + 2 + (1 - down) * 2, p.z + Math.cos(a) * r);
+        cam.lookAt(p.x, p.y + 1.1, p.z);
+    } else {
+        // A sus ojos: la cámara se acerca y se gira hasta su mirada
+        const m = ease(Math.min(1, (c.t - T) / 1.5));
+        cam.position.lerpVectors(c.p0, new THREE.Vector3(p.x, c.g0 + 1.6, p.z), m);
+        cam.quaternion.slerpQuaternions(c.q0, _q.setFromEuler(_e.set(-0.1, c.yaw, 0)), m);
+        if (m > 0.3) c.e.g.visible = false; // (antes de meterse en él)
+    }
+    if (at(T + 1.6, 'end')) {
+        c.e.g.removeFromParent();
+        entryCine = null;
+        document.body.classList.remove('cine');
+        ride.startLasso();
+        ride.yaw = c.yaw;
+        ride.pitch = -0.1;
+        setDuckView(true);
+        duckHud(HINT_LASSO());
+    }
 }
 function exitDucks() {
-    if (!ride.mode) return;
+    if (!ride.mode || tut) return;
     const { x, z, y } = ride;
     ride.stop();
     setDuckView(false);
@@ -1194,11 +1310,16 @@ function duckHud(hint) {
     const ui = $('duck-ui');
     ui.classList.toggle('lasso', ride.mode === 'lasso');
     ui.classList.toggle('ride', ride.mode === 'ride');
+    ui.classList.toggle('tut', !!tut);
     $('duck-count').innerHTML = `<span>${L('DUCKS', 'PATOS')} ${caughtN()}/${DUCKS.length}</span>`;
     if (hint !== undefined) $('duck-hint').textContent = hint;
     const r = ride.run, el = $('duck-run');
     el.classList.toggle('hidden', !r);
-    if (r) el.textContent = `${CIRCUITS[r.i].name} · ${r.k}/${pond.active.rings.length} · ${r.t.toFixed(1)}s`;
+    if (!r) return;
+    const left = RUN_IDLE - r.idle, c = CIRCUITS[r.i];
+    el.style.setProperty('--run', hex(c.color));
+    el.classList.toggle('warn', left < 5);
+    el.textContent = `${c.name} · ${r.k}/${pond.active.rings.length} · ${r.t.toFixed(1)}s${left < 5 ? ` · ${Math.ceil(left)}!` : ''}`;
 }
 function throwLasso() {
     if (ride.throw(rig.camera)) sfx.play('whoosh');
@@ -1208,19 +1329,58 @@ function mountDuck(id) {
     if (!def || !state.ducks.caught[id] || !ride.mode) return;
     closeDuckMenus();
     ride.startRide(def);
-    duckHud(L('SPACE: TAKE OFF / CLIMB · SHIFT: DESCEND · W: FASTER · Q: DISMOUNT · FLY THROUGH A GLOWING CUBE!', 'ESPACIO: DESPEGAR / SUBIR · MAYÚS: BAJAR · W: MÁS RÁPIDO · Q: BAJARSE · ¡ATRAVIESA UN CUBO BRILLANTE!'));
+    duckHud(HINT_RIDE());
     stage(def.name, L('MOUNTED!', '¡MONTADO!'), true);
     sfx.quack();
     lockMouse();
 }
 function dismount() {
-    if (ride.mode !== 'ride') return;
+    if (ride.mode !== 'ride' || tut) return;
     ride.startLasso({ x: ride.x, z: ride.z }); // (de vuelta al prado: donde se baja, si es en él)
-    duckHud(L('CLICK: THROW THE LASSO · WASD: WALK · E: DUCKS · T: CIRCUITS', 'CLIC: LANZAR EL LAZO · WASD: ANDAR · E: PATOS · T: CIRCUITOS'));
+    duckHud(HINT_LASSO());
+}
+// El primer pato atrapado: a volar a la fuerza (despegar, volar un rato y aterrizar)
+let tut = null; // { step: 'wait' | 'takeoff' | 'fly' | 'land', t, id }
+const TUT_FLY = CONFIG.test ? 1 : 6;
+function updateTut(dt) {
+    if (!tut) return;
+    tut.t += dt;
+    if (tut.step === 'wait' && tut.t > 1.4 && !ride.lasso) {
+        closeDuckMenus();
+        tut.step = 'takeoff';
+        mountDuck(tut.id);
+        stage(L('TIME TO FLY!', '¡A VOLAR!'), L('YOUR FIRST DUCK', 'TU PRIMER PATO'));
+        duckHud(L('PRESS SPACE TO TAKE OFF', 'PULSA ESPACIO PARA DESPEGAR'));
+    }
+    if (tut.step === 'fly' && tut.t > TUT_FLY) {
+        tut.step = 'land';
+        duckHud(L('NOW LAND: HOLD SHIFT TO GO DOWN TO THE GROUND', 'AHORA ATERRIZA: MANTÉN MAYÚS PARA BAJAR HASTA EL SUELO'));
+        sfx.play('ui');
+    }
+}
+function tutEvent(e) {
+    if (!tut) return;
+    if (e.type === 'takeoff' && tut.step === 'takeoff') {
+        tut.step = 'fly';
+        tut.t = 0;
+        duckHud(L('MOUSE: LOOK AND STEER · W: FASTER · SPACE: CLIMB', 'RATÓN: MIRAR Y GIRAR · W: MÁS RÁPIDO · ESPACIO: SUBIR'));
+    } else if (e.type === 'land' && tut.step === 'fly') {
+        tut.step = 'takeoff';
+        duckHud(L('PRESS SPACE TO TAKE OFF AGAIN', 'PULSA ESPACIO PARA DESPEGAR OTRA VEZ'));
+    } else if (e.type === 'land' && tut.step === 'land') {
+        tut = null;
+        state.ducks.flown = true;
+        state.save();
+        stage(L('YOU CAN FLY!', '¡YA SABES VOLAR!'), L('LOOK FOR THE GLOWING RINGS', 'BUSCA LOS AROS BRILLANTES'));
+        sfx.play('achievement');
+        duckHud(HINT_RIDE());
+    }
 }
 const fmtTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+let wrongAt = 0;
 function duckEvents(evs) {
     for (const e of evs) {
+        tutEvent(e);
         if (e.type === 'hit') sfx.play('boing');
         else if (e.type === 'miss') sfx.play('miss');
         else if (e.type === 'catch') {
@@ -1231,12 +1391,20 @@ function duckEvents(evs) {
             sfx.play(d.rarity.sfx);
             medal(`${d.name} · ${d.rarity.name}${fresh ? L(' · NEW!', ' · ¡NUEVO!') : ''}`, 'reward');
             if (fresh && caughtN() === DUCKS.length) stage(L('ALL 100 DUCKS!', '¡LOS 100 PATOS!'), L('THE GREATEST DUCK WRANGLER', 'EL MAYOR CAZADOR DE PATOS'));
-            setTimeout(() => pond.open && pond.spawn(undefined, true), 1200);
+            if (!state.ducks.flown && !tut) tut = { step: 'wait', t: 0, id: d.id };
         } else if (e.type === 'start') {
+            const col = e.c.color;
             stage(e.c.name, L('GO!', '¡YA!'), true);
             sfx.play('go');
-        } else if (e.type === 'ring') sfx.play('coin');
-        else if (e.type === 'finish') {
+            sfx.play('boost');
+            renderer.flash(col, 0.35);
+            rig.shake(0.3);
+            farmParticles.burst(e.at.x, e.at.y, e.at.z, 70, [col, 0xffffff, col], { speed: 9, up: 3, size: 0.2, ttl: 0.9 });
+        } else if (e.type === 'ring') {
+            sfx.play('coin', 0, { rate: 1 + e.k * 0.07, vary: 0 });
+            renderer.flash(e.c.color, 0.15);
+            farmParticles.burst(e.at.x, e.at.y, e.at.z, 30, [e.c.color, 0xffffff], { speed: 6, up: 1.5, size: 0.16, ttl: 0.6 });
+        } else if (e.type === 'finish') {
             const D = state.ducks, id = e.c.id, best = D.best[id], rec = !best || e.time < best;
             if (rec) D.best[id] = e.time;
             D.runs[id] = [e.time, ...(D.runs[id] || [])].slice(0, 5);
@@ -1244,6 +1412,16 @@ function duckEvents(evs) {
             state.save();
             stage(fmtTime(e.time), rec ? L('NEW RECORD!', '¡NUEVO RÉCORD!') : `${L('BEST', 'MEJOR')} ${fmtTime(best)}`);
             sfx.play('win');
+            if (rec) sfx.play('achievement');
+            renderer.flash(0xffffff, 0.4);
+            for (let i = 0; i < 3; i++) farmParticles.burst(e.at.x, e.at.y + i, e.at.z, 50, [e.c.color, 0xffffff, 0xffd23f], { speed: 10, up: 5, size: 0.22, ttl: 1.2 });
+        } else if (e.type === 'cancel') {
+            medal(L('CIRCUIT CANCELLED: TOO LONG WITHOUT A RING', 'CIRCUITO CANCELADO: MUCHO RATO SIN PASAR UN ARO'));
+            sfx.play('deny');
+        } else if (e.type === 'wrong' && time - wrongAt > 2) {
+            wrongAt = time;
+            medal(L('WRONG WAY: ENTER FROM THE OTHER SIDE', 'AL REVÉS: ENTRA POR EL OTRO LADO'));
+            sfx.play('deny');
         } else if (e.type === 'takeoff') sfx.play('whoosh');
         else if (e.type === 'land') sfx.play('drop');
     }
@@ -1267,9 +1445,10 @@ function renderDuckTimes() {
     const D = state.ducks;
     setHtml($('duck-times-list'), CIRCUITS.map((c) => `<div class="duck-time"><b>${c.i + 1}. ${c.name}</b><span class="best">${D.best[c.id] ? fmtTime(D.best[c.id]) : '--:--'}</span>`
         + `<span>${c.n} ${L('RINGS', 'AROS')} · ${L('RUNS', 'INTENTOS')} ${D.tries[c.id] || 0}</span><span></span>`
-        + `<small>${(D.runs[c.id] || []).length ? `${L('LAST', 'ÚLTIMOS')}: ${D.runs[c.id].map(fmtTime).join(' · ')}` : L('FLY THROUGH ITS GLOWING CUBE TO START', 'ATRAVIESA SU CUBO BRILLANTE PARA EMPEZAR')}</small></div>`).join(''));
+        + `<small>${(D.runs[c.id] || []).length ? `${L('LAST', 'ÚLTIMOS')}: ${D.runs[c.id].map(fmtTime).join(' · ')}` : L('FLY THROUGH ITS GLOWING RING TO START', 'CRUZA SU ARO BRILLANTE PARA EMPEZAR')}</small></div>`).join(''));
 }
 function openDuckMenu(id) {
+    if (tut) return sfx.play('deny');
     closeDuckMenus();
     if (locked()) document.exitPointerLock();
     keys.clear();
@@ -2157,6 +2336,7 @@ addEventListener('keydown', (e) => {
     if (mode === 'prologue') return (k === ' ' || k === 'enter') && prologue.tap();
     if (prologueLocked()) return;
     if (mode === 'farm' && ride.mode) {
+        if (tut) return; // (aprendiendo a volar: ni bajarse ni menús)
         if (k === 'escape') return ride.mode === 'ride' ? dismount() : exitDucks();
         if (k === 'e') return openDuckMenu('duck-book');
         if (k === 't') return openDuckMenu('duck-times');
@@ -4288,9 +4468,15 @@ function frame(now) {
         if (welcomeFrom && farm.introT > 2.6) showWelcome();
         updateAmbient(dt);
         pond.update(dt, time, ride.mode === 'lasso' ? ride : null);
-        if (mode === 'farm' && ride.mode) {
+        if (!duckCine) pond.updateCloud(dt);
+        if (entryCine) updateEntryCine(dt);
+        else if (mode === 'farm' && ride.mode) {
             duckEvents(ride.update(dt, duckMenuOpen() ? NO_KEYS : keys, rig.camera));
+            updateTut(dt);
             duckHud();
+            // (el golpe de velocidad abre el ángulo; y volando rápido, algo más)
+            const c = rig.camera, fov = 70 + ride.kick * 14 + (ride.mode === 'ride' && ride.air ? Math.max(0, ride.spd - 13) * 0.5 : 0);
+            if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
         } else if (mode === 'farm' && walk.on) walk.update(dt, keys, rig.camera);
         else rig.update(dt);
         farm.setFar(rig.zoom > 4); // (muy lejos: sin contornos de lo pequeño)
@@ -4503,4 +4689,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { pond, ride, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { pond, ride, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };

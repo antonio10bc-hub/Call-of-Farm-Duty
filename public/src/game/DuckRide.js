@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { groundAt, regionAt, OUT } from '../world/valley.js';
-import { inPond, POND_AT } from '../world/DuckPond.js';
+import { inPond, MEADOW, RING_R, START_R } from '../world/DuckPond.js';
 import { CIRCUITS } from '../content/ducks.js';
 import { damp } from '../core/math.js';
 
@@ -12,6 +12,7 @@ import { damp } from '../core/math.js';
 // update() devuelve lo que ha pasado (para los carteles y los sonidos de main.js).
 const EYE = 1.6, WALK = 5, RUN = 9, GRAV = 22, JUMP = 7;
 const CRUISE = 13, BOOST = 24, SLOW = 6, CLIMB = 9, TOP = 95, EDGE = 160;
+export const RUN_IDLE = 15; // (s sin pasar un aro: el circuito se cancela)
 const _f = new THREE.Vector3(), _v = new THREE.Vector3();
 
 export class DuckRide {
@@ -24,15 +25,16 @@ export class DuckRide {
         this.throwT = 0; // (lo que falta para poder lanzar otra vez)
         this.lasso = null; // { p, v, t, hit, back }
         this.air = false; this.spd = 0; this.flapT = 0;
-        this.run = null; // el circuito en marcha: { i, t, k }
-        this.cubeWait = 0;
+        this.run = null; // el circuito en marcha: { i, t, k, idle }
+        this.kick = 0; // (el golpe de velocidad al empezar o pasar un aro: la cámara abre el ángulo)
+        this.prev = new THREE.Vector3();
     }
 
     startLasso(at = null) {
         this.pond.dismount();
         this.stopRun();
         this.mode = 'lasso';
-        const p = at && inPond(at.x, at.z) ? at : POND_AT;
+        const p = at && inPond(at.x, at.z) ? at : MEADOW.entry;
         this.x = p.x; this.z = p.z; this.y = groundAt(p.x, p.z); this.vy = 0;
         this.held = true;
         if (!at) { this.yaw = Math.PI * 0.75; this.pitch = -0.15; }
@@ -139,8 +141,9 @@ export class DuckRide {
 
     // ---------- Los circuitos ----------
     startRun(i) {
-        this.run = { i, t: 0, k: 0 };
+        this.run = { i, t: 0, k: 0, idle: 0 };
         this.pond.startCircuit(i);
+        this.kick = 1;
     }
 
     stopRun() {
@@ -148,33 +151,51 @@ export class DuckRide {
         this.pond.stopCircuit();
     }
 
+    // ¿Ha cruzado (del fotograma anterior a este) el plano de un aro (centro c, normal n) por
+    // dentro de su radio r? side: 1 en el sentido de n, -1 al revés, 0 si no lo cruza
+    crossed(c, n, r) {
+        const p0 = this.prev, p1 = _v.set(this.x, this.y + 0.6, this.z);
+        const d0 = (p0.x - c.x) * n.x + (p0.y - c.y) * n.y + (p0.z - c.z) * n.z, d1 = (p1.x - c.x) * n.x + (p1.y - c.y) * n.y + (p1.z - c.z) * n.z;
+        if ((d0 > 0) === (d1 > 0)) {
+            // (muy cerca del centro también vale: un fotograma justo encima del plano)
+            return Math.abs(d1) < 0.4 && Math.hypot(p1.x - c.x, p1.y - c.y, p1.z - c.z) < r ? Math.sign(d1 - d0 || 1) : 0;
+        }
+        const k = d0 / (d0 - d1), x = p0.x + (p1.x - p0.x) * k - c.x, y = p0.y + (p1.y - p0.y) * k - c.y, z = p0.z + (p1.z - p0.z) * k - c.z;
+        return Math.hypot(x, y, z) < r ? (d1 > d0 ? 1 : -1) : 0;
+    }
+
     updateRun(dt, ev) {
         const pond = this.pond;
-        this.cubeWait = Math.max(0, this.cubeWait - dt);
         if (!this.run) {
-            // Un cubo brillante: se atraviesa y empieza su circuito
-            if (this.cubeWait > 0) return;
-            for (const c of pond.cubes) {
-                const p = c.g.position;
-                if (Math.abs(this.x - p.x) < 3.2 && Math.abs(this.y - p.y) < 3.6 && Math.abs(this.z - p.z) < 3.2) {
-                    this.startRun(c.c.i);
-                    ev.push({ type: 'start', c: c.c });
+            // Un aro de salida: se cruza por el lado bueno y empieza su circuito (al revés, nada)
+            for (const s of pond.starts) {
+                if (!s.g.visible) continue;
+                const side = this.crossed(s.at, s.at.n, START_R);
+                if (side > 0) {
+                    this.startRun(s.c.i);
+                    ev.push({ type: 'start', c: s.c, at: s.at });
                     return;
                 }
+                if (side < 0) ev.push({ type: 'wrong', c: s.c });
             }
             return;
         }
-        const r = this.run, ring = pond.active.rings[r.k];
+        const r = this.run, A = pond.active, ring = A.rings[r.k], mesh = A.meshes[r.k];
         r.t += dt;
-        // (los aros se cruzan con el cuerpo del pato: el centro, a la altura del jinete menos un poco)
-        if (Math.hypot(this.x - ring.x, this.y + 0.6 - ring.y, this.z - ring.z) < 3.4) {
+        r.idle += dt;
+        if (this.crossed(ring, mesh.userData.n, RING_R + 0.4)) {
+            pond.passRing(r.k);
             r.k++;
-            pond.active.k = r.k;
-            if (r.k >= pond.active.rings.length) {
-                ev.push({ type: 'finish', c: CIRCUITS[r.i], time: r.t });
+            r.idle = 0;
+            A.k = r.k;
+            this.kick = Math.max(this.kick, 0.6);
+            if (r.k >= A.rings.length) {
+                ev.push({ type: 'finish', c: CIRCUITS[r.i], time: r.t, at: ring });
                 this.stopRun();
-                this.cubeWait = 3;
-            } else ev.push({ type: 'ring', k: r.k, n: pond.active.rings.length });
+            } else ev.push({ type: 'ring', k: r.k, n: A.rings.length, at: ring, c: CIRCUITS[r.i] });
+        } else if (r.idle > RUN_IDLE) {
+            ev.push({ type: 'cancel', c: CIRCUITS[r.i] });
+            this.stopRun();
         }
     }
 
@@ -183,9 +204,11 @@ export class DuckRide {
         const ev = [];
         if (this.mode === 'lasso') this.walkLasso(dt, keys, camera);
         else if (this.mode === 'ride') {
+            this.prev.set(this.x, this.y + 0.6, this.z);
             this.ride(dt, keys, camera, ev);
             this.updateRun(dt, ev);
         }
+        this.kick = Math.max(0, this.kick - dt * 1.8);
         this.updateLasso(dt, camera, ev);
         return ev;
     }

@@ -394,47 +394,10 @@ export class Prologue {
     }
 
     buildEntity() {
-        const g = new THREE.Group(), W = new THREE.MeshBasicMaterial({ color: 0xffffff }), G = new THREE.MeshBasicMaterial({ color: 0xc4ecff, side: THREE.BackSide, transparent: true, opacity: 0.45, depthWrite: false });
-        const part = (w, h, d, x, y, z) => {
-            const m = new THREE.Mesh(box(w, h, d), W);
-            m.position.set(x, y, z);
-            const glow = new THREE.Mesh(box(w + 0.16, h + 0.16, d + 0.16), G);
-            m.add(glow);
-            g.add(m);
-            return m;
-        };
-        // Pose de abrazar una pelota invisible: tronco echado hacia delante, brazos en arco hacia
-        // dentro y rodillas dobladas (mira hacia +z; cada articulación es un grupo que gira)
-        const joint = (parent, x, y, z, rx = 0, ry = 0, rz = 0) => {
-            const j = new THREE.Group();
-            j.position.set(x, y, z);
-            j.rotation.set(rx, ry, rz);
-            parent.add(j);
-            return j;
-        };
-        const add = (parent, w, h, d, x, y, z) => {
-            const m = part(w, h, d, x, y, z);
-            parent.add(m);
-            return m;
-        };
-        const hips = joint(g, 0, 0.75, 0);
-        this.torso = joint(hips, 0, 0, 0, 0.38);
-        add(this.torso, 0.52, 0.7, 0.3, 0, 0.36, 0);
-        add(this.torso, 0.42, 0.42, 0.42, 0, 0.98, 0.04);
-        this.arms = [-1, 1].map((sd) => {
-            const sh = joint(this.torso, sd * 0.35, 0.62, 0, -1.15, 0, sd * 0.55);
-            add(sh, 0.16, 0.36, 0.16, 0, -0.17, 0);
-            const el = joint(sh, 0, -0.34, 0, -0.25, 0, -sd * 1.25);
-            add(el, 0.15, 0.34, 0.15, 0, -0.16, 0);
-            return sh;
-        });
-        for (const sd of [-1, 1]) {
-            const hip = joint(hips, sd * 0.13, 0, 0, -1.0 + (sd > 0 ? 0.25 : 0), 0, sd * 0.08);
-            add(hip, 0.19, 0.4, 0.21, 0, -0.19, 0);
-            const knee = joint(hip, 0, -0.38, 0, 1.55 + (sd > 0 ? 0.2 : 0));
-            add(knee, 0.17, 0.4, 0.19, 0, -0.19, 0);
-        }
-        return g;
+        const e = entityModel();
+        this.torso = e.torso;
+        this.arms = e.arms;
+        return e.g;
     }
 
     updateSpace(dt, time) {
@@ -689,4 +652,50 @@ export class Prologue {
             }
         }
     }
+}
+
+// El ente blanco y brillante (tú), en la pose de abrazar una pelota invisible; mira hacia +z.
+// Devuelve el grupo, el tronco y los hombros (también lo usa el prado de los patos)
+export function entityModel() {
+    const g = new THREE.Group(), W = new THREE.MeshBasicMaterial({ color: 0xffffff }), G = new THREE.MeshBasicMaterial({ color: 0xc4ecff, side: THREE.BackSide, transparent: true, opacity: 0.45, depthWrite: false });
+    const part = (w, h, d, x, y, z) => {
+        const m = new THREE.Mesh(box(w, h, d), W);
+        m.position.set(x, y, z);
+        const glow = new THREE.Mesh(box(w + 0.16, h + 0.16, d + 0.16), G);
+        m.add(glow);
+        g.add(m);
+        return m;
+    };
+    // Pose de abrazar una pelota invisible: tronco echado hacia delante, brazos en arco hacia
+    // dentro y rodillas dobladas (mira hacia +z; cada articulación es un grupo que gira)
+    const joint = (parent, x, y, z, rx = 0, ry = 0, rz = 0) => {
+        const j = new THREE.Group();
+        j.position.set(x, y, z);
+        j.rotation.set(rx, ry, rz);
+        parent.add(j);
+        return j;
+    };
+    const add = (parent, w, h, d, x, y, z) => {
+        const m = part(w, h, d, x, y, z);
+        parent.add(m);
+        return m;
+    };
+    const hips = joint(g, 0, 0.75, 0);
+    const torso = joint(hips, 0, 0, 0, 0.38);
+    add(torso, 0.52, 0.7, 0.3, 0, 0.36, 0);
+    add(torso, 0.42, 0.42, 0.42, 0, 0.98, 0.04);
+    const arms = [-1, 1].map((sd) => {
+        const sh = joint(torso, sd * 0.35, 0.62, 0, -1.15, 0, sd * 0.55);
+        add(sh, 0.16, 0.36, 0.16, 0, -0.17, 0);
+        const el = joint(sh, 0, -0.34, 0, -0.25, 0, -sd * 1.25);
+        add(el, 0.15, 0.34, 0.15, 0, -0.16, 0);
+        return sh;
+    });
+    for (const sd of [-1, 1]) {
+        const hip = joint(hips, sd * 0.13, 0, 0, -1.0 + (sd > 0 ? 0.25 : 0), 0, sd * 0.08);
+        add(hip, 0.19, 0.4, 0.21, 0, -0.19, 0);
+        const knee = joint(hip, 0, -0.38, 0, 1.55 + (sd > 0 ? 0.2 : 0));
+        add(knee, 0.17, 0.4, 0.19, 0, -0.19, 0);
+    }
+    return { g, torso, arms };
 }

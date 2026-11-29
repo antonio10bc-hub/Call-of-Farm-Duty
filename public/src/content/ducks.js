@@ -2,17 +2,17 @@ import { L } from '../core/I18n.js';
 
 // El final secreto: con el pueblo al 100 %, los patos del lago se van volando a la margen este
 // (la parcela de PRONTO) y allí se cazan con el lazo. Hay 100 patos distintos (25 colores × 4
-// rarezas) y, montado en uno, se vuela por todo el valle; los cubos brillantes empiezan cada uno
-// de los 10 circuitos de aros.
+// rarezas) y, montado en uno, se vuela por todo el valle; los aros de salida (brillantes, del
+// color de su circuito) empiezan cada uno de los 10 circuitos de aros.
 
 // Las rarezas: de raro a legendario. w: lo que pesa al salir en el prado; speed: lo rápido que
-// huye por el suelo y vuela con jinete; hit: el tamaño del lazo que hace falta (más pequeño, más
-// difícil)
+// huye por el suelo y vuela con jinete; sfx: su sonido al atraparlo; cap: cuántos de esa rareza
+// puede haber a la vez en el prado (menos cuanto más alta)
 export const RARITY = [
-    { id: 'rare', name: L('RARE', 'RARO'), color: '#4fa8e8', w: 60, speed: 1, sfx: 'tierCommon' },
-    { id: 'epic', name: L('EPIC', 'ÉPICO'), color: '#b060e0', w: 28, speed: 1.15, sfx: 'tierRare' },
-    { id: 'mythic', name: L('MYTHIC', 'MÍTICO'), color: '#e8402e', w: 10, speed: 1.3, sfx: 'tierEpic' },
-    { id: 'legendary', name: L('LEGENDARY', 'LEGENDARIO'), color: '#ffd23f', w: 2, speed: 1.5, sfx: 'achievement' },
+    { id: 'rare', name: L('RARE', 'RARO'), color: '#4fa8e8', w: 60, cap: 7, speed: 1, sfx: 'tierCommon' },
+    { id: 'epic', name: L('EPIC', 'ÉPICO'), color: '#b060e0', w: 28, cap: 4, speed: 1.15, sfx: 'tierRare' },
+    { id: 'mythic', name: L('MYTHIC', 'MÍTICO'), color: '#e8402e', w: 10, cap: 2, speed: 1.3, sfx: 'tierEpic' },
+    { id: 'legendary', name: L('LEGENDARY', 'LEGENDARIO'), color: '#ffd23f', w: 2, cap: 1, speed: 1.5, sfx: 'achievement' },
 ];
 const NOUN = [['DUCK', 'PATO'], ['MALLARD', 'ÁNADE'], ['EIDER', 'ÉIDER'], ['DRAGON DUCK', 'PATO DRAGÓN']];
 const COLORS = [
@@ -59,27 +59,30 @@ for (let t = 0; t < 4; t++) {
 }
 export const DUCK_BY_ID = Object.fromEntries(DUCKS.map((d) => [d.id, d]));
 // Un pato al azar para el prado, por el peso de su rareza
-export function rollDuck(rnd = Math.random) {
-    const total = RARITY.reduce((s, r) => s + r.w, 0);
-    let x = rnd() * total, t = 0;
-    while (t < 3 && (x -= RARITY[t].w) > 0) t++;
+// ok(t): si cabe uno más de esa rareza (null: ninguna cabe)
+export function rollDuck(ok = () => true, rnd = Math.random) {
+    const tiers = RARITY.map((r, t) => t).filter(ok);
+    if (!tiers.length) return null;
+    let x = rnd() * tiers.reduce((s, t) => s + RARITY[t].w, 0), t = tiers[0];
+    for (const k of tiers) if ((x -= RARITY[k].w) <= 0) { t = k; break; }
     return DUCKS[t * 25 + Math.floor(rnd() * 25)];
 }
 
 // Los 10 circuitos de aros: cada uno en su sitio del valle (at: [u, v] del boceto, de 0 a 150), a
 // su altura sobre el suelo (h), con su forma (shape), su número de aros (n) y su tamaño (r).
-// Su cubo brillante está justo antes del primer aro.
+// Cada uno tiene su color; empieza al cruzar su aro de salida (brillante, justo antes del
+// primer aro y de cara a él) por el lado bueno.
 export const CIRCUITS = [
-    { id: 'c0', name: L('LAKE LOOP', 'VUELTA AL LAGO'), at: [74, 40], h: 6, shape: 'loop', n: 8, r: 20 },
-    { id: 'c1', name: L('BARN SLALOM', 'SLALOM DEL GRANERO'), at: [72, 92], h: 5, shape: 'slalom', n: 10, r: 9 },
-    { id: 'c2', name: L('WHEAT WAVES', 'OLAS DEL TRIGO'), at: [44, 114], h: 7, shape: 'wave', n: 10, r: 14 },
-    { id: 'c3', name: L('VILLAGE EIGHT', 'OCHO DEL PUEBLO'), at: [124, 50], h: 9, shape: 'eight', n: 12, r: 14 },
-    { id: 'c4', name: L('RIVER RUN', 'CARRERA DEL RÍO'), at: [112, 104], h: 4, shape: 'river', n: 12, r: 0 },
-    { id: 'c5', name: L('PEAK SPIRAL', 'ESPIRAL DEL PICO'), at: [40, 12], h: 6, shape: 'spiral', n: 12, r: 12 },
-    { id: 'c6', name: L('MEADOW ZIGZAG', 'ZIGZAG DEL PRADO'), at: [24, 60], h: 5, shape: 'zigzag', n: 10, r: 10 },
-    { id: 'c7', name: L('GOAT STAR', 'ESTRELLA DE LAS CABRAS'), at: [16, 138], h: 8, shape: 'star', n: 10, r: 14 },
-    { id: 'c8', name: L('WATERFALL DIVE', 'PICADO DE LA CASCADA'), at: [77, 8], h: 4, shape: 'dive', n: 9, r: 0 },
-    { id: 'c9', name: L('GRAND TOUR', 'GRAN VUELTA'), at: [90, 100], h: 10, shape: 'tour', n: 14, r: 0 },
+    { id: 'c0', name: L('LAKE LOOP', 'VUELTA AL LAGO'), at: [74, 40], h: 6, shape: 'loop', n: 8, r: 20, color: 0xff5a5a },
+    { id: 'c1', name: L('BARN SLALOM', 'SLALOM DEL GRANERO'), at: [72, 92], h: 5, shape: 'slalom', n: 10, r: 9, color: 0xffa53a },
+    { id: 'c2', name: L('WHEAT WAVES', 'OLAS DEL TRIGO'), at: [44, 114], h: 7, shape: 'wave', n: 10, r: 14, color: 0xffe04a },
+    { id: 'c3', name: L('VILLAGE EIGHT', 'OCHO DEL PUEBLO'), at: [124, 50], h: 9, shape: 'eight', n: 12, r: 14, color: 0x7dff4a },
+    { id: 'c4', name: L('RIVER RUN', 'CARRERA DEL RÍO'), at: [112, 104], h: 4, shape: 'river', n: 12, r: 0, color: 0x3ae8c8 },
+    { id: 'c5', name: L('PEAK SPIRAL', 'ESPIRAL DEL PICO'), at: [40, 12], h: 6, shape: 'spiral', n: 12, r: 12, color: 0x4ab8ff },
+    { id: 'c6', name: L('MEADOW ZIGZAG', 'ZIGZAG DEL PRADO'), at: [24, 60], h: 5, shape: 'zigzag', n: 10, r: 10, color: 0x8a6aff },
+    { id: 'c7', name: L('GOAT STAR', 'ESTRELLA DE LAS CABRAS'), at: [16, 138], h: 8, shape: 'star', n: 10, r: 14, color: 0xff6ae0 },
+    { id: 'c8', name: L('WATERFALL DIVE', 'PICADO DE LA CASCADA'), at: [77, 8], h: 4, shape: 'dive', n: 9, r: 0, color: 0xf6f3ea },
+    { id: 'c9', name: L('GRAND TOUR', 'GRAN VUELTA'), at: [90, 100], h: 10, shape: 'tour', n: 14, r: 0, color: 0xffd23f },
 ].map((c, i) => ({ ...c, i }));
 export const CIRCUIT_BY_ID = Object.fromEntries(CIRCUITS.map((c) => [c.id, c]));
 
