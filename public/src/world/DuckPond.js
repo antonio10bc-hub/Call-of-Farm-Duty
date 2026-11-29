@@ -8,8 +8,8 @@ import { CIRCUITS, RARITY, circuitPath, rollDuck } from '../content/ducks.js';
 // Hasta la bomba es un terreno abandonado; después, un prado idílico: estanques, hierba verde con
 // flores y escondites (matas, árboles y cuevas) de los que los patos salen y a los que vuelven,
 // como bichos salvajes. Aquí también: la bandada del lago (con la bomba), la seta de la explosión,
-// los aros de salida de los circuitos (de su color, orientados) y sus aros, el lazo y el pato que
-// se monta.
+// los aros de salida de los circuitos (de su color, orientados) y sus aros (unidos en orden por
+// una estela de puntos), el lazo y el pato que se monta.
 const K = VW / 150; // (la escala del boceto del valle)
 const WHITE = 0xf6f3ea, ORANGE = 0xf08a1e, INK = 0x2a1a0e, GOLD = 0xffd23f;
 const FLOCK = { body: WHITE, head: WHITE, wing: 0xd8d4c8, beak: ORANGE, size: 1 };
@@ -534,6 +534,7 @@ export class DuckPond extends VoxelModel {
         }
         if (this.active) {
             const { meshes, k } = this.active;
+            this.updateTrail(this.active, time);
             meshes.forEach((r, i) => {
                 if (r.userData.popT !== undefined) return;
                 r.visible = i >= k;
@@ -700,9 +701,47 @@ export class DuckPond extends VoxelModel {
             this.ringGroup.add(g);
             return g;
         });
-        this.active = { i, k: 0, meshes, rings };
+        this.active = { i, k: 0, meshes, rings, trail: this.trail(i, rings, color) };
         for (const s of this.starts) s.g.visible = false;
         return this.active;
+    }
+
+    // La estela: puntos brillantes de su color, casi seguidos, por una curva suave del aro de salida
+    // a cada aro en orden (seg: el tramo que lleva al aro seg; d: lo recorrido, para el pulso)
+    trail(i, rings, color) {
+        const st = this.starts[i].at, pts = [st, ...rings].map((r) => new THREE.Vector3(r.x, r.y, r.z));
+        const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n = pts.length - 1, dots = [];
+        let d = 0;
+        for (let seg = 0; seg < n; seg++) {
+            const len = pts[seg].distanceTo(pts[seg + 1]), steps = Math.max(2, Math.ceil(len / 1.5));
+            for (let j = 0; j < steps; j++) {
+                const p = curve.getPoint((seg + j / steps) / n);
+                d += len / steps;
+                // (no dentro de los aros: se verían por encima)
+                if (pts.some((q) => q.distanceTo(p) < RING_R + 0.6)) continue;
+                dots.push({ p, seg, d });
+            }
+        }
+        const mesh = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(color, 0.85, true), Math.max(1, dots.length));
+        mesh.frustumCulled = false;
+        this.ringGroup.add(mesh);
+        return { mesh, dots };
+    }
+
+    updateTrail(A, time) {
+        const { mesh, dots } = A.trail, d = new THREE.Object3D();
+        dots.forEach((t, i) => {
+            // (lo ya recorrido, fuera; el tramo al aro siguiente, grande; el resto, más pequeño; y un
+            // pulso que corre hacia delante, para que se vea el sentido)
+            const on = t.seg >= A.k, pulse = Math.max(0, Math.sin(t.d * 0.45 - time * 9));
+            const s = !on ? 0.0001 : (t.seg === A.k ? 0.7 : 0.45) * (1 + pulse * 0.7);
+            d.position.copy(t.p);
+            d.scale.setScalar(s);
+            d.updateMatrix();
+            mesh.setMatrixAt(i, d.matrix);
+        });
+        mesh.count = dots.length;
+        mesh.instanceMatrix.needsUpdate = true;
     }
 
     // El aro k, pasado: revienta
@@ -718,6 +757,10 @@ export class DuckPond extends VoxelModel {
         if (!this.active) return;
         const old = this.active.meshes;
         for (const m of old) { m.removeFromParent(); m.userData.mat.dispose(); }
+        const T = this.active.trail.mesh;
+        T.removeFromParent();
+        T.material.dispose();
+        T.dispose();
         this.pops = this.pops.filter((p) => !old.includes(p));
         this.active = null;
         if (this.open) for (const s of this.starts) s.g.visible = true;
