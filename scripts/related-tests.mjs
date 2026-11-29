@@ -26,6 +26,7 @@ const MAP = [
     [/^public\/src\/(world\/(valley|Scenery|Life|Extras)|render\/compound)\.js$/, ['map', 'unlock', 'range']],
     [/^public\/src\/render\/well\.js$/, ['map']],
     [/^public\/src\/game\/(Walkers|Turrets|MysteryBox)\.js$/, ['sniper', 'killstreaks']],
+    [/^public\/src\/(game\/DuckRide|world\/DuckPond|content\/ducks)\.js$/, ['ducks']],
 ];
 
 const files = new Set();

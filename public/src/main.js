@@ -22,6 +22,9 @@ import { TRUST, LEVEL_NAMES, HELLO, MOOD_LINES, MOODS, GIFT_EVERY, URGENT, FORCE
 import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
 import { Walk } from './game/Walk.js';
+import { DuckRide } from './game/DuckRide.js';
+import { DuckPond, POND_AT } from './world/DuckPond.js';
+import { DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, sizeName } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
 import { Prologue } from './game/Prologue.js';
 import { Scope } from './ui/Scope.js';
@@ -1065,6 +1068,7 @@ function placeBubbles() {
 // lo dice
 const SOON_LANDS = FARM.lands.filter((l) => l.soon).map((l) => {
     const sign = uiButton('field-sign locked hidden', () => {
+        if (l.id === 'se' && state.ducks.open) return enterDucks(); // (el prado de los patos)
         sfx.play('deny');
         medal(L('LOCKED: COMING SOON', 'BLOQUEADA: PRÓXIMAMENTE'));
     });
@@ -1072,6 +1076,226 @@ const SOON_LANDS = FARM.lands.filter((l) => l.soon).map((l) => {
     sign.innerHTML = `${ico('lock')}<span>${L('LOCKED', 'BLOQUEADO')}</span>`;
     return { ...l, sign };
 });
+
+// ---------- El final secreto: los patos ----------
+// Con el pueblo al 100 %, al cerrar el menú de los mercaderes: la cámara pasea por el lago, los
+// patos salen volando hacia la margen este (la parcela de PRONTO), la cámara los sigue, se posan y
+// el candado de la parcela se vuelve una interrogación. Dentro, en primera persona, se cazan
+// patos con el lazo (100 distintos, de raro a legendario); con uno atrapado, MONTAR: se vuela (y
+// se anda) por todo el valle, y los cubos brillantes empiezan los 10 circuitos de aros.
+const pond = new DuckPond(INK);
+farmScene.add(pond.root);
+const ride = new DuckRide(pond);
+const lakeFlock = () => farm.life.ducks.slice(1); // (el del lacito se queda en el lago)
+const SE_LAND = SOON_LANDS.find((l) => l.id === 'se');
+const villageFull = () => ALL_DECOR.every((d) => state.village.includes(d.id));
+const caughtN = () => Object.keys(state.ducks.caught).length;
+function openPond(animate) {
+    pond.setOpen(true, lakeFlock());
+    farm.ownLand('se', animate); // (su sombra se retira)
+    farm.landPosts.se.root.visible = false; // (sin poste: lo dice la interrogación)
+    SE_LAND.sign.className = `field-sign secret${animate ? ' pop' : ''}${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
+    SE_LAND.sign.innerHTML = `<span class="q">?</span><span>${L("DUCK MEADOW", "PRADO DE LOS PATOS")}</span>`;
+}
+if (state.ducks.open) openPond(false);
+
+let duckCine = null;
+function maybeDuckSecret() {
+    if (state.ducks.open || duckCine || townCine || mode !== 'farm' || !villageFull()) return;
+    toggleWalk(false);
+    select(null);
+    closeSheets();
+    document.body.classList.add('cine');
+    touch = pan = pinch = null;
+    const ps = lakeFlock().map((d) => d.g.position);
+    const c = ps.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(ps.length);
+    duckCine = { t: 0, done: new Set(), lake: c };
+}
+function updateDuckCine(dt) {
+    const c = duckCine;
+    if (!c) return;
+    const k = dt * CINE_SPEED;
+    c.t += k;
+    const at = (time, key) => c.t >= time && !c.done.has(key) && c.done.add(key);
+    // La panorámica del lago (de un lado al otro)
+    if (at(0, 'lake')) { rigFocus(c.lake.x - 16, c.lake.z + 8, c.lake.y); rig.zoomTarget = 1.5; }
+    if (at(1.4, 'pan')) rigFocus(c.lake.x + 14, c.lake.z - 6, c.lake.y);
+    // Los patos levantan el vuelo y la cámara los sigue
+    if (at(3.4, 'fly')) {
+        pond.takeOff(lakeFlock());
+        sfx.quack();
+        stage(L('THE DUCKS!', '¡LOS PATOS!'), L('WHERE ARE THEY GOING?', '¿ADÓNDE VAN?'), true);
+        rig.zoomTarget = 2.2;
+    }
+    if (c.done.has('fly') && !c.done.has('land')) {
+        const f = pond.updateFlight(k, time, 5);
+        if (f) rigFocus(f.center.x, f.center.z, Math.max(0, f.center.y - 6));
+        if (f && f.landed) {
+            c.done.add('land');
+            c.landT = c.t;
+            pond.land();
+            for (const w of pond.flock) farmParticles.burst(w.x, w.y + 0.2, w.z, 10, [THEME.dust, 0xffffff], { speed: 1.6, up: 1.4, size: 0.12, ttl: 0.5 });
+            sfx.play('drop');
+            sfx.quack();
+        }
+    }
+    // Se posan en la margen este: su candado se vuelve una interrogación
+    if (c.landT !== undefined) {
+        if (at(c.landT + 0.8, 'open')) {
+            rigFocus(POND_AT.x, POND_AT.z, groundAt(POND_AT.x, POND_AT.z));
+            rig.zoomTarget = 2.4;
+            openPond(true);
+            farmParticles.burst(pond.sign.position.x, pond.sign.position.y + 2, pond.sign.position.z, 40, [0xffd23f, 0xfff6b0, 0xffffff], { speed: 4, up: 3, size: 0.16, ttl: 1 });
+            sfx.play('secret');
+            stage('???', L('SOMETHING AWAITS IN THE EAST MEADOW', 'ALGO TE ESPERA EN EL PRADO DEL ESTE'));
+        }
+        if (at(c.landT + 4, 'end')) {
+            document.body.classList.remove('cine');
+            duckCine = null;
+            state.ducks.open = true;
+            state.save();
+        }
+    }
+}
+
+// ---------- En el prado: el lazo y los patos montados ----------
+const duckMenuOpen = () => !$('duck-book').classList.contains('hidden') || !$('duck-times').classList.contains('hidden');
+const NO_KEYS = new Set();
+function enterDucks() {
+    if (!state.ducks.open || ride.mode || mode !== 'farm' || inCine()) return;
+    toggleWalk(false);
+    select(null);
+    closeSheets();
+    ride.startLasso();
+    setDuckView(true);
+    duckHud(L('CLICK: THROW THE LASSO · WASD: WALK · E: DUCKS · T: CIRCUITS', 'CLIC: LANZAR EL LAZO · WASD: ANDAR · E: PATOS · T: CIRCUITOS'));
+    sfx.play('open');
+}
+function exitDucks() {
+    if (!ride.mode) return;
+    const { x, z, y } = ride;
+    ride.stop();
+    setDuckView(false);
+    rigFocus(x, z, y);
+    rig.snap();
+    sfx.play('close');
+}
+function setDuckView(on) {
+    const c = rig.camera;
+    c.fov = on ? 70 : M.fov;
+    c.near = on ? 0.1 : 0.5;
+    c.updateProjectionMatrix();
+    document.body.classList.toggle('ducking', on);
+    $('duck-ui').classList.toggle('hidden', !on);
+    if (on) lockMouse();
+    else if (locked()) document.exitPointerLock();
+}
+function duckHud(hint) {
+    const ui = $('duck-ui');
+    ui.classList.toggle('lasso', ride.mode === 'lasso');
+    ui.classList.toggle('ride', ride.mode === 'ride');
+    $('duck-count').innerHTML = `<span>${L('DUCKS', 'PATOS')} ${caughtN()}/${DUCKS.length}</span>`;
+    if (hint !== undefined) $('duck-hint').textContent = hint;
+    const r = ride.run, el = $('duck-run');
+    el.classList.toggle('hidden', !r);
+    if (r) el.textContent = `${CIRCUITS[r.i].name} · ${r.k}/${pond.active.rings.length} · ${r.t.toFixed(1)}s`;
+}
+function throwLasso() {
+    if (ride.throw(rig.camera)) sfx.play('whoosh');
+}
+function mountDuck(id) {
+    const def = DUCK_BY_ID[id];
+    if (!def || !state.ducks.caught[id] || !ride.mode) return;
+    closeDuckMenus();
+    ride.startRide(def);
+    duckHud(L('SPACE: TAKE OFF / CLIMB · SHIFT: DESCEND · W: FASTER · Q: DISMOUNT · FLY THROUGH A GLOWING CUBE!', 'ESPACIO: DESPEGAR / SUBIR · MAYÚS: BAJAR · W: MÁS RÁPIDO · Q: BAJARSE · ¡ATRAVIESA UN CUBO BRILLANTE!'));
+    stage(def.name, L('MOUNTED!', '¡MONTADO!'), true);
+    sfx.quack();
+    lockMouse();
+}
+function dismount() {
+    if (ride.mode !== 'ride') return;
+    ride.startLasso({ x: ride.x, z: ride.z }); // (de vuelta al prado: donde se baja, si es en él)
+    duckHud(L('CLICK: THROW THE LASSO · WASD: WALK · E: DUCKS · T: CIRCUITS', 'CLIC: LANZAR EL LAZO · WASD: ANDAR · E: PATOS · T: CIRCUITOS'));
+}
+const fmtTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+function duckEvents(evs) {
+    for (const e of evs) {
+        if (e.type === 'hit') sfx.play('boing');
+        else if (e.type === 'miss') sfx.play('miss');
+        else if (e.type === 'catch') {
+            const d = e.def, fresh = !state.ducks.caught[d.id];
+            state.ducks.caught[d.id] = (state.ducks.caught[d.id] || 0) + 1;
+            state.save();
+            sfx.quack();
+            sfx.play(d.rarity.sfx);
+            medal(`${d.name} · ${d.rarity.name}${fresh ? L(' · NEW!', ' · ¡NUEVO!') : ''}`, 'reward');
+            if (fresh && caughtN() === DUCKS.length) stage(L('ALL 100 DUCKS!', '¡LOS 100 PATOS!'), L('THE GREATEST DUCK WRANGLER', 'EL MAYOR CAZADOR DE PATOS'));
+            setTimeout(() => pond.open && pond.spawn(undefined, true), 1200);
+        } else if (e.type === 'start') {
+            stage(e.c.name, L('GO!', '¡YA!'), true);
+            sfx.play('go');
+        } else if (e.type === 'ring') sfx.play('coin');
+        else if (e.type === 'finish') {
+            const D = state.ducks, id = e.c.id, best = D.best[id], rec = !best || e.time < best;
+            if (rec) D.best[id] = e.time;
+            D.runs[id] = [e.time, ...(D.runs[id] || [])].slice(0, 5);
+            D.tries[id] = (D.tries[id] || 0) + 1;
+            state.save();
+            stage(fmtTime(e.time), rec ? L('NEW RECORD!', '¡NUEVO RÉCORD!') : `${L('BEST', 'MEJOR')} ${fmtTime(best)}`);
+            sfx.play('win');
+        } else if (e.type === 'takeoff') sfx.play('whoosh');
+        else if (e.type === 'land') sfx.play('drop');
+    }
+}
+// La colección: los 100 (los que no se tienen, en gris), y el elegido arriba con MONTAR
+let duckSel = null;
+const duckPic = (d) => `<span class="duck-pic" style="--b:${hex(d.body)};--h:${hex(d.head)};--k:${hex(d.beak)};--w:${hex(d.wing)}"><i class="b"></i><i class="w"></i><i class="h"></i><i class="k"></i></span>`;
+function renderDuckBook() {
+    const C = state.ducks.caught;
+    $('duck-book-sum').textContent = `${caughtN()}/${DUCKS.length} · ${RARITY.map((r, t) => `${r.name} ${DUCKS.filter((d) => d.tier === t && C[d.id]).length}/25`).join(' · ')}`;
+    const d = DUCK_BY_ID[duckSel];
+    setHtml($('duck-detail'), d && C[d.id]
+        ? `${duckPic(d)}<div><b style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.name}</b><br>${d.rarity.name} · ${sizeName(d.size)} · x${C[d.id]}<br>${L('FLIGHT SPEED', 'VELOCIDAD DE VUELO')} x${d.rarity.speed}</div>`
+            + (ride.mode ? `<button class="btn" id="duck-mount">${L('RIDE', 'MONTAR')}</button>` : '')
+        : `<div>${L('CATCH DUCKS WITH THE LASSO IN THE EAST MEADOW. PICK ONE TO RIDE IT.', 'ATRAPA PATOS CON EL LAZO EN EL PRADO DEL ESTE. ELIGE UNO PARA MONTARLO.')}</div>`);
+    setHtml($('duck-grid'), DUCKS.map((x) => C[x.id]
+        ? `<button class="duck-cell${x.id === duckSel ? ' on' : ''}" data-duck="${x.id}" style="--r:${x.rarity.color}"><em>${x.n + 1}</em>${duckPic(x)}${x.name}</button>`
+        : `<div class="duck-cell none" style="--r:${x.rarity.color}"><em>${x.n + 1}</em>${duckPic(x)}???<br>${x.rarity.name}</div>`).join(''));
+}
+function renderDuckTimes() {
+    const D = state.ducks;
+    setHtml($('duck-times-list'), CIRCUITS.map((c) => `<div class="duck-time"><b>${c.i + 1}. ${c.name}</b><span class="best">${D.best[c.id] ? fmtTime(D.best[c.id]) : '--:--'}</span>`
+        + `<span>${c.n} ${L('RINGS', 'AROS')} · ${L('RUNS', 'INTENTOS')} ${D.tries[c.id] || 0}</span><span></span>`
+        + `<small>${(D.runs[c.id] || []).length ? `${L('LAST', 'ÚLTIMOS')}: ${D.runs[c.id].map(fmtTime).join(' · ')}` : L('FLY THROUGH ITS GLOWING CUBE TO START', 'ATRAVIESA SU CUBO BRILLANTE PARA EMPEZAR')}</small></div>`).join(''));
+}
+function openDuckMenu(id) {
+    closeDuckMenus();
+    if (locked()) document.exitPointerLock();
+    keys.clear();
+    if (id === 'duck-book') renderDuckBook(); else renderDuckTimes();
+    $(id).classList.remove('hidden');
+    sfx.play('open');
+}
+function closeDuckMenus() {
+    $('duck-book').classList.add('hidden');
+    $('duck-times').classList.add('hidden');
+}
+$('duck-grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-duck]');
+    if (!b) return;
+    duckSel = b.dataset.duck;
+    sfx.quack();
+    renderDuckBook();
+});
+$('duck-detail').addEventListener('click', (e) => e.target.closest('#duck-mount') && mountDuck(duckSel));
+for (const b of document.querySelectorAll('.duck-key[data-key]')) {
+    const k = b.dataset.key, up = () => { keys.delete(k); b.classList.remove('on'); };
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); keys.add(k); b.classList.add('on'); });
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerleave', up);
+}
 
 // Ficha del edificio o del campo tocado
 // stay: sin mover la cámara (el toque largo)
@@ -1722,8 +1946,9 @@ addEventListener('pointerdown', (e) => {
     // Con el trigo mágico hablando, tocar pasa el texto
     if (prologue.talking) return prologue.next();
     if (isUi(e) || inCine() || prologueLocked()) return;
-    if (mode === 'farm' && walk.on) {
+    if (mode === 'farm' && (walk.on || ride.mode)) {
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, walk: true });
+        if (ride.mode === 'lasso' && locked() && e.button === 0) throwLasso(); // (con el ratón ya bloqueado, el clic lanza el lazo)
         return lockMouse();
     }
     if (mode === 'farm') {
@@ -1757,7 +1982,7 @@ addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
     if (p && p.walk) {
         // (sin ratón bloqueado, p. ej. en el móvil: arrastrar mira)
-        if (!locked()) walk.look((e.clientX - p.x) * 1.5, (e.clientY - p.y) * 1.5);
+        if (!locked()) (ride.mode ? ride : walk).look((e.clientX - p.x) * 1.5, (e.clientY - p.y) * 1.5);
         p.x = e.clientX; p.y = e.clientY;
         return;
     }
@@ -1844,6 +2069,7 @@ addEventListener('mousedown', (e) => {
 });
 addEventListener('mousemove', (e) => {
     if (walk.on && locked()) walk.look(e.movementX, e.movementY);
+    if (ride.mode && locked() && !duckMenuOpen()) ride.look(e.movementX, e.movementY);
     if (mode === 'snipe' && touch && touch.mouse && !locked()) {
         sniper.look(e.clientX - touch.lx, e.clientY - touch.ly, S.lookMouse);
         touch.lx = e.clientX;
@@ -1908,7 +2134,7 @@ function tapMap(x, y) {
 }
 
 // El menú de más arriba, cerrado como con su botón (true si había alguno)
-const MENUS = [['gear-picker', 'picker-close'], ['streaks', 'btn-streaks-close'], ['debug', 'btn-debug-close'], ['settings', 'btn-settings-close'], ['ufo-shop', 'ufo-close'], ['merchant', 'merchant-close'], ['well', 'well-close']];
+const MENUS = [['gear-picker', 'picker-close'], ['streaks', 'btn-streaks-close'], ['debug', 'btn-debug-close'], ['settings', 'btn-settings-close'], ['ufo-shop', 'ufo-close'], ['merchant', 'merchant-close'], ['well', 'well-close'], ['duck-book', 'duck-book-close'], ['duck-times', 'duck-times-close']];
 function closeTopMenu() {
     const m = MENUS.find(([id]) => !$(id).classList.contains('hidden'));
     if (!m) return false;
@@ -1930,6 +2156,14 @@ addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (mode === 'prologue') return (k === ' ' || k === 'enter') && prologue.tap();
     if (prologueLocked()) return;
+    if (mode === 'farm' && ride.mode) {
+        if (k === 'escape') return ride.mode === 'ride' ? dismount() : exitDucks();
+        if (k === 'e') return openDuckMenu('duck-book');
+        if (k === 't') return openDuckMenu('duck-times');
+        if (k === 'q') return dismount();
+        if (k === 'x' && ride.run) { ride.stopRun(); sfx.play('deny'); }
+        return;
+    }
     if (mode === 'farm') {
         if (k === 'v' || (k === 'escape' && walk.on)) return toggleWalk();
         if (walk.on) return;
@@ -2810,7 +3044,14 @@ tapBtn('merchant-close', () => {
     sfx.play('close');
     $('merchant').classList.add('hidden');
     rig.zoomTarget = 1;
+    maybeDuckSecret(); // (con el pueblo al 100 %: el final secreto)
 });
+tapBtn('duck-book-btn', () => openDuckMenu('duck-book'));
+tapBtn('duck-times-btn', () => openDuckMenu('duck-times'));
+tapBtn('duck-book-close', () => { closeDuckMenus(); sfx.play('close'); });
+tapBtn('duck-times-close', () => { closeDuckMenus(); sfx.play('close'); });
+tapBtn('duck-exit', () => (ride.mode === 'ride' ? dismount() : exitDucks()));
+tapBtn('duck-throw', () => throwLasso());
 
 
 // Ficha de la casa: su nivel, qué hace el siguiente y su mejora
@@ -4042,10 +4283,15 @@ function frame(now) {
         updateLandTour(dt);
         updateWellCine(dt);
         updateTownCine(dt);
+        updateDuckCine(dt);
         updateFireworks(dt);
         if (welcomeFrom && farm.introT > 2.6) showWelcome();
         updateAmbient(dt);
-        if (mode === 'farm' && walk.on) walk.update(dt, keys, rig.camera);
+        pond.update(dt, time, ride.mode === 'lasso' ? ride : null);
+        if (mode === 'farm' && ride.mode) {
+            duckEvents(ride.update(dt, duckMenuOpen() ? NO_KEYS : keys, rig.camera));
+            duckHud();
+        } else if (mode === 'farm' && walk.on) walk.update(dt, keys, rig.camera);
         else rig.update(dt);
         farm.setFar(rig.zoom > 4); // (muy lejos: sin contornos de lo pequeño)
         updateBarnFx(dt);
@@ -4257,4 +4503,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { pond, ride, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };

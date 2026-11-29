@@ -91,6 +91,10 @@ export class FarmState {
             plantedAt: now - growMs(f.id),
             left: f.levels[0].sheaves,
         }]));
+        // El final secreto (los patos): open, el prado abierto; caught, cuántos de cada especie;
+        // best, el mejor tiempo de cada circuito; runs, sus últimos intentos (s, del más nuevo al
+        // más viejo); tries, cuántas veces se ha terminado
+        this.ducks = { open: false, caught: {}, best: {}, runs: {}, tries: {} };
         this.load();
     }
 
@@ -98,6 +102,7 @@ export class FarmState {
         try {
             const d = JSON.parse(localStorage.getItem(KEY) || 'null');
             if (d && d.fields) {
+                if (d.ducks && typeof d.ducks === 'object') for (const k of Object.keys(this.ducks)) if (d.ducks[k] !== undefined) this.ducks[k] = d.ducks[k];
                 this.prologue = d.prologue === undefined ? true : !!d.prologue; // las de antes, ya empezadas
                 for (const c of Object.keys(this.items)) this.items[c] = (d.items && d.items[c]) | 0;
                 this.barn.level = Math.min(BARN.length - 1, Math.max(0, d.barn ? d.barn.level | 0 : (d.rev | 0) < 3 ? 2 : 0));
@@ -215,7 +220,7 @@ export class FarmState {
 
     save() {
         try {
-            localStorage.setItem(KEY, JSON.stringify({ rev: REV, prologue: this.prologue, items: this.items, fields: this.fields, barn: this.barn, house: this.house, arsenal: this.arsenal, ufo: this.ufo, home: this.home, merchants: this.merchants, village: this.village, flags: this.flags, medals: this.medals, villageLv: this.villageLv, lands: this.lands, story: this.story }));
+            localStorage.setItem(KEY, JSON.stringify({ rev: REV, prologue: this.prologue, items: this.items, fields: this.fields, barn: this.barn, house: this.house, arsenal: this.arsenal, ufo: this.ufo, home: this.home, merchants: this.merchants, village: this.village, flags: this.flags, medals: this.medals, villageLv: this.villageLv, lands: this.lands, story: this.story, ducks: this.ducks }));
         } catch {
             /* ignorar */
         }

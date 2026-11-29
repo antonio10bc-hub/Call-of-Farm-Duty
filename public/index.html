@@ -86,6 +86,40 @@
         </div>
         <img id="album-big" class="album-big hidden" alt="">
     </div>
+    <!-- El prado de los patos (final secreto): en primera persona, con el lazo o montado en un pato -->
+    <div id="duck-ui" class="duck-ui hidden">
+        <div class="duck-top">
+            <div id="duck-count" class="coins-badge static duck-badge"></div>
+            <div id="duck-run" class="duck-run hidden"></div>
+        </div>
+        <div id="duck-hint" class="duck-hint"></div>
+        <div class="duck-side">
+            <button id="duck-book-btn" class="map-btn duck-btn"><span data-es="PATOS">DUCKS</span></button>
+            <button id="duck-times-btn" class="map-btn duck-btn"><span data-es="CIRCUITOS">CIRCUITS</span></button>
+            <button id="duck-exit" class="map-btn duck-btn"><span data-es="SALIR">EXIT</span></button>
+        </div>
+        <div class="duck-pad">
+            <button id="duck-throw" class="duck-key duck-lasso-only" data-es="LAZO">LASSO</button>
+            <button id="duck-jump" class="duck-key" data-key=" ">&#9650;</button>
+            <button id="duck-down" class="duck-key duck-ride-only" data-key="shift">&#9660;</button>
+            <button id="duck-go" class="duck-key" data-key="w" data-es="AVANZAR">GO</button>
+        </div>
+    </div>
+    <!-- La colección de patos (los 100) y, con uno ya atrapado, MONTAR (solo desde el prado) -->
+    <div id="duck-book" class="album duck-menu hidden" role="dialog" aria-labelledby="duck-book-title">
+        <div class="album-card">
+            <div class="album-head"><b id="duck-book-title" data-es="PATOS">DUCKS</b><span id="duck-book-sum" class="duck-sum"></span><button id="duck-book-close" class="album-x" aria-label="Close" data-es-aria="Cerrar">×</button></div>
+            <div id="duck-detail" class="duck-detail"></div>
+            <div id="duck-grid" class="duck-grid"></div>
+        </div>
+    </div>
+    <!-- Los circuitos: el mejor tiempo de cada uno y sus últimos intentos -->
+    <div id="duck-times" class="album duck-menu hidden" role="dialog" aria-labelledby="duck-times-title">
+        <div class="album-card">
+            <div class="album-head"><b id="duck-times-title" data-es="CIRCUITOS">CIRCUITS</b><button id="duck-times-close" class="album-x" aria-label="Close" data-es-aria="Cerrar">×</button></div>
+            <div id="duck-times-list" class="duck-times-list"></div>
+        </div>
+    </div>
     <div id="farm-ui" class="farm-ui">
         <div class="farm-items">
             <div id="farm-wheat" class="coins-badge static"><span class="ico wheat-ico"></span><span id="wheat-count">0</span></div>

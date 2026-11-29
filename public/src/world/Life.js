@@ -164,6 +164,7 @@ export class Life extends VoxelModel {
         // Patos: dan vueltas por el lago, cabeceando con las olas
         const c = Math.cos(LAKE.rot), s = Math.sin(LAKE.rot);
         for (const d of this.ducks) {
+            if (d.gone) continue; // (se fue volando al prado de los patos: ver DuckPond)
             if (d.wait !== Infinity) this.stroll(d, dt);
             if (d.mode !== 'swim') {
                 this.hop(d, dt);

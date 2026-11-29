@@ -2568,3 +2568,50 @@ button:focus-visible, summary:focus-visible {
     button, summary { transition: none; }
     button:hover, summary:hover { translate: none; }
 }
+
+/* ---------- El prado de los patos (final secreto) ---------- */
+/* El cartel de la margen este, ya sin candado: una interrogación dorada que late */
+.field-sign.secret { --sign: #c8902a; font-size: 13px; animation: signBob 1.6s steps(2) infinite, signGlow .5s steps(2) infinite; }
+#bubbles .field-sign.secret > span.q:not(.ico):not(.pips) { display: block; position: static; transform: none; padding: 0; background: none; border: 0; box-shadow: none; font-size: 24px; line-height: 1; color: var(--yellow); }
+#bubbles .field-sign.secret > span:not(.q):not(.ico):not(.pips) { display: block; } /* (por encima de las reglas de las burbujas) */
+.field-sign.secret.pop { animation: secretPop .6s steps(6); }
+@keyframes secretPop { 0% { transform: translate(-50%, calc(-100% - 46px)) scale(.2); } 60% { transform: translate(-50%, calc(-100% - 46px)) scale(1.5); } 100% { transform: translate(-50%, calc(-100% - 46px)) scale(1); } }
+body.ducking .farm-ui, body.ducking .bubbles, body.ducking .album-btn, body.ducking .daytime { visibility: hidden; }
+body.ducking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: var(--cream); border: 2px solid var(--ink); pointer-events: none; z-index: 50; }
+.duck-ui { position: fixed; inset: 0; z-index: 30; pointer-events: none; font-family: var(--font); color: var(--ink); }
+.duck-ui.hidden { display: none; }
+.duck-ui button { pointer-events: auto; }
+.duck-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
+.duck-badge { font-size: 11px; padding: 6px 10px; }
+.duck-run { padding: 6px 10px; font-size: 12px; background: var(--yellow); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.duck-run.hidden { display: none; }
+.duck-hint { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 10px; font-size: 8px; line-height: 1.6; text-align: center; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); background: rgba(42, 26, 14, .45); }
+.duck-side { position: absolute; left: 10px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+.duck-side .map-btn { position: static; }
+.duck-pad { position: absolute; right: 10px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+.duck-key { min-width: 46px; height: 46px; padding: 0 10px; font-family: var(--font); font-size: 10px; color: var(--ink); background: var(--cream); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); cursor: pointer; touch-action: none; }
+.duck-key:active, .duck-key.on { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); background: var(--yellow); }
+.duck-ui.lasso .duck-ride-only, .duck-ui.ride .duck-lasso-only { display: none; }
+@media (hover: hover) and (pointer: fine) { .duck-ui.ride .duck-key, .duck-ui.lasso .duck-key:not(#duck-throw) { display: none; } }
+.duck-sum { margin-left: auto; margin-right: 12px; font-size: 9px; }
+.duck-detail { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-bottom: 3px solid var(--ink); font-family: var(--font); font-size: 9px; line-height: 1.7; color: var(--ink); }
+.duck-detail b { font-size: 11px; }
+.duck-detail .btn { margin-left: auto; }
+.duck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; padding: 12px; overflow-y: auto; }
+.duck-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; font-family: var(--font); font-size: 6px; line-height: 1.4; text-align: center; color: var(--ink); background: #fffaf0; border: 3px solid var(--r, var(--ink)); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.duck-cell.on { background: var(--yellow); }
+.duck-cell.none { cursor: default; background: #d8cdb8; color: #8a7a68; }
+.duck-cell em { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 7px; }
+/* Un pato de píxeles: cuerpo, cabeza y pico (con sus colores) */
+.duck-pic { position: relative; width: 40px; height: 28px; }
+.duck-pic i { position: absolute; border: 2px solid var(--ink); }
+.duck-pic .b { left: 2px; top: 12px; width: 26px; height: 12px; background: var(--b); }
+.duck-pic .h { left: 20px; top: 2px; width: 12px; height: 12px; background: var(--h); }
+.duck-pic .k { left: 32px; top: 7px; width: 6px; height: 3px; background: var(--k); }
+.duck-pic .w { left: 6px; top: 14px; width: 12px; height: 5px; background: var(--w); border-width: 1px; }
+.duck-cell.none .duck-pic i { background: #a89a88; border-color: #8a7a68; }
+.duck-times-list { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow-y: auto; font-family: var(--font); color: var(--ink); }
+.duck-time { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px; font-size: 9px; line-height: 1.6; background: #fffaf0; border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.duck-time b { font-size: 10px; }
+.duck-time .best { color: #c8402e; font-size: 11px; text-align: right; }
+.duck-time small { grid-column: 1 / -1; font-size: 7px; color: #6a5a48; }
