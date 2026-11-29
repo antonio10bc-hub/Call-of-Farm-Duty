@@ -99,3 +99,25 @@ test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '
     await expect(page.locator('#sign-land-se')).toHaveClass(/secret/);
     expect(errors).toEqual([]);
 });
+
+test('patos (DEBUG): empezar de 0 deja la zona abandonada y la cinemática se ve otra vez', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    const tap = (sel) => page.evaluate((sel) => document.querySelector(sel).click(), sel);
+    await page.goto('/?test');
+    await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
+    // Abierto sin cinemática, con algo de progreso
+    await tap('#dbg-ducks-open');
+    await page.evaluate(() => { game.state.ducks.caught.d3 = 2; game.state.ducks.best.c0 = 30; game.state.ducks.flown = true; });
+    expect(await page.evaluate(() => [game.state.ducks.open, !!game.pond.meadow, !!game.farm.lush])).toEqual([true, true, true]);
+    // Empezar de 0: la zona, otra vez abandonada (con su candado) y los patos, en el lago
+    await tap('#dbg-ducks-reset');
+    expect(await page.evaluate(() => [game.state.ducks.open, game.state.ducks.flown, Object.keys(game.state.ducks.caught).length, Object.keys(game.state.ducks.best).length, !!game.pond.meadow, !!game.farm.lush, game.pond.flock.length, game.farm.life.ducks.some((d) => d.gone), game.farm.landPosts.se.root.visible])).toEqual([false, false, 0, 0, false, false, 0, false, true]);
+    await expect(page.locator('#sign-land-se')).toHaveClass(/locked/);
+    // Verla desde 0: el pueblo, completo; la cinemática entera y el prado, abierto otra vez
+    await tap('#dbg-ducks-cine');
+    expect(await page.evaluate(() => !!game.duckCine)).toBe(true);
+    await expect.poll(() => page.evaluate(() => game.state.ducks.open), { timeout: 30_000 }).toBe(true);
+    expect(await page.evaluate(() => [game.pond.flock.length, !!game.pond.meadow])).toEqual([6, true]);
+    await expect(page.locator('#sign-land-se')).toHaveClass(/secret/);
+    expect(errors).toEqual([]);
+});

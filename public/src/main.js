@@ -3641,6 +3641,7 @@ tapBtn('btn-debug', () => {
 });
 // Todo lo del debug al día (al abrirlo y tras cada cambio)
 function refreshDebug() {
+    refreshDucksDbg();
     refreshUnlockRows();
     refreshHomeRows();
     refreshMerchantDbg();
@@ -3653,9 +3654,9 @@ function refreshDebug() {
 {
     // (la de la casa, aparcada con ella: ni se ve ni tiene botón)
     if (FARM.house.hidden) $('debug-home').classList.add('parked');
-    // Cuatro apartados, cada uno con sus cajas una al lado de otra
+    // Cinco apartados, cada uno con sus cajas una al lado de otra
     const GROUPS = [['game', L('GAME', 'PARTIDA'), ['farm', 'unlock', 'fields']], ['world', L('WORLD', 'MUNDO'), ['time', 'snipe', 'box']],
-        ['shot', L('SHOOTING', 'DISPARO'), ['feel', 'streaks']], ['village', L('VILLAGE', 'PUEBLO'), ['merchant', 'village', 'well', 'home']]];
+        ['shot', L('SHOOTING', 'DISPARO'), ['feel', 'streaks']], ['village', L('VILLAGE', 'PUEBLO'), ['merchant', 'village', 'well', 'home']], ['ducks', L('DUCKS', 'PATOS'), ['ducks']]];
     const boxes = [...document.querySelectorAll('#debug .debug-box:not(.parked)')];
     const show = (key) => {
         const g = GROUPS.find((x) => x[0] === key);
@@ -3817,6 +3818,48 @@ tapBtn('dbg-well-reset', () => {
     state.save();
     sfx.play('ui');
     if (!$('well').classList.contains('hidden')) renderWell();
+});
+// Los patos (DEBUG): todo como antes de la bomba (la zona abandonada, los patos en el lago, sin
+// colección, ni récords, ni haber aprendido a volar), verlo desde 0 o abrir el prado sin más
+function resetDucks() {
+    if (ride.mode) { ride.stop(); setDuckView(false); }
+    if (entryCine) { entryCine.e.g.removeFromParent(); entryCine = null; }
+    duckCine = null;
+    tut = null;
+    rig.pitchTarget = null;
+    document.body.classList.remove('cine');
+    pond.reset(lakeFlock());
+    farm.clearLush();
+    farm.disownLand('se');
+    SE_LAND.sign.className = `field-sign locked${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
+    SE_LAND.sign.innerHTML = `${ico('lock')}<span>${L('LOCKED', 'BLOQUEADO')}</span>`;
+    state.ducks = { open: false, flown: false, caught: {}, best: {}, runs: {}, tries: {} };
+    state.save();
+}
+function refreshDucksDbg() {
+    const D = state.ducks;
+    $('dbg-ducks-info').textContent = `${D.open ? L('OPEN', 'ABIERTO') : L('LOCKED', 'CERRADO')} · ${L('DUCKS', 'PATOS')} ${Object.keys(D.caught).length}/${DUCKS.length} · ${L('CIRCUITS', 'CIRCUITOS')} ${Object.keys(D.best).length}/${CIRCUITS.length}${D.flown ? '' : L(' · NOT FLOWN YET', ' · AÚN SIN VOLAR')}`;
+}
+tapBtn('dbg-ducks-reset', () => { resetDucks(); refreshDucksDbg(); sfx.play('ui'); });
+tapBtn('dbg-ducks-open', () => {
+    if (!state.ducks.open) {
+        cleanPond();
+        pond.setOpen(true, lakeFlock());
+        showPondSign(false);
+        state.ducks.open = true;
+        state.save();
+    }
+    refreshDucksDbg();
+    sfx.play('ui');
+});
+// (con el pueblo completo, como al cerrar el menú del mercado; se cierra el DEBUG para verla)
+tapBtn('dbg-ducks-cine', () => {
+    resetDucks();
+    state.village = ALL_DECOR.map((d) => d.id);
+    state.save();
+    syncMerchantLife(false);
+    $('btn-debug-close').click();
+    maybeDuckSecret();
 });
 tapBtn('dbg-village-all', () => dbgMerchant(() => (state.village = ALL_DECOR.map((d) => d.id))));
 // El nivel del pueblo: uno más o menos (las primeras cosas de la lista, sin cinemática)
@@ -4689,4 +4732,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { pond, ride, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { pond, ride, resetDucks, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };

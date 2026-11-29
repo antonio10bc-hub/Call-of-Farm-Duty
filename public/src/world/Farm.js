@@ -729,13 +729,31 @@ export class Farm {
     // se apartan, y su suelo se repinta
     setLush(fn) {
         this.lush = fn;
+        this.lushHidden = []; // (lo que se apartó por ella: se puede deshacer)
         for (const e of [...this.wild, ...this.decor]) {
             e.positions.forEach((p) => {
                 const w = p.world ? p : toWorld(p.x, p.z);
-                if (fn(w.x, w.z) !== null) p.hide = true;
+                if (fn(w.x, w.z) === null || p.hide) return;
+                p.hide = true;
+                this.lushHidden.push(p);
             });
             this.layout(e, this.introT);
         }
+        this.repaintLush(fn);
+    }
+
+    // Deshace setLush (DEBUG: el prado de los patos, otra vez abandonado)
+    clearLush() {
+        const fn = this.lush;
+        if (!fn) return;
+        this.lush = null;
+        for (const p of this.lushHidden || []) p.hide = false;
+        this.lushHidden = [];
+        for (const e of [...this.wild, ...this.decor]) this.layout(e, this.introT);
+        this.repaintLush(fn);
+    }
+
+    repaintLush(fn) {
         const meshes = new Set();
         for (const t of this.floor.tiles) {
             if (fn(t.wx, t.wz) === null) continue;
@@ -743,6 +761,16 @@ export class Farm {
             meshes.add(t.mesh);
         }
         for (const m of meshes) m.instanceColor.needsUpdate = true;
+    }
+
+    // Una parcela otra vez sin comprar (DEBUG): su poste y su sombra
+    disownLand(id) {
+        if (!this.landOwned[id]) return;
+        this.landOwned[id] = false;
+        delete this.landWave[id];
+        this.landPosts[id].setOwned(false, false);
+        this.landPosts[id].root.visible = true;
+        this.applyShade();
     }
 
     // La casa sube de nivel: se arregla (del 0 al 1) y se limpia más parcela

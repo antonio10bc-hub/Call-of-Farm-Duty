@@ -723,6 +723,22 @@ export class DuckPond extends VoxelModel {
         if (this.open) for (const s of this.starts) s.g.visible = true;
     }
 
+    // Todo como antes de la bomba (DEBUG): sin prado, sin patos, sin bandada (vuelven al lago) y
+    // sin aros
+    reset(lifeDucks) {
+        this.stopCircuit();
+        this.dismount();
+        for (const w of [...this.ducks, ...this.flock]) w.m.g.removeFromParent();
+        if (this.flight) for (const f of this.flight) f.m.g.removeFromParent();
+        if (this.bomb) this.bomb.g.removeFromParent();
+        if (this.cloud) this.cloud.g.removeFromParent();
+        if (this.meadow) this.meadow.removeFromParent();
+        Object.assign(this, { ducks: [], flock: [], flight: null, bomb: null, cloud: null, meadow: null, spots: null, open: false });
+        for (const s of this.starts) s.g.visible = false;
+        this.loop.visible = this.rope.visible = false;
+        for (const d of lifeDucks) { d.gone = false; d.g.visible = true; }
+    }
+
     // ---------- El pato que se monta ----------
     mount(def) {
         this.dismount();
