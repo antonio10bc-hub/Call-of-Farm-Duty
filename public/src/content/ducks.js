@@ -1,20 +1,21 @@
 import { L } from '../core/I18n.js';
 
 // El final secreto: con el pueblo al 100 %, los patos del lago se van volando a la margen este
-// (la parcela de PRONTO) y allí se cazan con el lazo. Hay 100 patos distintos (25 colores × 4
-// rarezas) y, montado en uno, se vuela por todo el valle; los aros de salida (brillantes, del
-// color de su circuito) empiezan cada uno de los 10 circuitos de aros.
+// (la parcela de PRONTO) y allí se cazan con el lazo. Hay 100 patos distintos (de 4 rarezas:
+// menos cuanto más alta) y, montado en uno, se vuela por todo el valle; los aros de salida
+// (brillantes, del color de su circuito) empiezan cada uno de los 10 circuitos de aros.
 
-// Las rarezas: de raro a legendario. w: lo que pesa al salir en el prado; speed: lo rápido que
-// huye por el suelo y vuela con jinete; sfx: su sonido al atraparlo; cap: cuántos de esa rareza
-// puede haber a la vez en el prado (menos cuanto más alta)
+// Las rarezas, de la más fácil a la más difícil: raro, épico, legendario y mítico.
+//   w: lo que pesa al salir en el prado (de cada 100 patos que salen: 80 raros, 18 épicos, 1,5
+//      legendarios y 0,2 míticos: casi siempre raros, algún épico, muy rara vez un legendario
+//      y casi nunca un mítico); cap: tope de esa rareza a la vez (por si acaso)
+//   speed: lo rápido que huye por el suelo y vuela con jinete; sfx: su sonido al atraparlo
 export const RARITY = [
-    { id: 'rare', name: L('RARE', 'RARO'), color: '#4fa8e8', w: 60, cap: 7, speed: 1, sfx: 'tierCommon' },
-    { id: 'epic', name: L('EPIC', 'ÉPICO'), color: '#b060e0', w: 28, cap: 4, speed: 1.15, sfx: 'tierRare' },
-    { id: 'mythic', name: L('MYTHIC', 'MÍTICO'), color: '#e8402e', w: 10, cap: 2, speed: 1.3, sfx: 'tierEpic' },
-    { id: 'legendary', name: L('LEGENDARY', 'LEGENDARIO'), color: '#ffd23f', w: 2, cap: 1, speed: 1.5, sfx: 'achievement' },
+    { id: 'rare', name: L('RARE', 'RARO'), color: '#4fa8e8', w: 80, cap: 10, speed: 1, sfx: 'tierCommon' },
+    { id: 'epic', name: L('EPIC', 'ÉPICO'), color: '#b060e0', w: 18, cap: 3, speed: 1.15, sfx: 'tierRare' },
+    { id: 'legendary', name: L('LEGENDARY', 'LEGENDARIO'), color: '#ffd23f', w: 1.5, cap: 1, speed: 1.3, sfx: 'tierEpic' },
+    { id: 'mythic', name: L('MYTHIC', 'MÍTICO'), color: '#e8402e', w: 0.2, cap: 1, speed: 1.5, sfx: 'achievement' }, // (la más difícil)
 ];
-const NOUN = [['DUCK', 'PATO'], ['MALLARD', 'ÁNADE'], ['EIDER', 'ÉIDER'], ['DRAGON DUCK', 'PATO DRAGÓN']];
 const COLORS = [
     [0xd8402e, 'RED', 'ROJO'], [0xf08a1e, 'ORANGE', 'NARANJA'], [0xffd23f, 'YELLOW', 'AMARILLO'], [0xa8e04a, 'LIME', 'LIMA'],
     [0x4fae4a, 'GREEN', 'VERDE'], [0x8ee8c0, 'MINT', 'MENTA'], [0x2ec4b0, 'TURQUOISE', 'TURQUESA'], [0x4ad8f0, 'CYAN', 'CIAN'],
@@ -34,20 +35,33 @@ const mix = (a, b, k) => {
     const c = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
     return (c(16) << 16) | (c(8) << 8) | c(0);
 };
-const SIZES = [[0.75, 1.2], [0.7, 1.5], [0.6, 1.8], [1.4, 2.2]];
 export const sizeName = (s) => (s < 0.9 ? L('SMALL', 'PEQUEÑO') : s < 1.3 ? L('MEDIUM', 'MEDIANO') : s < 1.7 ? L('BIG', 'GRANDE') : L('GIANT', 'GIGANTE'));
 
-// Los 100 patos: d0..d99 (los 25 raros, luego los épicos, los míticos y los legendarios)
+// Las especies de cada rareza: su nombre, su tamaño (de s0 a s1) y de qué colores las hay (todos,
+// o los de la lista, por su índice en COLORS). Cuanto más rara, menos especies en la colección:
+// 50 raras, 30 épicas, 15 legendarias y 5 míticas
+const ALL = COLORS.map((c, i) => i);
+const KINDS = [
+    { tier: 0, en: 'DUCK', es: 'PATO', size: [0.85, 1.2], colors: ALL },
+    { tier: 0, en: 'DUCKLING', es: 'PATITO', size: [0.55, 0.75], colors: ALL },
+    { tier: 1, en: 'MALLARD', es: 'ÁNADE', size: [0.8, 1.5], colors: ALL },
+    { tier: 1, en: 'GOOSE', es: 'GANSO', size: [1.4, 1.7], colors: [20, 21, 22, 16, 18] },
+    { tier: 2, en: 'EIDER', es: 'ÉIDER', size: [0.7, 1.8], colors: [0, 2, 4, 6, 7, 9, 11, 13, 14, 15, 17, 19, 21, 23, 24] },
+    { tier: 3, en: 'DRAGON DUCK', es: 'PATO DRAGÓN', size: [1.6, 2.2], colors: [24, 22, 0, 11, 7] },
+];
+
+// Los 100 patos: d0..d99 (los raros, luego los épicos, los legendarios y los míticos)
 //   body, head, wing, beak: sus colores; size: escala; ring: collar blanco; crest: cresta;
-//   plume: penacho en la cola; glow: brilla (los legendarios)
+//   plume: penacho en la cola; glow: brilla (los míticos)
 export const DUCKS = [];
-for (let t = 0; t < 4; t++) {
-    COLORS.forEach(([c, en, es], i) => {
-        const n = t * 25 + i, h = hash(n + 1), [s0, s1] = SIZES[t];
+for (const K of KINDS) {
+    const t = K.tier;
+    for (const i of K.colors) {
+        const [c, en, es] = COLORS[i], n = DUCKS.length, h = hash(n + 1), [s0, s1] = K.size;
         const other = COLORS[(i + 7 + t * 5) % 25][0];
         DUCKS.push({
             id: `d${n}`, n, tier: t, rarity: RARITY[t],
-            name: L(`${en} ${NOUN[t][0]}`, `${NOUN[t][1]} ${es}`),
+            name: L(`${en} ${K.en}`, `${K.es} ${es}`),
             body: c,
             head: t === 0 ? mix(c, 0xffffff, 0.15) : t === 1 ? mix(c, 0x1a5a2a, 0.55) : other,
             wing: t === 0 ? mix(c, 0x2a1a0e, 0.25) : t === 2 ? mix(other, 0xffffff, 0.3) : mix(c, 0x2a1a0e, 0.35),
@@ -55,8 +69,9 @@ for (let t = 0; t < 4; t++) {
             size: Math.round((s0 + (s1 - s0) * h) * 100) / 100,
             ring: t >= 1, crest: t >= 2, plume: t === 3, glow: t === 3,
         });
-    });
+    }
 }
+export const TIER_DUCKS = RARITY.map((r, t) => DUCKS.filter((d) => d.tier === t));
 export const DUCK_BY_ID = Object.fromEntries(DUCKS.map((d) => [d.id, d]));
 // Un pato al azar para el prado, por el peso de su rareza
 // ok(t): si cabe uno más de esa rareza (null: ninguna cabe)
@@ -65,7 +80,8 @@ export function rollDuck(ok = () => true, rnd = Math.random) {
     if (!tiers.length) return null;
     let x = rnd() * tiers.reduce((s, t) => s + RARITY[t].w, 0), t = tiers[0];
     for (const k of tiers) if ((x -= RARITY[k].w) <= 0) { t = k; break; }
-    return DUCKS[t * 25 + Math.floor(rnd() * 25)];
+    const list = TIER_DUCKS[t];
+    return list[Math.floor(rnd() * list.length)];
 }
 
 // Los 10 circuitos de aros: cada uno en su sitio del valle (at: [u, v] del boceto, de 0 a 150), a

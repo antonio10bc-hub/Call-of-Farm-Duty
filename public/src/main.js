@@ -25,7 +25,7 @@ import { Walk } from './game/Walk.js';
 import { DuckRide, RUN_IDLE } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
 import { entityModel } from './game/Prologue.js';
-import { DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, sizeName } from './content/ducks.js';
+import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, sizeName } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
 import { Prologue } from './game/Prologue.js';
 import { Scope } from './ui/Scope.js';
@@ -1085,7 +1085,7 @@ const SOON_LANDS = FARM.lands.filter((l) => l.soon).map((l) => {
 // acerca y se aleja), explota en forma de seta y, cuando se va el humo, queda un prado idílico.
 // Los patos se posan y el candado de la parcela pasa a ser una interrogación. Al tocarla, el ente
 // blanco y brillante del principio baja del cielo al prado y la cámara se pone en sus ojos: en
-// primera persona se cazan patos con el lazo (100 distintos, de raro a legendario, que salen de
+// primera persona se cazan patos con el lazo (100 distintos, de raro a mítico, que salen de
 // sus escondites y vuelven a ellos); el primero que se atrapa obliga a aprender a volar; con
 // cualquiera, MONTAR: se vuela (y se anda) por todo el valle, y los aros de salida (uno por
 // circuito, de su color) empiezan los 10 circuitos de aros.
@@ -1431,7 +1431,7 @@ let duckSel = null;
 const duckPic = (d) => `<span class="duck-pic" style="--b:${hex(d.body)};--h:${hex(d.head)};--k:${hex(d.beak)};--w:${hex(d.wing)}"><i class="b"></i><i class="w"></i><i class="h"></i><i class="k"></i></span>`;
 function renderDuckBook() {
     const C = state.ducks.caught;
-    $('duck-book-sum').textContent = `${caughtN()}/${DUCKS.length} · ${RARITY.map((r, t) => `${r.name} ${DUCKS.filter((d) => d.tier === t && C[d.id]).length}/25`).join(' · ')}`;
+    $('duck-book-sum').textContent = `${caughtN()}/${DUCKS.length} · ${RARITY.map((r, t) => `${r.name} ${TIER_DUCKS[t].filter((d) => C[d.id]).length}/${TIER_DUCKS[t].length}`).join(' · ')}`;
     const d = DUCK_BY_ID[duckSel];
     setHtml($('duck-detail'), d && C[d.id]
         ? `${duckPic(d)}<div><b style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.name}</b><br>${d.rarity.name} · ${sizeName(d.size)} · x${C[d.id]}<br>${L('FLIGHT SPEED', 'VELOCIDAD DE VUELO')} x${d.rarity.speed}</div>`

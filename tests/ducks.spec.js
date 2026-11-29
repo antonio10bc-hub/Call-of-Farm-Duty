@@ -27,8 +27,8 @@ test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '
     await expect.poll(() => page.evaluate(() => !!game.pond.cloud), { timeout: 20_000, intervals: [50] }).toBe(true);
     await expect.poll(() => page.evaluate(() => game.state.ducks.open), { timeout: 30_000 }).toBe(true);
     expect(await page.evaluate(() => [document.body.classList.contains('cine'), game.pond.flock.length, !!game.pond.meadow, game.pond.ducks.length > 0])).toEqual([false, 6, true, true]);
-    // Cuanto más rara la especie, menos a la vez
-    expect(await page.evaluate(() => [0, 1, 2, 3].every((t) => game.pond.ducks.filter((d) => d.def.tier === t).length <= [7, 4, 2, 1][t]))).toBe(true);
+    // Cada rareza, con su tope a la vez
+    expect(await page.evaluate(() => [0, 1, 2, 3].every((t) => game.pond.ducks.filter((d) => d.def.tier === t).length <= [10, 3, 1, 1][t]))).toBe(true);
     await expect(page.locator('#sign-land-se')).toHaveClass(/secret/);
 
     // Dentro: el ente baja del cielo y la cámara acaba en sus ojos (a pie, con el lazo)
@@ -84,6 +84,7 @@ test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '
     // La colección: los 100, uno atrapado
     await page.keyboard.press('e');
     await expect(page.locator('#duck-grid > *')).toHaveCount(100);
+    await expect(page.locator('#duck-book-sum')).toHaveText(/\/50 .*\/30 .*\/15 .*\/5$/); // (menos cuanto más rara)
     await tap('#duck-book-close');
     // Bajarse (vuelve al prado) y salir al mapa
     await tap('#duck-exit');
