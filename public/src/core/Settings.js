@@ -32,7 +32,10 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     // Y los de los efectos (Pilar 5): formas dibujadas en las partículas, impacto por capas, mira (viñeta,
     // aberración en el borde y destello), inercia y recarga del arma, la bomba
     // nuclear (ceniza y color), la vista térmica del Predator y lo recogido volando en arco
-    artShapes: true, artImpact: true, artScope: true, artSway: true, artNuke: true, artThermal: true, artFly: true };
+    artShapes: true, artImpact: true, artScope: true, artSway: true, artNuke: true, artThermal: true, artFly: true,
+    // Y los de los animales (Pilar 4): vida (reposos, squash & stretch, rabo con retraso y sobresalto),
+    // patos por rareza (contorno, destellos y pose al atraparlos) y aviso de los alienígenas
+    artLife: true, artRarity: true, artTelegraph: true };
 
 export const Settings = {
     ...DEFAULTS,

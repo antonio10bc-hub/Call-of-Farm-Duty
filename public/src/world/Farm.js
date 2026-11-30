@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, toon, outline, OUTLINE, bakeRigid, glow } from '../render/materials.js';
 import { ContactShadows } from '../render/ContactShadows.js';
+import { animalLife, startle } from '../render/animalLife.js';
 import { buildScenery, updateScenery, onPathWorld } from './Scenery.js';
 import { G, GN, cellX, cellZ, hash, regionAt, groundAt } from './valley.js';
 import { easeOutBack } from '../core/math.js';
@@ -1337,6 +1338,8 @@ export class Farm {
         this.root.add(beam);
         this.shots.push({ beam, life: 0.06 });
         if (this.onTurretHit) this.onTurretHit(to.x, to.z, t.shots);
+        // (los animales de cerca se sobresaltan con el disparo)
+        if (v.herd) for (const s of v.plants) if (s.cow && Math.hypot(s.x - to.x, s.z - to.z) < 5) startle(s.cow, 1 - Math.hypot(s.x - to.x, s.z - to.z) / 6);
         if (--t.shots <= 0) {
             t.tgt = null;
             t.cool = TURRETS.cool * (0.5 + Math.random() * 0.6);
@@ -1887,6 +1890,7 @@ export class Farm {
             g.rotation.y = Math.atan2(ahead.x - w.x, ahead.z - w.z);
             g.scale.setScalar(intro <= 0 ? 0.0001 : 0.7 * easeOutBack(intro));
             animateHorse(s.cow, dt, time, speed * 1.6, air);
+            animalLife(s.cow, dt, speed, false);
         }
     }
 
@@ -1971,6 +1975,7 @@ export class Farm {
             g.rotation.y = s.ry;
             g.scale.setScalar(intro <= 0 ? 0.0001 : 0.7 * easeOutBack(intro));
             animateGoat(s.cow, dt, time, air, flip);
+            animalLife(s.cow, dt, air > 0 ? 1 : 0);
         }
     }
 
@@ -2133,6 +2138,7 @@ export class Farm {
                 animateChicken(s.cow, dt, time, speed, 0);
             } else if (v.crop === 'truffle') animatePig(s.cow, dt, time, speed, 0, p >= 1 ? 1 : 0); // (madura: cada uno con su trufa)
             else (v.crop === 'wool' ? animateSheep : animateCow)(s.cow, dt, time, speed, Math.min(1, p));
+            animalLife(s.cow, dt, speed);
         }
     }
 

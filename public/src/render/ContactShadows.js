@@ -29,6 +29,19 @@ void main() {
     gl_FragColor = vec4(uColor, 1.0);
 }`;
 
+// Un disco suelto con la misma trama (la sombra del ovni que avisa de un alienígena): tumbado en el
+// suelo, de radio 1 (se escala); uniforms.uAmount, lo denso que es
+export function ditherDisc(color) {
+    const uniforms = { uColor: { value: new THREE.Color(color) }, uAmount: { value: 0.5 } };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        uniforms, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+        vertexShader: VERT.replace(' * instanceMatrix', '').replace('position.xy * 2.0', 'position.xy'), fragmentShader: FRAG,
+    }));
+    m.rotation.x = -Math.PI / 2;
+    m.renderOrder = 1;
+    return m;
+}
+
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _d = new THREE.Object3D(), _e = new THREE.Euler();
 const _day = new THREE.Color(PAL.umber), _night = new THREE.Color(PAL.nightDeep);
 

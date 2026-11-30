@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { box, toon, outline, OUTLINE } from '../render/materials.js';
+import { box, toon, outline, OUTLINE, glow } from '../render/materials.js';
+import { ditherDisc } from '../render/ContactShadows.js';
+import { Settings } from '../core/Settings.js';
+import { PAL } from '../content/palette.js';
 import { KS } from '../content/killstreaks.js';
 import { CROPS } from '../content/crops.js';
 
@@ -68,6 +71,7 @@ export class Walkers {
     reset() {
         for (const w of this.list) this.root.remove(w.g);
         this.list = [];
+        this.endTele();
         this.next = rand(1, 2.5); // el primero enseguida, para que se vea de qué va
     }
 
@@ -112,8 +116,8 @@ export class Walkers {
     }
 
     // Uno nuevo: aparece en un borde del campo y va a por algo que robar
-    spawn() {
-        const f = this.sn.field, a = Math.random() * Math.PI * 2, r = f.radius * 0.85;
+    spawn(a = Math.random() * Math.PI * 2) {
+        const f = this.sn.field, r = f.radius * 0.85;
         const speed = W.speeds[(Math.random() * W.speeds.length) | 0] * rand(0.9, 1.15);
         const m = this.build(f.crop);
         this.root.add(m.g);
@@ -151,6 +155,51 @@ export class Walkers {
     // (nadando, metido en el agua hasta el cuello)
     place(w) {
         w.g.position.set(w.x, w.swim ? -0.85 + Math.sin(w.x * 3 + w.z * 2) * 0.05 : 0, w.z);
+    }
+
+    // ---------- Aviso de llegada (DEBUG > ARTE > AVISO DE LOS ALIENÍGENAS) ----------
+    // Antes de bajar, la sombra del ovni cruza el suelo hacia el sitio (cada vez más pequeña y más
+    // oscura, como si bajara) y un haz de luz falso parpadea en él; al final, baja el alienígena
+    startTele() {
+        if (this.tele) return this.spawn();
+        const f = this.sn.field, a = Math.random() * Math.PI * 2, r = f.radius * 0.85;
+        const x = f.cx + Math.sin(a) * r, z = f.cz + Math.cos(a) * r, from = a + (Math.random() < 0.5 ? -1 : 1) * 0.9;
+        if (!this.teleG) {
+            this.teleShadow = ditherDisc(PAL.nightDeep);
+            this.teleBeam = glow(new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: PAL.ufo, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })));
+            this.teleG = new THREE.Group();
+            this.teleG.add(this.teleShadow, this.teleBeam);
+        }
+        this.root.add(this.teleG);
+        this.tele = { a, x, z, fx: f.cx + Math.sin(from) * r * 1.6, fz: f.cz + Math.cos(from) * r * 1.6, t: 0, T: 1.5 };
+    }
+
+    updateTele(dt, time, busy) {
+        const T = this.tele;
+        if (!T) return;
+        if (busy) return this.endTele();
+        T.t += dt;
+        const k = Math.min(1, T.t / T.T), e = 1 - (1 - Math.min(1, k / 0.7)) ** 2;
+        const S = this.teleShadow, B = this.teleBeam;
+        S.position.set(T.fx + (T.x - T.fx) * e, 0.04, T.fz + (T.z - T.fz) * e);
+        S.scale.setScalar(2.6 - 1.2 * e);
+        S.material.uniforms.uAmount.value = 0.25 + 0.4 * e;
+        // (el haz, solo al llegar la sombra: estrecho, se ensancha y parpadea a saltos)
+        const b = Math.max(0, (k - 0.6) / 0.4);
+        B.visible = b > 0;
+        B.position.set(T.x, 6, T.z);
+        B.scale.set(0.3 + b * 0.9, 12, 0.3 + b * 0.9);
+        B.material.opacity = (Math.floor(time * 12) % 2 ? 0.25 : 0.4) * b;
+        if (k >= 1) {
+            const a = T.a;
+            this.endTele();
+            this.spawn(a);
+        }
+    }
+
+    endTele() {
+        this.tele = null;
+        if (this.teleG) this.root.remove(this.teleG);
     }
 
     // Rayo de llegada o de salida: columna de chispas verdes y un anillo en el suelo
@@ -233,8 +282,12 @@ export class Walkers {
         if (!busy && (this.next -= dt) <= 0) {
             // Más seguidos cuanto más grande es el campo, y muchos más de noche
             this.next = rand(W.every[0], W.every[1]) / Math.max(1, Math.sqrt(sn.field.scale || 1)) / (1 + W.night * k);
-            if (this.list.filter((w) => w.alive).length < W.max + Math.round(W.nightMax * k)) this.spawn();
+            if (this.list.filter((w) => w.alive).length < W.max + Math.round(W.nightMax * k)) {
+                if (Settings.art && Settings.artTelegraph) this.startTele();
+                else this.spawn();
+            }
         }
+        this.updateTele(dt, time, busy);
         // De noche brillan: el casco se enciende en verde (latiendo despacio), y la piel y la
         // antena con luz propia
         const pulse = 0.75 + Math.sin(time * 3) * 0.25;

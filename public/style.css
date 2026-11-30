@@ -2626,3 +2626,9 @@ body.ui-scroll ::-webkit-scrollbar-corner { background: transparent; }
    por píxel, antes de la trama): fuera la neblina y el velo verde de CSS --- */
 body.fx-nuke .nuke-haze { display: none; }
 body.fx-thermal.predator .predator-hud { background: repeating-linear-gradient(0deg, rgba(42, 26, 14, .14) 0 2px, transparent 2px 5px); color: var(--cream); }
+
+/* --- La presentación de un pato (DEBUG > ARTE > PATOS POR RAREZA): su dibujo grande, botando a
+   pasos, sobre los rayos de su rareza; más corta que la del pozo (no para el vuelo) --- */
+.duck-reveal .duck-hero { position: relative; display: grid; place-items: center; width: 200px; height: 140px; }
+.duck-reveal .duck-hero .duck-pic { scale: 5; filter: drop-shadow(1px 1px 0 rgba(42, 26, 14, .6)); animation: duckHop .6s steps(3) infinite; }
+@keyframes duckHop { 50% { translate: 0 -3px; } }

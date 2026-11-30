@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { clamp, wrapAngle } from '../core/math.js';
 import { box } from '../render/materials.js';
 import { Particles, SHAPE } from '../render/Particles.js';
+import { startle } from '../render/animalLife.js';
 import { Shockwaves } from '../render/Shockwaves.js';
 import { RifleModel } from '../render/RifleModel.js';
 import { SniperField } from '../world/SniperField.js';
@@ -668,6 +669,11 @@ export class Sniper {
             if (!this.quiet) setTimeout(() => sfx.play('miss'), 60);
         }
         this.drawTracer(origin, dir, muzzle, end);
+        // (los animales cerca de donde ha dado la bala se sobresaltan)
+        if (end) for (const s of this.field.targets) if (s.alive && s.cow) {
+            const d = Math.hypot(s.x - end.x, s.z - end.z);
+            if (d < 6) startle(s.cow, 1 - d / 7);
+        }
         return hits.length > 0 || solid >= 0;
     }
 

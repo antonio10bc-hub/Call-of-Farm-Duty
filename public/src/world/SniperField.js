@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { animalLife } from '../render/animalLife.js';
 import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { easeOutBack, rayBox } from '../core/math.js';
 import { Tower } from '../render/structures.js';
@@ -359,6 +360,7 @@ export class SniperField {
             c.g.rotation.y = s.ry;
             c.g.scale.setScalar((s.g || 0.0001) * 1.15);
             animateCow(c, dt, time, v, s.swell);
+            animalLife(c, dt, v);
             if (c.boing && this.onBoing) this.onBoing(s);
             // La ubre, en el mundo (el blanco): crece y sube con la vaca (s.ur, s.uh: su tamaño)
             const sin = Math.sin(s.ry), cos = Math.cos(s.ry), back = -0.18 * 1.15;
@@ -470,6 +472,7 @@ export class SniperField {
             c.g.rotation.y = s.ry;
             c.g.scale.setScalar((s.g || 0.0001) * 1.15);
             animatePig(c, dt, time, v, s.slide, s.alive ? Math.max(0, (s.swell - 0.85) / 0.15) : 0);
+            animalLife(c, dt, v);
             // La trufa del lomo, en el mundo (el blanco)
             s.x = s.cx;
             s.z = s.cz;
@@ -549,6 +552,7 @@ export class SniperField {
             c.g.rotation.y = s.ry;
             c.g.scale.setScalar((s.g || 0.0001) * 1.15);
             animateSheep(c, dt, time, v, s.swell);
+            animalLife(c, dt, v);
             // La bola de lana, en el mundo (el blanco)
             s.rad = Math.max(0.45, c.r * 1.15);
             s.x = s.cx;
@@ -732,6 +736,7 @@ export class SniperField {
             c.g.rotation.y = s.ry;
             c.g.scale.setScalar((s.g || 0.0001) * 1.3);
             animateChicken(c, dt, time, v, s.egg ? 0 : s.swell);
+            animalLife(c, dt, v);
         }
     }
 

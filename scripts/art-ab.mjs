@@ -22,6 +22,10 @@ SETS.impacto = ['VFX · impacto por capas (de cerca, con la mira)', SN("const t 
 SETS.mira = ['VFX · mira: viñeta, filo y destello', SN('sn.setAds(true)', 1500), ['snipe-wheat']];
 SETS.nuclear = ['VFX · lluvia radiactiva', SN('sn.ks.startNuke()', 7600), ['snipe-wheat']];
 SETS.predator = ['VFX · Predator térmico', SN('sn.ks.startPredator()', 1800), ['snipe-wheat']];
+// Animales
+SETS.susto = ['ANIMALES · sobresalto con un disparo cerca', ['--unlock', 'milk', '--level', '3', '--at', 'vacas:-15,-15', '--zoom', '0.7', '--wait', '220', '--eval', "(async () => { await new Promise((r) => setTimeout(r, 2500)); const { startle } = await import('/src/render/animalLife.js'); for (const s of game.farm.fields.milk.plants) startle(s.cow, 1); return 1; })()"], ['vacas']];
+SETS.aviso = ['ANIMALES · aviso de un alienígena (sombra del ovni y haz)', SN('sn.walkers.next = 0; setTimeout(() => { const T = sn.walkers.tele; if (T) sn.lookAt(T.x, 0.5, T.z); }, 250)', 1250), ['snipe-wheat']];
+SETS.pato = ['ANIMALES · presentación de un pato mítico', ['--wait', '500', '--eval', "(async () => { const { DUCKS } = await import('/src/content/ducks.js'); game.duckReveal(DUCKS.find((d) => d.tier === 3), true); return 1; })()"], ['shot']];
 SETS.panel = ['UI · panel de un campo', ['--unlock', 'milk', '--level', '2', '--at', 'panel:15,15', '--wait', '1500', '--eval', "game.select({field: 'wheat'}); 1"], ['panel']];
 
 const only = (process.argv[2] || '').split(',').filter(Boolean);

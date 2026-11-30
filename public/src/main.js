@@ -14,7 +14,7 @@ import { MERCHANTS, MERCHANT_BY_ID, VisitClock, ALL_DECOR, DECOR_BY_ID, VILLAGE,
 import { regionAt, isWater, groundAt } from './world/valley.js';
 import { RetroRenderer } from './render/RetroRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
-import { Particles } from './render/Particles.js';
+import { Particles, SHAPE } from './render/Particles.js';
 import { weatherParticle } from './render/weather.js';
 import { Farm } from './world/Farm.js';
 import { FarmState, MERCHANT_FRESH, orderWants } from './game/FarmState.js';
@@ -1146,6 +1146,8 @@ const circuitOpen = (i) => i === 0 || !!state.ducks.best[CIRCUITS[i - 1].id];
 pond.unlocked = circuitOpen;
 // Al salir un pato: más fácil una especie que aún no se tiene, y la suerte garantizada
 pond.has = (id) => !!state.ducks.caught[id];
+// (los destellos de los patos raros: estrellitas que suben despacio)
+pond.onSparkle = (x, y, z, c) => farmParticles.spawn(x, y, z, 0, 0.5, 0, 0.12, 0.6, c, 0, SHAPE.star);
 pond.force = () => (state.ducks.dryM >= PITY.mythic ? 3 : state.ducks.dryL >= PITY.legendary ? 2 : null);
 // Un legendario o un mítico en el prado: se avisa (si se está en él)
 pond.onRare = (w) => {
@@ -1477,6 +1479,21 @@ function tutEvent(e) {
 }
 const fmtTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
 let wrongAt = 0;
+// Presentación de un pato nuevo (o legendario o mítico, aunque se tenga): en el centro, con los rayos
+// de su rareza, su dibujo grande saltando y su nombre (DEBUG > ARTE > PATOS POR RAREZA)
+let revealT = 0;
+function duckReveal(d, fresh) {
+    if (!(Settings.art && Settings.artRarity)) return;
+    const el = $('well-reveal');
+    el.style.setProperty('--tier', d.rarity.color);
+    el.innerHTML = `<div class="rays"></div><div class="duck-hero">${duckPic(d)}</div><b>${d.name}</b><em>${d.rarity.name}${fresh ? L(' · NEW!', ' · ¡NUEVO!') : ''}</em>`;
+    el.className = 'well-reveal in duck-reveal';
+    clearTimeout(revealT);
+    revealT = setTimeout(() => {
+        el.className = 'well-reveal out duck-reveal';
+        revealT = setTimeout(() => (el.className = 'well-reveal hidden'), 300);
+    }, d.tier >= 2 ? 2200 : 1500);
+}
 function duckEvents(evs) {
     for (const e of evs) {
         tutEvent(e);
@@ -1498,6 +1515,7 @@ function duckEvents(evs) {
             sfx.quack();
             sfx.play(d.rarity.sfx);
             medal(`${d.name} · ${d.rarity.name}${fresh ? L(' · NEW!', ' · ¡NUEVO!') : ''}`, 'reward');
+            if (fresh || d.tier >= 2) duckReveal(d, fresh);
             if (fresh && caughtN() === DUCKS.length) stage(L('ALL 100 DUCKS!', '¡LOS 100 PATOS!'), L('THE GREATEST DUCK WRANGLER', 'EL MAYOR CAZADOR DE PATOS'));
             if (!state.ducks.flown && !tut) tut = { step: 'wait', t: 0, id: d.id };
         } else if (e.type === 'start') {
@@ -4806,4 +4824,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { renderer, atmo, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { renderer, atmo, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };

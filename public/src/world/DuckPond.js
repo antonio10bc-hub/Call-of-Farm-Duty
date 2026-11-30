@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { VoxelModel } from '../render/VoxelModel.js';
-import { box, toon } from '../render/materials.js';
+import { box, toon, outline, OUTLINE } from '../render/materials.js';
+import { Settings } from '../core/Settings.js';
+import { PAL } from '../content/palette.js';
+// Contorno de cada rareza (art bible §1.3): raro agua, épico violeta, legendario oro, mítico rojo
+// granero con un segundo contorno de oro
+const RARITY_INK = [PAL.water, PAL.violet, PAL.gold, PAL.barn];
+const SPARKLE = [0, 1, 3, 5]; // (destellos por segundo de cada rareza)
 import { REGIONS, G, GN, cellX, cellZ, regionAt, groundAt, isWater, toXZ, VW } from './valley.js';
 import { CIRCUITS, RARITY, MEDALS, circuitPath, rollDuck } from '../content/ducks.js';
 
@@ -221,7 +227,24 @@ export class DuckPond extends VoxelModel {
             body.add(aura);
         }
         g.scale.setScalar(s);
+        if (Settings.art && Settings.artRarity && RARITY_INK[def.tier] !== undefined) this.rarityInk(g, def.tier); // (los de la cinemática no tienen rareza)
         return { g, body, head, wings };
+    }
+
+    // El contorno, del color de su rareza (cambia el color, no el grosor); el mítico, además, con un
+    // segundo contorno de oro por fuera
+    rarityInk(g, tier) {
+        const R = (this.rarityMats = this.rarityMats || RARITY_INK.map((c) => this.own(outline(c))));
+        const gold = (this.goldHull = this.goldHull || this.own(outline(PAL.gold)));
+        const hulls = [];
+        g.traverse((o) => o.isMesh && o.material === this.outlineMat && hulls.push(o));
+        for (const o of hulls) {
+            o.material = R[tier];
+            if (tier === 3 && o.geometry.parameters) {
+                const p = o.geometry.parameters, h = new THREE.Mesh(box(p.width + OUTLINE * 2, p.height + OUTLINE * 2, p.depth + OUTLINE * 2), gold);
+                o.add(h);
+            }
+        }
     }
 
     // Aleteo: k de 0 (plegadas) a 1 (batiendo); t, el reloj
@@ -616,6 +639,9 @@ export class DuckPond extends VoxelModel {
     // Un pato de especie según su estado: escondido, posado, nadando, saltando, fuera o volviendo
     // a esconderse (y entonces desaparece)
     tick(w, dt, time, player) {
+        // (los épicos o más raros sueltan destellos de su color a su alrededor)
+        const sp = w.def && Settings.art && Settings.artRarity ? SPARKLE[w.def.tier] : 0;
+        if (sp && this.onSparkle && w.m && w.m.g.visible && Math.random() < dt * sp) this.onSparkle(w.x + (Math.random() - 0.5) * 1.4, w.y + 0.4 + Math.random() * 1.2, w.z + (Math.random() - 0.5) * 1.4, RARITY_INK[w.def.tier]);
         if (w.beam) {
             w.beam.visible = !w.pull;
             w.beam.position.set(w.x, w.y + 20.5, w.z);
@@ -859,7 +885,7 @@ export class DuckPond extends VoxelModel {
         const m = this.model(ghost.def, 2.8);
         m.g.traverse((o) => {
             if (!o.isMesh) return;
-            if (o.material === this.outlineMat) o.visible = false;
+            if (o.material === this.outlineMat || (this.rarityMats || []).includes(o.material) || o.material === this.goldHull) o.visible = false;
             else o.material = this.glowMat(0xffffff, 0.32);
         });
         this.ringGroup.add(m.g);
