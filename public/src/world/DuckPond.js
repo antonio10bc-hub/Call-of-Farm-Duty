@@ -42,27 +42,7 @@ const nearest = (x, z, ok = () => true) => CELLS.filter((k) => ok(cellX(k), cell
 const k0 = nearest(CX, CZ);
 export const POND_AT = { x: cellX(k0), z: cellZ(k0) }; // (el centro del prado)
 
-// ---------- Los biomas: el prado partido en zonas de clima (como en un juego de bichos) ----------
-// Cada celda, del bioma de la semilla más cercana (en el boceto de pantalla, u y v; en el orden de
-// BIOMES): nieve y picos al fondo (junto a la montaña), luego lava, desierto, pradera de flores y,
-// delante, junto al río, la playa. Las fronteras son bruscas: el prado no da para más
-const BIO_SEEDS = { snow: [164, 118], peaks: [200, 120], lava: [194, 145], desert: [192, 164], flowers: [190, 182], beach: [192, 196] };
-const BIO = new Int8Array(GN * GN).fill(-1);
-for (const k of CELLS) {
-    let bd = 1e9;
-    for (const B of BIOMES) {
-        const [u, v] = BIO_SEEDS[B.id], d = (G.u[k] - u) ** 2 + (G.v[k] - v) ** 2;
-        if (d < bd) { bd = d; BIO[k] = B.i; }
-    }
-}
-// El bioma en un punto del mundo (índice en BIOMES, o -1: fuera del prado)
-export const biomeAt = (x, z) => {
-    const k = cellIndex(x, z);
-    return k < 0 ? -1 : BIO[k];
-};
-const BX = Object.fromEntries(BIOMES.map((b) => [b.id, b.i])); // (BX.snow, BX.lava...: su índice)
-const BCELLS = BIOMES.map((b) => CELLS.filter((k) => BIO[k] === b.i));
-const BCENTER = BCELLS.map((ks) => ({ x: ks.reduce((s, k) => s + cellX(k), 0) / ks.length, z: ks.reduce((s, k) => s + cellZ(k), 0) / ks.length }));
+const BX = Object.fromEntries(BIOMES.map((b) => [b.id, b.i])); // (BX.snow, BX.lava...: su índice en BIOMES)
 
 // ---------- El prado limpio: dónde va cada cosa (siempre igual: con su semilla) ----------
 const seeded = (a) => () => {
@@ -71,57 +51,64 @@ const seeded = (a) => () => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-// Por bioma: su estanque (agua, hielo, oasis, laguna, lava...), una cueva (iglú, cueva, volcán,
-// pirámide, tronco hueco o cabaña), árboles en los que posarse (pinos nevados, agujas de roca,
-// árboles quemados, cactus, árboles en flor o palmeras), matas en las que esconderse (ventisqueros,
-// pedruscos, montones de ceniza, matojos secos, matas de flores o hierba de duna) y adornos. La
-// pradera de flores, además, el estanque grande (el de exhibición: MEADOW.ponds[0])
+// Una pradera con un lago grande en medio (el de exhibición: MEADOW.ponds[0]) y, en su orilla, la
+// caseta de los patos, con la puerta hacia donde se llega (MEADOW.entry, delante de ella). Alrededor,
+// árboles en flor (en su copa se posan patos), matas de flores (de ellas asoman), troncos huecos
+// (sus cuevas) y adornos. Todo, del estilo de la pradera de flores (b: su bioma en BIOMES, para el
+// decorado); sus escondites no son de ningún bioma (los patos de todos salen aquí hasta que se
+// abran las Tierras Salvajes)
 export const MEADOW = (() => {
-    const rnd = seeded(4242);
+    const rnd = seeded(4242), b = BX.flowers;
     const all = [], far = (x, z, m) => all.every((o) => Math.hypot(o.x - x, o.z - z) > o.room + m);
-    const inB = (b) => (x, z) => inZone(x, z) && biomeAt(x, z) === b;
-    const ring = (b, x, z, r) => Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 0.52) * r, z + Math.sin(i * 0.52) * r]).every(([a, c]) => inB(b)(a, c));
-    // n cosas del bioma b, a room de lo ya puesto (y lo suyo: room), donde ok(x, z)
-    const place = (b, n, room, ok, make) => {
-        const out = [], ks = BCELLS[b];
-        for (let tries = 0; out.length < n && tries < 3000; tries++) {
-            const k = ks[(rnd() * ks.length) | 0], x = cellX(k) + (rnd() - 0.5) * 1.6, z = cellZ(k) + (rnd() - 0.5) * 1.6;
+    const ring = (x, z, r) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * 0.393) * r, z + Math.sin(i * 0.393) * r]).every(([a, c]) => inZone(a, c));
+    const add = (o) => { o.b = b; all.push(o); return o; };
+    // n cosas a room de lo ya puesto (y lo suyo: room), donde ok(x, z)
+    const place = (n, room, ok, make) => {
+        const out = [];
+        for (let tries = 0; out.length < n && tries < 4000; tries++) {
+            const k = CELLS[(rnd() * CELLS.length) | 0], x = cellX(k) + (rnd() - 0.5) * 1.6, z = cellZ(k) + (rnd() - 0.5) * 1.6;
             if (!ok(x, z) || !far(x, z, room)) continue;
-            const o = { x, z, b, ...make(x, z) };
+            const o = add({ x, z, ...make(x, z) });
             o.room = o.room ?? room;
             out.push(o);
-            all.push(o);
         }
         return out;
     };
-    // Un estanque de radio r (si no cabe, uno más pequeño)
-    const pond = (b, r, min = 2.2) => {
-        for (; r >= min; r -= 0.4) {
-            const p = place(b, 1, 3, (x, z) => ring(b, x, z, r + 2.2), () => ({ r, room: r + 2 }));
-            if (p.length) return p[0];
-        }
-        return null;
-    };
-    const show = pond(BX.flowers, 5);
-    const ponds = [show, ...BIOMES.map((bi) => pond(bi.i, bi.id === 'beach' ? 4.2 : 3.2))].filter(Boolean);
-    const caves = [], trees = [], bushes = [], deco = [];
-    for (const bi of BIOMES) {
-        const b = bi.i, C = BCENTER[b];
-        caves.push(...place(b, 1, 3, (x, z) => ring(b, x, z, 3.2), (x, z) => ({ ry: Math.atan2(C.x - x, C.z - z), room: 3.6 })));
-        trees.push(...place(b, 3, 2.6, (x, z) => ring(b, x, z, 2), () => ({ s: 0.85 + rnd() * 0.35, room: 2 })));
-        bushes.push(...place(b, 4, 1.8, (x, z) => ring(b, x, z, 1.3), () => ({ s: 1 + rnd() * 0.5, v: rnd(), room: 1.2 })));
-        deco.push(...place(b, 7, 1.4, (x, z) => ring(b, x, z, 1), () => ({ s: 0.7 + rnd() * 0.6, v: rnd(), k: (rnd() * 3) | 0, room: 0.9 })));
+    // El lago: el más grande que quepa, lo más cerca del centro del prado
+    let lake = null;
+    for (let r = 10; r >= 4 && !lake; r -= 0.5) {
+        const ks = CELLS.filter((k) => ring(cellX(k), cellZ(k), r + 2.5)).sort((a, c) => Math.hypot(cellX(a) - CX, cellZ(a) - CZ) - Math.hypot(cellX(c) - CX, cellZ(c) - CZ));
+        if (ks.length) lake = add({ x: cellX(ks[0]), z: cellZ(ks[0]), r, room: r + 1.5, lake: true });
     }
-    const ke = nearest(CX, CZ, (x, z) => far(x, z, 2.5));
-    return { ponds, caves, trees, bushes, deco, all, entry: { x: cellX(ke), z: cellZ(ke) } };
+    // La caseta: en la orilla que mira al centro del prado (con prado de sobra delante); mira hacia
+    // fuera del lago
+    let hut = null, best = -1e9;
+    const toC = Math.atan2(CZ - lake.z, CX - lake.x);
+    for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2, d = lake.r + 2.2, x = lake.x + Math.cos(a) * d, z = lake.z + Math.sin(a) * d;
+        if (!ring(x, z, 3)) continue;
+        let room = 0;
+        while (room < 10 && inZone(x + Math.cos(a) * (room + 3), z + Math.sin(a) * (room + 3))) room++;
+        const score = (room >= 10 ? 10 : room - 20) + Math.cos(a - toC) * 5;
+        if (score > best) { best = score; hut = { x, z, a }; }
+    }
+    hut = add({ x: hut.x, z: hut.z, ry: Math.atan2(Math.cos(hut.a), Math.sin(hut.a)), out: { x: Math.cos(hut.a), z: Math.sin(hut.a) }, room: 4, hut: true });
+    const entry = { x: hut.x + hut.out.x * 7.5, z: hut.z + hut.out.z * 7.5 };
+    all.push({ x: entry.x, z: entry.z, room: 2.5 }); // (el sitio de llegar, despejado)
+    const pond2 = place(1, 4, (x, z) => ring(x, z, 4.5), () => ({ r: 2.6, room: 4 }));
+    const caves = place(2, 6, (x, z) => ring(x, z, 3.2), (x, z) => ({ ry: Math.atan2(lake.x - x, lake.z - z), room: 3.6 }));
+    const trees = place(11, 3.5, (x, z) => ring(x, z, 2.2), () => ({ s: 0.85 + rnd() * 0.35, room: 2.2 }));
+    const bushes = place(16, 2, (x, z) => ring(x, z, 1.3), () => ({ s: 1 + rnd() * 0.5, v: rnd(), room: 1.2 }));
+    const deco = place(8, 2, (x, z) => ring(x, z, 1), () => ({ s: 0.7 + rnd() * 0.6, v: rnd(), k: (rnd() * 2) | 0, room: 0.9 }));
+    return { ponds: [lake, ...pond2], hut, caves, trees, bushes, deco, all, entry };
 })();
 export const inWater = (x, z) => MEADOW.ponds.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
 // Se puede pisar: el prado, sin el agua de sus estanques
 export const inPond = (x, z) => inZone(x, z) && !inWater(x, z);
 
 // El suelo de cada bioma (a manchas grandes, como la hierba del valle) y el de sus estanques:
-// agua y orilla
-const GROUND = {
+// agua y orilla (las Tierras Salvajes los usarán; el prado es de pradera)
+export const GROUND = {
     snow: [0xf2f5fa, 0xe4ebf4, 0xd6e0ee, 0xfbfcff],
     peaks: [0x9a948a, 0x8a857c, 0xa8a398, 0x7c776f],
     lava: [0x3a3034, 0x2e282c, 0x463a3a, 0x342a2c],
@@ -129,7 +116,7 @@ const GROUND = {
     flowers: [0x6cc04a, 0x78cc52, 0x62b444, 0x86d45a],
     beach: [0xf4e2b0, 0xecd69c, 0xf8eccc, 0xe8d090],
 };
-const POOL = {
+export const POOL = {
     snow: { w: [0x5aa8d8, 0x6ab8e4], rim: [0xd8eef8, 0xc4e2f4] },
     peaks: { w: [0x2e6a9a, 0x3a78a8], rim: [0x6a665e, 0x7a766e] },
     lava: { w: [0xf08a1e, 0xffa02e], rim: [0x6a2a1e, 0x1e1a1e] },
@@ -137,27 +124,35 @@ const POOL = {
     flowers: { w: [0x3a9ad8, 0x4aa8e0], rim: [0x4f9e3c, 0x5aae3c] },
     beach: { w: [0x2ec4d0, 0x4ad8e0], rim: [0xf6f3ea, 0xe4f4f6] },
 };
-// El color del suelo limpio (o null: fuera del prado)
-export function lushColor(x, z) {
-    if (regionAt(x, z) !== SE) return null;
-    const id = BIOMES[Math.max(0, biomeAt(x, z))].id, c = Math.floor(x), r = Math.floor(z), h = ((c * 7 + r * 3) % 3) * 0.4;
-    for (const p of MEADOW.ponds) {
-        const d = Math.hypot(x - p.x, z - p.z), P = POOL[BIOMES[p.b].id];
-        if (d < p.r) {
-            if (P === POOL.lava && Math.sin(x * 1.7 + z) + Math.sin(z * 1.3 - x * 0.5) > 1.3) return 0xffd23f; // (la lava, con vetas más claras)
-            if (P === POOL.beach && d < p.r * 0.5) return 0x1ea8c8; // (la laguna, más honda en medio)
-            return P.w[(c + r) & 1];
-        }
-        if (d < p.r + 1.6) return P.rim[(c + r) & 1];
-        if (P === POOL.beach && d < p.r + 2.6) return 0xe8d4a0; // (la arena mojada)
-    }
-    const G4 = GROUND[id];
+// El suelo de un bioma en un punto (sin sus estanques)
+export function biomeGround(id, x, z) {
+    const c = Math.floor(x), r = Math.floor(z), h = ((c * 7 + r * 3) % 3) * 0.4, G4 = GROUND[id];
     if (id === 'desert') return G4[Math.abs(Math.floor(Math.sin(x * 0.45 + Math.sin(z * 0.2) * 1.5) * 2 + h)) % 4]; // (rizos de duna)
     if (id === 'lava' && Math.abs(Math.sin(x * 0.16 + Math.sin(z * 0.19) * 2.4)) < 0.16) return (c + r) & 1 ? 0xe8502e : 0xff7a2e; // (grietas al rojo)
     if (id === 'peaks' && Math.sin(x * 0.4) + Math.sin(z * 0.37 + x * 0.1) > 1.5) return 0x7a9a4a; // (musgo)
     const n = Math.sin(x * 0.21) + Math.sin(z * 0.17 + x * 0.05) + h;
     return G4[Math.abs(Math.floor(n * 1.3)) % 4];
 }
+const LAKE_W = [0x3a8ad0, 0x4a9ad8], LAKE_DEEP = 0x2e78c0, SHORE = [0xe8d49a, 0xf0dca8];
+// El color del suelo limpio (o null: fuera del prado): la pradera, el lago (más hondo en medio,
+// con su playita de arena) y el estanque pequeño
+export function lushColor(x, z) {
+    if (regionAt(x, z) !== SE) return null;
+    const c = Math.floor(x), r = Math.floor(z);
+    for (const p of MEADOW.ponds) {
+        const d = Math.hypot(x - p.x, z - p.z), P = POOL.flowers;
+        if (p.lake) {
+            if (d < p.r * 0.55) return LAKE_DEEP;
+            if (d < p.r) return LAKE_W[(c + r) & 1];
+            if (d < p.r + 1.8) return SHORE[(c + r) & 1];
+            continue;
+        }
+        if (d < p.r) return P.w[(c + r) & 1];
+        if (d < p.r + 1.2) return P.rim[(c + r) & 1];
+    }
+    return biomeGround('flowers', x, z);
+}
+
 
 // Los aros de un circuito en el mundo: { x, y, z } (por encima del suelo de alrededor)
 export function circuitRings(c) {
@@ -739,6 +734,32 @@ export class DuckPond extends VoxelModel {
                 }
             }
         }
+        // La caseta de los patos: sobre pilotes en la orilla del lago, con su tejado rojo a escalones,
+        // la puerta (y un cartel con un pato) hacia el prado, escalones para subir y, por detrás, una
+        // rampa que baja al agua
+        {
+            const h = MEADOW.hut, g = grp(h.x, h.z, h.ry), P = (...a) => this.part(g, ...a), WOOD = 0x9a6a3a, PLANK = 0xd8b077;
+            g.scale.setScalar(1.25);
+            for (const [x, z] of [[-2, -1.8], [2, -1.8], [-2, 1.8], [2, 1.8]]) P(0.35, 1, 0.35, PAL.woodDark, x, 0.5, z);
+            P(4.8, 0.3, 4.4, WOOD, 0, 1.05, 0);
+            P(3.8, 2.4, 3.2, PLANK, 0, 2.4, -0.2);
+            for (const y of [1.7, 2.4, 3.1]) P(3.85, 0.06, 3.25, 0xc89c64, 0, y, -0.2, false); // (las tablas)
+            [[4.6, 0.5, 4], [3.6, 0.5, 3], [2.4, 0.45, 2], [1.2, 0.4, 1]].reduce((y, [w, hh, d]) => (P(w, hh, d, PAL.barn, 0, y + hh / 2, -0.2), y + hh), 3.6);
+            P(0.08, 1.1, 0.08, PAL.woodDark, 0, 5.9, -0.2); // (el mástil, con su banderín)
+            P(0.7, 0.4, 0.05, PAL.gold, 0.38, 6.25, -0.2, false);
+            P(1.1, 1.5, 0.12, 0x1a120a, 0, 1.95, 1.42, false); // (la puerta)
+            P(1.5, 0.2, 0.2, WOOD, 0, 2.8, 1.45);
+            P(1.8, 0.7, 0.14, PAL.cream, 0, 3.3, 1.46); // (el cartel, con su pato)
+            P(0.5, 0.26, 0.05, PAL.gold, -0.08, 3.22, 1.55, false);
+            P(0.24, 0.24, 0.05, PAL.gold, 0.22, 3.42, 1.55, false);
+            P(0.14, 0.08, 0.05, PAL.orange, 0.4, 3.4, 1.55, false);
+            for (const x of [-1.91, 1.91]) P(0.06, 0.7, 0.8, 0x9fd4ff, x, 2.5, -0.2, false); // (ventanas)
+            for (const [y, z] of [[0.75, 2.45], [0.4, 2.85]]) P(1.4, 0.2, 0.45, WOOD, 0, y, z); // (escalones)
+            const ramp = P(1.1, 0.14, 3, WOOD, 0, 0.45, -3.3);
+            ramp.rotation.x = -0.32;
+            for (const x of [-0.6, 0.6]) P(0.12, 0.7, 0.12, PAL.woodDark, x, 1.3, 2.1, false); // (barandilla)
+            h.mouth = { x: h.x + h.out.x * 4, z: h.z + h.out.z * 4, ry: Math.atan2(-h.out.z, h.out.x) };
+        }
         // Cuevas (los patos se asoman a su boca): iglú, cueva, volcán, pirámide, tronco hueco y
         // cabaña de playa
         for (const c of MEADOW.caves) {
@@ -863,7 +884,7 @@ export class DuckPond extends VoxelModel {
         for (let i = 0; i < 6000 && flowers.length < 420; i++) {
             const k = CELLS[(rnd() * CELLS.length) | 0], x = cellX(k) + (rnd() - 0.5) * 2, z = cellZ(k) + (rnd() - 0.5) * 2;
             if (!clear(x, z)) continue;
-            const b = BIOMES[biomeAt(x, z)].id;
+            const b = 'flowers';
             if (b !== 'flowers') { if (b !== 'snow' && rnd() < 0.12) tufts.push([x, at(x, z), z, b]); continue; }
             if (rnd() < 0.25) tufts.push([x, at(x, z), z, b]);
             else flowers.push([x, at(x, z), z, FC[Math.abs(Math.floor(Math.sin(x * 0.15) * 3 + Math.cos(z * 0.13) * 3)) % FC.length]]);
@@ -885,21 +906,25 @@ export class DuckPond extends VoxelModel {
         this.bake([M]);
         M.add(fm, tm);
         this.buildWeather(M);
-        // Los escondites (cap: cuántos patos caben; b: su bioma)
+        // Los escondites (cap: cuántos patos caben; b: su bioma, o null: de todos, los del prado). En el
+        // lago nadan en su anillo de fuera (los de exhibición, más dentro); de la caseta se asoman por
+        // la puerta
         this.spots = [
-            ...MEADOW.bushes.map((o) => ({ kind: 'bush', o, b: o.b, cap: 1, n: 0 })),
-            ...MEADOW.trees.map((o) => ({ kind: 'tree', o, b: o.b, cap: 2, n: 0 })),
-            ...MEADOW.caves.map((o) => ({ kind: 'cave', o, b: o.b, cap: 2, n: 0 })),
-            ...MEADOW.ponds.slice(1).map((o) => ({ kind: 'pond', o, b: o.b, cap: 3, n: 0 })), // (el grande es el de exhibición)
+            ...MEADOW.bushes.map((o) => ({ kind: 'bush', o, b: null, cap: 1, n: 0 })),
+            ...MEADOW.trees.map((o) => ({ kind: 'tree', o, b: null, cap: 2, n: 0 })),
+            ...[...MEADOW.caves, MEADOW.hut].map((o) => ({ kind: 'cave', o, b: null, cap: 2, n: 0 })),
+            ...MEADOW.ponds.map((o) => ({ kind: 'pond', o, b: null, cap: o.lake ? 4 : 3, n: 0 })),
         ];
     }
 
     // El clima de cada bioma, en movimiento: copos que caen en la nieve, chispas que suben del
     // volcán y burbujas que revientan en la lava (pocas piezas en una malla cada cosa)
-    buildWeather(M) {
-        const ks = BCELLS[BX.snow], flakes = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(0xffffff, 0.9), 70);
+    // snow: los puntos [x, z] donde nieva
+    buildWeather(M, snow = []) {
+        const ks = snow, nf = ks.length ? 70 : 0, flakes = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(0xffffff, 0.9), Math.max(1, nf));
         flakes.frustumCulled = false;
-        this.flakes = { mesh: flakes, p: Array.from({ length: 70 }, (_, i) => { const k = ks[(i * 7919) % ks.length]; return [cellX(k) + Math.random() * 2, Math.random() * 12, cellZ(k) + Math.random() * 2, Math.random() * 6]; }) };
+        flakes.count = nf;
+        this.flakes = { mesh: flakes, p: Array.from({ length: nf }, (_, i) => { const [x, z] = ks[(i * 7919) % ks.length]; return [x + Math.random() * 2, Math.random() * 12, z + Math.random() * 2, Math.random() * 6]; }) };
         const vents = [...MEADOW.caves.filter((c) => c.crater).map((c) => ({ ...c.crater, r: 0.6 })), ...(this.lavaPools || []).map((p) => ({ x: p.x, y: p.y, z: p.z, r: p.r * 0.7 }))];
         const sparks = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(0xffa02e, 0.95), 40);
         sparks.frustumCulled = false;
@@ -981,12 +1006,13 @@ export class DuckPond extends VoxelModel {
         if (!def || !free.length || this.ducks.length >= MAX) return null;
         // (sale en un escondite de su bioma; si está lleno, sale otro de la misma rareza de un bioma
         // con sitio)
-        let mine = free.filter((s) => s.b === def.biome);
+        const fits = (s, d) => s.b == null || s.b === d.biome; // (los del prado son de todos)
+        let mine = free.filter((s) => fits(s, def));
         if (!mine.length) {
-            const alt = TIER_DUCKS[def.tier].filter((d) => free.some((s) => s.b === d.biome));
+            const alt = TIER_DUCKS[def.tier].filter((d) => free.some((s) => fits(s, d)));
             if (!alt.length) return null;
             def = alt[(Math.random() * alt.length) | 0];
-            mine = free.filter((s) => s.b === def.biome);
+            mine = free.filter((s) => fits(s, def));
         }
         const spot = mine[(Math.random() * mine.length) | 0], m = this.model(def), w = this.walker(def, m, 0, 0);
         spot.n++;
@@ -1115,7 +1141,7 @@ export class DuckPond extends VoxelModel {
         w.life -= dt;
         if (w.state === 'out' && w.life <= 0 && near > scare) {
             // A esconderse: al escondite libre más cercano de su bioma (mata o cueva); al llegar, desaparece
-            const s = this.spots.filter((s) => (s.kind === 'bush' || s.kind === 'cave') && s.n < s.cap && s.b === w.def.biome).sort((a, b) => Math.hypot(a.o.x - w.x, a.o.z - w.z) - Math.hypot(b.o.x - w.x, b.o.z - w.z))[0];
+            const s = this.spots.filter((s) => (s.kind === 'bush' || s.kind === 'cave') && s.n < s.cap && (s.b == null || s.b === w.def.biome)).sort((a, b) => Math.hypot(a.o.x - w.x, a.o.z - w.z) - Math.hypot(b.o.x - w.x, b.o.z - w.z))[0];
             if (s) { w.state = 'leave'; w.home = s.kind === 'cave' ? s.o.mouth : s.o; w.tx = w.home.x; w.tz = w.home.z; } else w.life = 10;
         }
         if (w.state === 'leave' && near < scare) w.state = 'out';
@@ -1168,7 +1194,8 @@ export class DuckPond extends VoxelModel {
             w.ry = time * 0.2 + w.off * 3;
         } else {
             const dir = w.off > 0 ? 1 : -1;
-            w.x = o.x + Math.cos(w.a) * o.r * 0.6; w.z = o.z + Math.sin(w.a) * o.r * 0.6;
+            const rr = o.r * (o.lake ? 0.82 : 0.6);
+            w.x = o.x + Math.cos(w.a) * rr; w.z = o.z + Math.sin(w.a) * rr;
             w.y = o.y + Math.sin(time * 2 + w.off) * 0.04;
             w.ry = Math.atan2(-Math.cos(w.a) * dir, -Math.sin(w.a) * dir);
         }
@@ -1199,10 +1226,8 @@ export class DuckPond extends VoxelModel {
             if (inPond(nx, nz)) { w.x = nx; w.z = nz; } else { w.tx = w.x; w.tz = w.z; w.wait = 0; }
             w.ry = Math.atan2(-dz, dx);
         } else if ((w.wait -= dt) <= 0) {
-            // (los de especie pasean por su bioma; si se han salido, vuelven hacia él)
-            let to = { x: w.x + (Math.random() - 0.5) * 10, z: w.z + (Math.random() - 0.5) * 10 };
-            if (w.def && biomeAt(w.x, w.z) !== w.def.biome) to = { x: w.x + (BCENTER[w.def.biome].x - w.x) * 0.5, z: w.z + (BCENTER[w.def.biome].z - w.z) * 0.5 };
-            if (inPond(to.x, to.z) && (!w.def || biomeAt(to.x, to.z) === w.def.biome || biomeAt(w.x, w.z) !== w.def.biome)) { w.tx = to.x; w.tz = to.z; }
+            const to = { x: w.x + (Math.random() - 0.5) * 10, z: w.z + (Math.random() - 0.5) * 10 };
+            if (inPond(to.x, to.z)) { w.tx = to.x; w.tz = to.z; }
             w.wait = 1 + Math.random() * 4;
         }
         const ground = groundAt(w.x, w.z), moving = d > 0.3;
