@@ -23,6 +23,7 @@ import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
 import { DuckRide, RUN_IDLE, GHOST_HZ } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
+import { Wilds } from './world/Wilds.js';
 import { entityModel } from './game/Prologue.js';
 import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME, BIOMES } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
@@ -3944,6 +3945,13 @@ function refreshDucksDbg() {
     const D = state.ducks;
     $('dbg-ducks-info').textContent = `${D.open ? L('OPEN', 'ABIERTO') : L('LOCKED', 'CERRADO')} · ${L('DUCKS', 'PATOS')} ${Object.keys(D.caught).length}/${DUCKS.length} · ${L('CIRCUITS', 'CIRCUITOS')} ${Object.keys(D.best).length}/${CIRCUITS.length}${D.flown ? '' : L(' · NOT FLOWN YET', ' · AÚN SIN VOLAR')}`;
 }
+// Las Tierras Salvajes (el anillo de biomas alrededor del valle): de momento, solo desde DEBUG
+const wilds = new Wilds(farmScene);
+function showWilds(on) {
+    wilds.show(on);
+    farm.setEdgeClouds(!on);
+}
+tapBtn('dbg-wilds', () => { showWilds(!wilds.root.visible); sfx.play('ui'); });
 tapBtn('dbg-ducks-reset', () => { resetDucks(); refreshDucksDbg(); sfx.play('ui'); });
 tapBtn('dbg-ducks-open', () => {
     if (!state.ducks.open) {
@@ -4845,4 +4853,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { renderer, atmo, ambient, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { renderer, wilds, showWilds, atmo, ambient, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };

@@ -1479,6 +1479,13 @@ export class Farm {
         this.updateClouds(0);
     }
 
+    // Los bancos de nubes del borde del valle: fuera cuando se abren las Tierras Salvajes (el valle ya
+    // no acaba ahí)
+    setEdgeClouds(on) {
+        this.edgeClouds = this.edgeClouds || this.animated.filter((e) => e.positions.length && e.positions[0].sink).map((e) => e.mesh);
+        for (const m of this.edgeClouds) m.visible = on;
+    }
+
     updateClouds(dt) {
         const V = FARM.valley, fp = this.fp, k = fp ? FP_CLOUD_K : 1, kh = fp ? FP_CLOUD_H : 1, lift = fp ? FP_CLOUD_Y : 0;
         let i = 0;

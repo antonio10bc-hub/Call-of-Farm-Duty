@@ -116,6 +116,17 @@ test('patos (DEBUG): empezar de 0 deja la zona abandonada y la cinemática se ve
     await tap('#dbg-ducks-open');
     await page.evaluate(() => { game.state.ducks.caught.d3 = 2; game.state.ducks.best.c0 = 30; game.state.ducks.flown = true; });
     expect(await page.evaluate(() => [game.state.ducks.open, !!game.pond.meadow, !!game.farm.lush])).toEqual([true, true, true]);
+    // Las Tierras Salvajes (DEBUG): el anillo de biomas se construye alrededor del valle (sus 8
+    // biomas, sin tocar el valle) y quita las nubes del borde; otra vez, se ocultan y vuelven las nubes
+    await tap('#dbg-wilds');
+    expect(await page.evaluate(async () => {
+        const W = await import('/src/world/Wilds.js'), V = await import('/src/world/valley.js');
+        const D = W.wildsData(), seen = new Set(D.bio.filter((b) => b >= 0));
+        const [bx, bz] = V.toXZ(100, 100); // (en medio del valle: no es del anillo)
+        return [game.wilds.root.visible, game.wilds.count > 1000, seen.size, W.wildGround(bx, bz), game.farm.edgeClouds.every((m) => !m.visible)];
+    })).toEqual([true, true, 8, null, true]);
+    await tap('#dbg-wilds');
+    expect(await page.evaluate(() => [game.wilds.root.visible, game.farm.edgeClouds.every((m) => m.visible)])).toEqual([false, true]);
     // Empezar de 0: la zona, otra vez abandonada (con su candado) y los patos, en el lago
     await tap('#dbg-ducks-reset');
     expect(await page.evaluate(() => [game.state.ducks.open, game.state.ducks.flown, Object.keys(game.state.ducks.caught).length, Object.keys(game.state.ducks.best).length, !!game.pond.meadow, !!game.farm.lush, game.pond.flock.length, game.farm.life.ducks.some((d) => d.gone), game.farm.landPosts.se.root.visible])).toEqual([false, false, 0, 0, false, false, 0, false, true]);
