@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel } from '../render/VoxelModel.js';
 import { box, toon } from '../render/materials.js';
 import { L } from '../core/I18n.js';
-import { toUV, toXZ, quant, STEP, hash, sm } from './valley.js';
+import { toUV, toXZ, quant, STEP, hash, sm, G, GN, cellX, cellZ, VW, VH } from './valley.js';
 import { buildIslandProps } from './wildProps.js';
 
 // Las Tierras Salvajes: islas flotantes alrededor del valle (que es otra isla, en su mar de nubes),
@@ -15,6 +15,12 @@ import { buildIslandProps } from './wildProps.js';
 // en el borde y, por debajo, una panza de roca que cuelga, más honda en medio. El agua y la lava
 // que llegan al borde caen en cascada al mar de nubes.
 //
+// Al abrirse, el valle también es una isla flotante: el mar de nubes baja (SEA_Y) y el valle recibe
+// su acantilado a estratos, su panza colgando, sus cascadas y sus nubecillas, como las demás.
+export const SEA_Y = -70; // (el mar de nubes, con las islas abiertas; antes, a ras del valle)
+const SINK = -120; // (de dónde suben las islas en la revelación: bajo el mar de nubes)
+const FALL_TO = -48; // (hasta dónde caen las cascadas: se deshacen antes del mar)
+
 // La regla de la cámara: mira desde delante, así que las islas de detrás flotan más altas y las
 // de delante, más bajas (no tapan el valle).
 
@@ -294,9 +300,61 @@ export class Wilds extends VoxelModel {
         });
         this.weather = new THREE.Group();
         this.root.add(this.weather);
+        this.buildValley(falls);
         this.buildFalls(falls);
         this.props = buildIslandProps(this, D, this.isles, this.weather);
         this.buildCover();
+    }
+
+    // ---------- El valle, isla flotante ----------
+    // Su acantilado: en cada celda del borde, una funda de estratos un pelo más ancha que su columna
+    // (tapa su lado de siempre) desde justo bajo su suelo hasta su panza; dentro, la panza de roca,
+    // más honda en medio (con picos). Sus cascadas: donde el río llega al borde. Y sus nubecillas
+    // debajo del borde, como las de las islas
+    buildValley(falls) {
+        const g = (this.valley = new THREE.Group()), list = [], inside = (k) => k >= 0 && k < GN * GN && G.inside[k] === 1;
+        const cu = VW / 2, cv = VH / 2 - 10, hw = VW / 2 + 16, hh = VH / 2 + 34;
+        const STRATA = [0x8a7a6a, 0x7a6a5a, 0x9a8a7a], SOIL = 0x7a4f2a;
+        for (let k = 0; k < GN * GN; k++) {
+            if (!inside(k)) continue;
+            const i = k % GN, x = cellX(k), z = cellZ(k), [u, v] = toUV(x, z);
+            const nb = [i > 0 ? k - 1 : -1, i < GN - 1 ? k + 1 : -1, k - GN, k + GN], edge = nb.some((q) => !inside(q));
+            const t = Math.min(1, Math.pow(Math.abs(u - cu) / hw, 4) + Math.pow(Math.abs(v - cv) / hh, 4)) ** 0.25;
+            const bot = quant(-(7 + fbm(u * 0.2, v * 0.2, 13) * 3 + 58 * Math.pow(1 - t, 0.7) + fbm(u * 0.3, v * 0.3, 17) * 10 * (1 - t)));
+            const top = G.water[k] ? G.h[k] + 0.3 : G.h[k];
+            if (!edge) { list.push([x, (-0.9 + bot) / 2, z, 2, -0.9 - bot, STRATA[0]]); continue; }
+            const y0 = top - 0.5, soil = y0 - 1.2;
+            list.push([x, (y0 + soil) / 2, z, 2.06, y0 - soil, SOIL]);
+            for (let y = soil, b = 0; y > bot; y -= 1.8, b++) {
+                const y1 = Math.max(bot, y - 1.8);
+                list.push([x, (y + y1) / 2, z, 2.06, y - y1, STRATA[b % 3]]);
+            }
+            if (G.water[k]) for (const q of nb) if (q >= 0 && q < GN * GN && !inside(q)) falls.push({ x, z, y: top, dx: (cellX(q) - x) / 2, dz: (cellZ(q) - z) / 2, lava: false, isl: -1 });
+        }
+        const m = new THREE.InstancedMesh(box(1, 1, 1), this.own(toon(0xffffff)), list.length), o = new THREE.Object3D(), c = new THREE.Color();
+        list.forEach(([x, y, z, w, h, cc], i) => {
+            o.position.set(x, y, z); o.scale.set(w, h, w); o.updateMatrix();
+            m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setHex(cc));
+        });
+        m.frustumCulled = false;
+        g.add(m);
+        // (sus nubecillas: bajo el borde, alrededor)
+        const C = new THREE.Group();
+        for (let j = 0, n = 0; j < 4; j++) {
+            for (let t = 0; t < 1; t += 0.12, n++) {
+                const [u, v] = [[-10 + t * (VW + 20), -28], [VW + 10, -28 + t * (VH + 36)], [VW + 10 - t * (VW + 20), VH + 8], [-10, VH + 8 - t * (VH + 36)]][j];
+                const [x, z] = toXZ(u, v), w = 9 + hash(n, 1, 61) * 8, y = -12 - hash(n, 2, 61) * 8, gg = new THREE.Group();
+                gg.position.set(x, y, z);
+                gg.rotation.y = hash(n, 3, 61) * 6;
+                this.part(gg, w, 1.4, w * 0.7, 0xc4d2e6, 0, 0, 0, false);
+                this.part(gg, w * 0.6, w * 0.35, w * 0.5, 0xe6eef8, -w * 0.15, 0.7 + w * 0.12, 0, false);
+                this.part(gg, w * 0.4, w * 0.28, w * 0.4, 0xffffff, w * 0.2, 0.7 + w * 0.18, 0, false);
+                C.add(gg);
+            }
+        }
+        g.add(C);
+        this.root.add(g);
+        this.bake([C]);
     }
 
     // ---------- La revelación (la cinemática) ----------
@@ -322,7 +380,7 @@ export class Wilds extends VoxelModel {
     startReveal() {
         this.show(true);
         this.rise = WILD_BIOMES.map(() => -1); // (lo que lleva subido cada isla: -1, aún no empieza)
-        for (const g of this.isles) { g.position.y = -60; g.visible = false; }
+        for (const g of this.isles) { g.position.y = SINK; g.visible = false; }
         this.fallMesh.visible = this.weather.visible = false;
         this.cover.mesh.visible = true;
         this.layoutCover();
@@ -371,14 +429,14 @@ export class Wilds extends VoxelModel {
             this.rise.forEach((r, i) => {
                 if (r < 0 || r >= 1) return;
                 const k = (this.rise[i] = Math.min(1, r + dt / 2.4)), e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; // (sale y se pasa un poco)
-                this.isles[i].position.y = -60 * (1 - e);
+                this.isles[i].position.y = SINK * (1 - e);
             });
             this.layoutCover();
             return;
         }
         const o = _o, m = this.fallMesh;
         this.falls.forEach((f, i) => {
-            const len = f.y + 0.3;
+            const len = f.y - FALL_TO;
             for (let j = 0; j < 6; j++) {
                 // (cada trozo baja y vuelve a empezar arriba: la cortina corre)
                 const t = (time * 0.45 + j / 6 + hash(i, j, 5) * 0.2) % 1, y = f.y - t * len;

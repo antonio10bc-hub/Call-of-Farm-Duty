@@ -23,7 +23,7 @@ import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
 import { DuckRide, RUN_IDLE, GHOST_HZ, RIDE_WORLD } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor, PW, inPond } from './world/DuckPond.js';
-import { Wilds, WILD_BIOMES, wildGround, wildLand, wildAt } from './world/Wilds.js';
+import { Wilds, WILD_BIOMES, wildGround, wildLand, wildAt, SEA_Y } from './world/Wilds.js';
 import { entityModel } from './game/Prologue.js';
 import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME, BIOMES } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
@@ -1162,7 +1162,17 @@ const pond = new DuckPond(INK);
 const wilds = new Wilds(farmScene);
 function showWilds(on) {
     wilds.show(on);
+    floatWorld(on ? 1 : 0);
     if (on && state.ducks.open) openWildsWorld();
+}
+// Todo flota (k de 0 a 1): el mar de nubes baja de ras del valle a SEA_Y y la orla de nubes del
+// valle se hunde con él (y, abajo del todo, se quita): el valle, una isla más
+function floatWorld(k) {
+    if (!farm.sea) return;
+    farm.sea.position.y = -0.31 + (SEA_Y + 0.31) * k;
+    farm.setEdgeClouds(k < 1);
+    if (k > 0) for (const m of farm.edgeClouds) m.position.y = (SEA_Y + 0.31) * k * 0.6;
+    else farm.setFirstPerson(!!farm.fp); // (en su sitio: el de siempre, o hundidas en primera persona)
 }
 // Las islas, abiertas de verdad: los patos de cada bioma salen en los escondites de su isla (y los
 // del prado ya no son de ninguna especie); se anda por ellas a pie y en pato, y se vuela de una a
@@ -1369,6 +1379,7 @@ function startWildsCine() {
     document.body.classList.add('cine', 'wilds-cine');
     drag = pan = null;
     wilds.startReveal();
+    floatWorld(0);
     wildsCine = { t: 0, done: new Set(), cam: null, ducks: [], back: { x: rig.fx, z: rig.fz, y: rig.fy, zoom: rig.zoomTarget } };
 }
 // Sin haberla visto (una partida de antes, con el prado ya abierto): en cuanto se pueda
@@ -1388,6 +1399,7 @@ function updateWildsCine(dt) {
         rig.pitchTarget = 58;
         sfx.play('whoosh');
     }
+    if (c.t < 4) floatWorld(ease(Math.min(1, Math.max(0, (c.t - 0.6) / 3)))); // (el mar de nubes baja: el valle queda flotando)
     if (at(3.2, 'rumble')) { rig.shake(0.35); sfx.play('power'); }
     // Las islas, una a una
     const first = 3.8;

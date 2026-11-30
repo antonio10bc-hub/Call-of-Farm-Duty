@@ -248,6 +248,7 @@ export class Farm {
         far.rotation.x = -Math.PI / 2;
         far.position.set(this.cx, -0.31, this.cz);
         root.add(far);
+        this.sea = far; // (con las Tierras Salvajes abiertas, baja: todo flota)
 
         // La pista y las plataformas del recinto, rectas en el mundo (en el suelo y en lo de encima)
         const PF = PLACES.find((p) => p.id === 'farm');

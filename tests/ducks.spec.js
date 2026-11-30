@@ -131,9 +131,11 @@ test('patos (DEBUG): empezar de 0 deja la zona abandonada y la cinemática se ve
         const spots = game.wilds.props.spots;
         return [game.wilds.root.visible, game.wilds.count > 1000, seen.size, W.wildGround(bx, bz), game.wilds.falls.length > 0, new Set(spots.map((s) => s.b)).size, spots.filter((s) => s.kind === 'cave').length];
     })).toEqual([true, true, 8, null, true, 8, 6]); // (cuevas: la de hielo, la pirámide, el barco, la cabaña, el templo y la seta gigante)
+    // (todo flota: el mar de nubes, abajo; sin la orla de nubes del valle, que tiene su panza y su acantilado)
+    expect(await page.evaluate(async () => { const W = await import('/src/world/Wilds.js'); return [game.farm.sea.position.y === W.SEA_Y, game.farm.edgeClouds.every((m) => !m.visible), !!game.wilds.valley]; })).toEqual([true, true, true]);
     // (DEBUG: se ocultan y se vuelven a ver)
     await tap('#dbg-wilds');
-    expect(await page.evaluate(() => [game.wilds.root.visible, game.state.ducks.wilds])).toEqual([false, true]);
+    expect(await page.evaluate(() => [game.wilds.root.visible, game.state.ducks.wilds, game.farm.sea.position.y, game.farm.edgeClouds.every((m) => m.visible)])).toEqual([false, true, -0.31, true]);
     await tap('#dbg-wilds');
     expect(await page.evaluate(() => game.wilds.root.visible)).toBe(true);
     // Empezar de 0: la zona, otra vez abandonada (con su candado) y los patos, en el lago
