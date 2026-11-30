@@ -13,8 +13,13 @@ export const BEAT = 0.5;
 export const MUSIC = {
     file: 'chicken-hut-bluegrass.mp3',
     credit: 'Music: "Chicken Hut Bluegrass" by Shane Ivers - https://www.silvermansound.com (CC BY 4.0)',
-    // [desde (s del tráiler), hasta, segundo de la canción en el que empieza]
-    parts: [[1.6, 32.6, 3.42], [36.7, 40.2, 83.42]],
+    // Los trozos de la canción: desde y hasta (s del tráiler), en qué segundo de la canción empieza,
+    // sus fundidos y, en la cuenta atrás, un filtro que la va apagando (como si se alejara)
+    parts: [
+        { from: 1.6, to: 33.6, at: 3.42, fadeOut: 0.3, lowpass: [29.1, 33.6, 9000, 450] },
+        // el final de la canción entra por debajo del retumbar de la explosión y llega entero al logo
+        { from: 35.3, to: 41.2, at: 81.02, fadeIn: 1.6, fadeOut: 0.8 },
+    ],
 };
 
 export const EDIT = {
@@ -34,19 +39,20 @@ export const EDIT = {
         { scene: 'shotgun', at: 'shot', off: -0.6, sec: 1.5 },
         { scene: 'lmg', at: 'fire', off: -0.2, sec: 1.5 },
         { scene: 'goats', at: 'shot', off: -1.1, sec: 1.5 },
-        { scene: 'bazooka', at: 'shot', off: -0.45, sec: 1.5 },
+        { scene: 'bazooka', at: 'shot', off: 0.05, sec: 1.5 },
         { scene: 'fish', at: 'shot', off: -0.8, sec: 1.5 },
         { scene: 'bees', at: 'shot', off: -0.9, sec: 1.5 },
         { scene: 'magnum', at: 'shot', off: -0.9, sec: 1.5 },
         // LA AMENAZA: alienígenas y el ovni que se lleva las vacas
         { scene: 'alien', at: 'shot', off: -1.3, sec: 2.0 },
         { scene: 'ufocow', at: 'shot', off: -1.1, sec: 2.0 },
-        // EL MUNDO: las islas
-        { scene: 'islands', at: 'volcano', off: 0.3, sec: 1.5 },
-        { scene: 'islands', at: 'glacier', off: 0.2, sec: 0.5 },
-        { scene: 'islands', at: 'coast', off: 0.2, sec: 0.5 },
-        { scene: 'islands', at: 'desert', off: 0.2, sec: 0.5 },
-        { scene: 'islands', at: 'jungle', off: 0.2, sec: 0.5 },
+        // EL PUEBLO: casi vacío, a medias y terminado de día, y de noche
+        { scene: 'town', at: 'early', off: 0.2, sec: 1.0 },
+        { scene: 'town', at: 'mid', off: 0.3, sec: 0.5 },
+        { scene: 'town', at: 'full', off: 0.2, sec: 1.0 },
+        { scene: 'town', at: 'night', off: 0.2, sec: 1.0 },
+        // EL SECRETO: el prado de los patos, de cerca, y un pato que guiña el ojo
+        { scene: 'duckpeek', at: 'wink', off: -0.5, sec: 1.0 },
         // FINAL: la vaca del principio, al atardecer... la cuenta atrás (un plano por número),
         // medio segundo de silencio y la seta
         { scene: 'finale', at: 'calm', off: 0.2, sec: 1.0 },
@@ -68,7 +74,11 @@ export const EDIT = {
         { from: 9.2, to: 10.6, name: 'BRING BIGGER GUNS' },
         { from: 19.7, to: 21.6, name: 'ALIENS WANT YOUR CROPS' },
     ],
+    // Efectos sueltos (del juego) en un instante del tráiler: el «cuac» del guiño
+    sfx: [{ t: 27.62, m: 'quack', a: [] }],
     // Golpes extra del sonido: el rayado de disco y el crescendo de la cuenta atrás
     scratch: 1.4,
-    riser: [28.1, 32.6],
+    riser: [29.1, 33.6],
+    // y, en el medio segundo quieto antes de la explosión, una inspiración que crece hasta el golpe
+    inhale: [33.6, 34.1],
 };

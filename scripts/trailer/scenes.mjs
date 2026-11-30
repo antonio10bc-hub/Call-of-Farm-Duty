@@ -608,7 +608,14 @@ SCENES.bazooka = Object.assign(async (rec) => {
     await rec.eval((p) => game.sniper.lookAt(p.x, p.y, p.z), P);
     await rec.take(0.4);
     await aimShoot(rec, `({ x: ${P.x}, y: ${P.y}, z: ${P.z} })`, { settle: 0.05 });
-    await rec.take(1.6);
+    // el cohete sale: la cámara, a ras de suelo junto a los cerdos, mirando hacia la torre
+    await rec.take(0.25);
+    await rec.eval((p) => {
+        const sn = game.sniper, a = Math.atan2(sn.pos.x - p.x, sn.pos.z - p.z) + 0.9;
+        window.trailer.cam = { x: p.x + Math.sin(a) * 8.5, y: 2.4, z: p.z + Math.cos(a) * 8.5, lx: p.x, ly: 0.8, lz: p.z, fov: 62 };
+    }, P);
+    rec.mark('near');
+    await rec.take(1.8);
 }, { theme: 'truffle' });
 
 // Pistola de oro contra los peces, en pleno salto (vista desde la orilla)
@@ -684,3 +691,82 @@ SCENES.bees = Object.assign(async (rec) => {
     await aimShoot(rec, '(() => { const s = window.__bee; return s.alive && { x: s.x, y: s.y, z: s.z }; })()', { settle: 0.03 });
     await rec.take(1.2);
 }, { theme: 'honey' });
+
+// El pueblo de los mercaderes: casi vacío, terminado de día y de noche (dron dando la vuelta)
+SCENES.town = Object.assign(async (rec) => {
+    await lateGame(rec, { wheat: 4 }, 'day');
+    const setTown = (n) => rec.eval((n) => {
+        const S = game.state;
+        S.story.merchant = true;
+        S.village = n === 'all' ? [...game.allDecor] : game.allDecor.slice(0, n);
+        game.syncMerchantLife(false);
+        for (const c of Object.values(game.clocks)) c.force = 'here';
+    }, n);
+    await rec.eval(async () => { const T = await import('three'); window.__T = T; });
+    const fly = async (a0, sec, mark) => {
+        await rec.eval(([a0, sec]) => {
+            const T = window.__T, H = Object.values(game.farm.village.houses).map((h) => h.g.getWorldPosition(new T.Vector3()));
+            const c = H.reduce((a, b) => a.add(b), new T.Vector3()).multiplyScalar(1 / H.length);
+            const r = Math.max(...H.map((p) => Math.hypot(p.x - c.x, p.z - c.z))) * 1.15, t0 = performance.now();
+            window.trailer.cam = () => {
+                const k = (performance.now() - t0) / (sec * 1000), a = a0 + k * 0.45;
+                return { x: c.x + Math.sin(a) * r, y: c.y + r * 0.42, z: c.z + Math.cos(a) * r, lx: c.x, ly: c.y + 1, lz: c.z, fov: 56 };
+            };
+        }, [a0, sec]);
+        rec.mark(mark);
+        await rec.take(sec);
+    };
+    await setTown(6);
+    await rec.skip(4);
+    await fly(0.6, 1.4, 'early');
+    await setTown(26);
+    await rec.skip(3);
+    await fly(2.2, 1.4, 'mid');
+    await setTown('all');
+    await rec.skip(3);
+    await fly(3.8, 1.4, 'full');
+    await rec.eval(() => (game.dayNight.force = 'night'));
+    await rec.skip(3);
+    await fly(5.2, 1.4, 'night');
+}, { theme: 'village' });
+
+// El secreto: el prado de los patos, muy de cerca, y un pato que guiña el ojo
+SCENES.duckpeek = Object.assign(async (rec) => {
+    await lateGame(rec, { wheat: 4 }, 'golden');
+    await rec.eval(() => { document.querySelector('#dbg-ducks-open').click(); });
+    await rec.skip(3);
+    const ok = await rec.eval(async () => {
+        const T = await import('three'), P = game.pond, list = [...(P.ducks || []), ...(P.flock || [])];
+        // (uno de cabeza clara: que se le vea bien el ojo)
+        const light = (d) => { const m = d.m.head.children[0]; const c = m && m.material && m.material.color; return c ? c.r * 0.3 + c.g * 0.59 + c.b * 0.11 : 0; };
+        const w = list.filter((d) => d.m && d.m.g && d.m.g.visible && d.m.head).sort((a, b) => light(b) - light(a))[0] || list[0];
+        if (!w) return false;
+        const head = w.m.head;
+        // los ojos: las dos piezas de tinta de la cabeza
+        const eyes = head.children.filter((m) => m.isMesh && Math.abs(Math.abs(m.position.z) - 0.12) < 0.01 && Math.abs(m.position.x - 0.07) < 0.01);
+        window.__wink = { eyes, t0: null };
+        // (que se quede quieto donde está)
+        w.speed = 0; w.wait = 1e9;
+        window.trailer.cam = () => {
+            const h = head.getWorldPosition(new T.Vector3()), q = head.getWorldQuaternion(new T.Quaternion());
+            const side = new T.Vector3(1, 0.1, 0.45).applyQuaternion(q).setY(0).normalize();
+            return { x: h.x + side.x * 1.7, y: h.y + 0.25, z: h.z + side.z * 1.7, lx: h.x, ly: h.y - 0.12, lz: h.z, fov: 40 };
+        };
+        return eyes.length;
+    });
+    console.log('ojos del pato:', ok);
+    await rec.take(0.6);
+    // el guiño: un ojo se cierra un momento
+    await rec.eval(async () => {
+        // (el ojo que da a la cámara)
+        const T = await import('three'), c = window.trailer.cam(), at = new T.Vector3(c.x, c.y, c.z);
+        const e = window.__wink.eyes.slice().sort((a, b) => a.getWorldPosition(new T.Vector3()).distanceTo(at) - b.getWorldPosition(new T.Vector3()).distanceTo(at))[0];
+        window.__wink.eye = e;
+        e.userData.sy = e.scale.y;
+        e.scale.y *= 0.2;
+    });
+    rec.mark('wink');
+    await rec.take(0.3);
+    await rec.eval(() => { const e = window.__wink.eye; e.scale.y = e.userData.sy; });
+    await rec.take(0.8);
+}, { theme: 'farm' });

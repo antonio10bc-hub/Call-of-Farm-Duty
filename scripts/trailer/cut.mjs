@@ -125,12 +125,12 @@ mkdirSync(OV, { recursive: true });
 {
     const events = plan.flatMap((p) => p.sfx);
     // la tarjeta entra con un disparo y la fanfarria de logro
-    events.push({ t: card.t, m: 'play', a: ['snipe', 0] }, { t: card.t + 0.04, m: 'play', a: ['achievement', 0] });
+    events.push({ t: card.t, m: 'play', a: ['snipe', 0] }, { t: card.t + 0.04, m: 'play', a: ['achievement', 0] }, ...(EDIT.sfx || []));
     const boom = plan.find((p) => p.at === 'boom' && !p.freeze);
     const song = readFileSync(opt.music).toString('base64');
     const page = await browser.newPage();
     await page.goto(`http://localhost:${PORT}/fonts/OFL.txt`);
-    const b64 = await page.evaluate(async ({ events, total, song, parts, scratch, riser, boomT }) => {
+    const b64 = await page.evaluate(async ({ events, total, song, parts, scratch, riser, inhale, boomT }) => {
         const { Sfx } = await import('/src/core/Audio.js');
         const { Music } = await import('/src/core/Music.js');
         const { THEMES } = await import('/src/content/music.js');
@@ -151,17 +151,26 @@ mkdirSync(OV, { recursive: true });
         // La canción, en sus trozos (cortes secos, con 10 ms para no chasquear; el último se apaga)
         const bytes = Uint8Array.from(atob(song), (c) => c.charCodeAt(0));
         const buf = await ctx.decodeAudioData(bytes.buffer);
-        parts.forEach(([a, b, at], i) => {
-            const src = ctx.createBufferSource(), g = ctx.createGain();
+        for (const P of parts) {
+            const { from: a, to: b, at } = P, fi = P.fadeIn || 0.01, fo = P.fadeOut || 0.01, V = 0.62;
+            const src = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
             src.buffer = buf;
+            f.type = 'lowpass';
+            f.frequency.value = 20000;
+            if (P.lowpass) {
+                // (la canción se apaga: se le van quitando los agudos y algo de volumen)
+                const [t0, t1, f0, f1] = P.lowpass;
+                f.frequency.setValueAtTime(f0, t0);
+                f.frequency.exponentialRampToValueAtTime(f1, t1);
+            }
             g.gain.setValueAtTime(0, a);
-            g.gain.linearRampToValueAtTime(0.62, a + 0.01);
-            const end = i === parts.length - 1 ? b - 0.6 : b - 0.01;
-            g.gain.setValueAtTime(0.62, end);
+            g.gain.linearRampToValueAtTime(V, a + fi);
+            if (P.lowpass) { g.gain.setValueAtTime(V, P.lowpass[0]); g.gain.linearRampToValueAtTime(V * 0.7, b - fo); }
+            else g.gain.setValueAtTime(V, b - fo);
             g.gain.linearRampToValueAtTime(0, b);
-            src.connect(g).connect(out);
+            src.connect(f).connect(g).connect(out);
             src.start(a, at, b - a + 0.05);
-        });
+        }
         // Síntesis propia: ruido, golpes graves, rayado y crescendo
         const noise = (() => { const b = ctx.createBuffer(1, SR * 4, SR), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
         const thump = (t0, f0, f1, dur, vol) => {
@@ -222,9 +231,23 @@ mkdirSync(OV, { recursive: true });
             o.connect(og).connect(out);
             o.start(a); o.stop(b + 0.05);
         }
+        // la inspiración: aire que crece (de grave a agudo) hasta el golpe, sin corte seco
+        if (inhale) {
+            const [a, b] = inhale, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+            src.buffer = noise;
+            f.type = 'bandpass'; f.Q.value = 1.2;
+            f.frequency.setValueAtTime(400, a);
+            f.frequency.exponentialRampToValueAtTime(3500, b);
+            g.gain.setValueAtTime(0.0001, a);
+            g.gain.exponentialRampToValueAtTime(0.5, b - 0.01);
+            g.gain.linearRampToValueAtTime(0, b + 0.02);
+            src.connect(f).connect(g).connect(out);
+            src.start(a); src.stop(b + 0.05);
+            thump(a, 40, 30, b - a + 0.1, 0.25); // (y un grave que sostiene el hueco)
+        }
         // la nuclear: grave larguísimo y ruido que se apaga despacio
-        thump(boomT, 70, 22, 3.2, 0.9);
-        hiss(boomT, 3.5, 0.6, 'lowpass', 3000, 120, 0.7);
+        thump(boomT, 70, 22, 4.5, 0.9);
+        hiss(boomT, 4.5, 0.6, 'lowpass', 3000, 90, 0.7);
         // Los efectos de la grabación, cada uno en su instante, con su golpe grave
         const Q = 128 / SR, at = new Map();
         for (const e of events) {
@@ -253,7 +276,7 @@ mkdirSync(OV, { recursive: true });
         const u8 = new Uint8Array(dv.buffer);
         for (let i = 0; i < u8.length; i += 0x8000) str += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
         return btoa(str);
-    }, { events, total: DUR, song, parts: MUSIC.parts, scratch: EDIT.scratch, riser: EDIT.riser, boomT: boom.t });
+    }, { events, total: DUR, song, parts: MUSIC.parts, scratch: EDIT.scratch, riser: EDIT.riser, inhale: EDIT.inhale, boomT: boom.t });
     writeFileSync(join(OUT, 'cut', 'audio.wav'), Buffer.from(b64, 'base64'));
     await page.close();
     console.log(`sonido: ${events.length} efectos`);
