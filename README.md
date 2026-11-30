@@ -175,7 +175,7 @@ Con el pueblo al 100 %, los patos del lago se llevan una bomba a la margen este 
 - **Efectos visibles** (`Settings.fxPlus`, en DEBUG: EFECTOS VISIBLES, se pueden quitar): fogonazo con forma (una cruz de luz en la boca dos fotogramas) y humo; el casquillo de latón que sale despedido a la derecha al abrir el cerrojo, con su «tin»; el cerrojo suena en tiempo de juego (a la par con la pausa del acierto y la cámara lenta); impactos con trozos grandes; y cámara lenta corta con un poco de zoom en los momentos clave (colateral de 4 o más, o el último blanco; como mucho una vez cada 6 s).
 
 ### Día y noche
-Con el reloj de verdad: 4 min de día y 2 de noche, con amanecer y atardecer de 40 s (naranja abajo, morado arriba y el sol grande y bajo).
+Con el reloj de verdad: 4 min de día y 2 de noche, con amanecer y atardecer de 40 s (naranja abajo, morado arriba y el sol grande y bajo). El día se reparte en mañana (su primer cuarto: sombras algo azules), mediodía y hora dorada (el último quinto antes del atardecer: luz cálida y sombras violeta), según el color script de `docs/art-bible.md`.
 - **De noche:** el cielo se vuelve azul marino con luz de luna (sutil: se nota que es de noche pero se ve todo); en el campo de tiro sale una luna llena enorme y cuadrada con estrellas, y vienen más alienígenas (el doble de seguidos y hasta 6 a la vez), que brillan en la oscuridad.
 - **El reloj** (arriba a la derecha) enseña el sol o la luna y lo que falta para que cambie.
 - Ajustes en `THEME.night`, `THEME.dusk` y `THEME.cycle` (`content/theme.js`).
@@ -193,8 +193,9 @@ Con el reloj de verdad: 4 min de día y 2 de noche, con amanecer y atardecer de 
   - **MERCADERES:** COMERCIANTE (todos: AUTO, AQUÍ o FUERA); MERCADER (cuál se toca: van pasando) y ESTE: ESTÁ (AUTO, AQUÍ o FUERA); CONFIANZA (nivel 1-5), RACHA, ÁNIMO, FIESTA (AUTO, SÍ o NO), VISITA (CUMPLIR o SIGUIENTE), ENCARGOS (NUEVOS; URGENTE TARDE), REGALO (DAR), DÍA DE MERCADO (AUTO, SÍ o NO), ESTE: LLEGA (SOMBRA; NIVEL: comprueba el del pueblo) y REINICIAR MERCADER.
   - **PUEBLO:** lo comprado (de uno en uno, TODO o NADA), la AMPLIACIÓN (de paso en paso, TODA o NADA; sin cinemática) y lo que hay (fase, vecinos y ventajas).
   - **POZO:** TIRADA GRATIS y VACIAR ARMERÍA, DESEOS GRATIS, SALE (AL AZAR, COMÚN, RARA, ÉPICA o REPETIDA) y CINEMÁTICAS (x1, x3, x6).
-  - **HORA:** AUTO, DÍA o NOCHE.
-  - Lo de COSTES, HORA, COMERCIANTE, BAJAS, el campo de tiro, la caja, la sensación del disparo y el pozo se recuerda.
+  - **HORA:** AUTO, MAÑANA, MEDIODÍA, HORA DORADA o NOCHE.
+  - **ARTE** (el revamp de arte, para compararlo antes/después): ARTE (TODO) y, en 1 · ATMÓSFERA, cada efecto: COLOR POR HORA, NIEBLA DE DISTANCIA, SOMBRAS DE NUBES, SOMBRAS DE CONTACTO, SOMBRA AL PIE (AO) y BRILLO DE NOCHE; en REVISAR, la VISTA DE VALORES (la pantalla en grises) y el COSTE (llamadas de dibujo, ms de GPU si el navegador deja medirlo y ms por fotograma).
+  - Lo de COSTES, HORA, ARTE, COMERCIANTE, BAJAS, el campo de tiro, la caja, la sensación del disparo y el pozo se recuerda.
 
 ## Desarrollo
 ```
@@ -210,7 +211,9 @@ Las pruebas están por áreas en `tests/*.spec.js` (map, unlock, sniper, killstr
 Web estática con módulos ES y Three.js 0.160 en `public/vendor`. El contenido (tema, cultivos, granja, rachas, armería, caja sorpresa, mercader y tienda) vive en `public/src/content/`.
 
 ### Píxel
-- Render retro de píxel fino (unas 340 líneas en el lado corto, `RetroRenderer`). Al alejar la vista del mapa (hasta MAPA), el píxel se afina un poco, hasta un 25 % más de detalle, en pasos que caen justos en los píxeles de la pantalla.
+- Render retro de píxel fino (unas 340 líneas en el lado corto, `RetroRenderer`). El postproceso, en este orden: sombras de las nubes en el suelo y niebla de distancia (las dos sacan de la profundidad dónde cae cada píxel en el mundo; solo en el mapa), saturación, color por hora (tinte de sombras y de luces), tinte de pantalla, viñeta, halo de lo que brilla y, al final, trama Bayer 4×4 y 31 niveles por canal. Todo lo nuevo va antes de la trama, así que también sale de píxeles.
+- **Atmósfera** (`render/Atmosphere.js`, Pilar 1 de `docs/art-bible.md`; colores de `content/palette.js`): sombras de contacto en trama bajo animales y troncos (`render/ContactShadows.js`, una malla instanciada); oclusión al pie de paredes, vallas y troncos en el sombreador toon, con un mapa de alturas del valle (`AO` en `render/materials.js`; el suelo no la lleva); y halo de noche solo de lo que va en la capa de brillo (`glow()`: farolas, ventanas y bombillas del pueblo, luces de la pista, luciérnagas), dibujado aparte y desenfocado a media resolución.
+- **Capturas de arte:** `npm run shot -- --hq --time golden --art off|on ...` (resolución de verdad, la hora y todo el arte apagado o encendido, para el antes/después). Al alejar la vista del mapa (hasta MAPA), el píxel se afina un poco, hasta un 25 % más de detalle, en pasos que caen justos en los píxeles de la pantalla.
 
 ### Rendimiento
 - **Publicación** (`scripts/build.mjs`): el juego y three.js van en un solo `src/main.<huella>.js` minificado (pedido desde el principio con `modulepreload`) y el CSS en `style.<huella>.css`. Con la huella en el nombre no cambian nunca: Vercel los sirve con caché de un año (`vercel.json`) y el service worker los da de su copia sin esperar a la red; la página siempre se pide a la red primero.

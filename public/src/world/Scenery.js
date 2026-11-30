@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, toon } from '../render/materials.js';
+import { box, toon, glow } from '../render/materials.js';
 import { PLACES, gateWorld, floorPlace } from '../content/farm.js';
 import { G, REGIONS, GN, CELL, cellIndex, cellX, cellZ, MOUNT, SLOPE, RIVER_PATHS, BRIDGES, toXZ, hash, regionAt, groundAt, VW, VH } from './valley.js';
 
@@ -249,6 +249,7 @@ export function buildScenery(farm) {
     const lampMesh = farm.addAnimated(new THREE.InstancedMesh(box(1, 1, 1), farm.lampMat, Math.max(1, heads.length)), W(heads), 0.8).mesh;
     // Al anochecer se encienden en cadena: primero las de cerca de la granja y luego hacia fuera
     const F = PLACES.find((P) => P.id === 'farm'), dist = heads.map((h) => Math.hypot(h.x - F.c[0], h.z - F.c[1])), dMax = Math.max(1, ...dist);
+    glow(lampMesh);
     farm.lamps = { mesh: lampMesh, at: dist.map((d) => 0.25 + (d / dMax) * 0.3), on: heads.map(() => null) };
 
     // ---------- Señales en los cruces: un poste con una tablilla por cada parcela cercana, del

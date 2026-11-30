@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOW_LAYER } from './materials.js';
 
 // Trabajamos con los colores "tal cual" (como en una consola): sin gestión de color.
 THREE.ColorManagement.enabled = false;
@@ -10,31 +11,113 @@ void main() {
     gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-// Cuantiza a pocos niveles con trama Bayer 4x4, satura y viñetea: el "look" DS.
+export const MAX_CLOUDS = 24;
+
+// El "look" DS, en este orden (todo antes de la trama y los niveles, para que el dither siga):
+// sombras de las nubes en el suelo → niebla de distancia (perspectiva aérea) → saturación →
+// grading por hora (tinte de sombras y de luces) → tinte de pantalla → viñeta → halo de lo que
+// brilla → trama Bayer 4x4 → cuantización a pocos niveles.
 const POST_FRAG = /* glsl */ `
 uniform sampler2D tDiffuse;
+uniform sampler2D tDepth;
+uniform sampler2D tBloom;
 uniform float uLevels;
 uniform float uDither;
 uniform float uSat;
 uniform vec3 uTint;
 uniform float uTintAmt;
+uniform mat4 uProjInv;
+uniform mat4 uViewInv;
+uniform float uFogOn;
+uniform vec3 uFogColor;
+uniform vec3 uFog; // (desde, hasta, cuánto como mucho)
+uniform float uCloudOn;
+uniform vec4 uClouds[${MAX_CLOUDS}]; // (x, z, radio en x, altura); radio en z fijo
+uniform vec2 uSunSlope;
+uniform vec3 uCloudTint;
+uniform vec3 uShMul;
+uniform vec3 uHiMul;
+uniform float uBloomAmt;
+uniform float uValues;
 varying vec2 vUv;
 float bayer(vec2 p) {
     ivec2 q = ivec2(mod(p, 4.0));
     float m[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
-    return m[q.x + q.y * 4] / 16.0 - 0.47;
+    return m[q.x + q.y * 4] / 16.0;
 }
 void main() {
     vec3 c = texture2D(tDiffuse, vUv).rgb;
+    float b = bayer(gl_FragCoord.xy);
+    float depth = texture2D(tDepth, vUv).r;
+    if (depth < 0.99999 && (uFogOn > 0.0 || uCloudOn > 0.0)) {
+        vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+        v /= v.w;
+        vec3 w = (uViewInv * v).xyz;
+        if (uCloudOn > 0.0) {
+            // (la sombra de cada nube, empujada por el sol según lo alto que está; borde con trama)
+            float sh = 0.0;
+            for (int i = 0; i < ${MAX_CLOUDS}; i++) {
+                vec4 cl = uClouds[i];
+                if (cl.z <= 0.0 || w.y > cl.w - 1.0) continue;
+                vec2 d = (w.xz + uSunSlope * (cl.w - w.y) - cl.xy) / vec2(cl.z, 1.3);
+                sh = max(sh, 1.0 - smoothstep(0.6, 1.0, dot(d, d)));
+            }
+            if (sh > b) c *= mix(vec3(1.0), uCloudTint, uCloudOn);
+        }
+        if (uFogOn > 0.0) c = mix(c, uFogColor, uFog.z * smoothstep(uFog.x, uFog.y, length(v.xyz)) * uFogOn);
+    }
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(vec3(l), c, uSat);
+    // (las sombras y las luces, cada una hacia su tono)
+    c *= mix(vec3(1.0), uShMul, 1.0 - smoothstep(0.05, 0.55, l)) * mix(vec3(1.0), uHiMul, smoothstep(0.45, 1.0, l));
     c = mix(c, uTint, uTintAmt);
     vec2 d = vUv - 0.5;
     c *= 1.0 - dot(d, d) * 0.5;
-    c += bayer(gl_FragCoord.xy) * uDither / uLevels;
+    if (uBloomAmt > 0.0) c += texture2D(tBloom, vUv).rgb * uBloomAmt;
+    if (uValues > 0.0) c = vec3(dot(c, vec3(0.299, 0.587, 0.114)));
+    c += (b - 0.47) * uDither / uLevels;
     c = floor(clamp(c, 0.0, 1.0) * uLevels + 0.5) / uLevels;
     gl_FragColor = vec4(c, 1.0);
 }`;
+
+// El halo: lo que brilla (sin lo que tiene delante: se compara su profundidad con la de la escena)
+// se emborrona a media resolución en dos pasadas; así el halo también es de píxeles gordos
+const BLUR_FRAG = /* glsl */ `
+uniform sampler2D tSrc;
+uniform sampler2D tSrcDepth;
+uniform sampler2D tSceneDepth;
+uniform vec2 uStep;
+uniform float uFirst;
+varying vec2 vUv;
+vec3 tap(vec2 uv) {
+    vec3 c = texture2D(tSrc, uv).rgb;
+    if (uFirst > 0.0 && texture2D(tSrcDepth, uv).r > texture2D(tSceneDepth, uv).r + 0.00002) c = vec3(0.0);
+    return c;
+}
+void main() {
+    vec3 c = tap(vUv) * 0.227;
+    c += (tap(vUv + uStep) + tap(vUv - uStep)) * 0.194;
+    c += (tap(vUv + uStep * 2.0) + tap(vUv - uStep * 2.0)) * 0.121;
+    c += (tap(vUv + uStep * 3.0) + tap(vUv - uStep * 3.0)) * 0.054;
+    c += (tap(vUv + uStep * 4.0) + tap(vUv - uStep * 4.0)) * 0.016;
+    gl_FragColor = vec4(c, 1.0);
+}`;
+
+const target = (depth) => {
+    const t = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: depth });
+    if (depth) {
+        t.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+        t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter;
+    }
+    return t;
+};
+const pass = (uniforms, frag) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, vertexShader: POST_VERT, fragmentShader: frag, depthTest: false, depthWrite: false }));
+    m.frustumCulled = false;
+    const scene = new THREE.Scene();
+    scene.add(m);
+    return scene;
+};
 
 export class RetroRenderer {
     constructor(canvas, cfg) {
@@ -44,28 +127,55 @@ export class RetroRenderer {
         this.gl.setPixelRatio(1);
         this.gl.outputColorSpace = THREE.LinearSRGBColorSpace;
 
-        this.target = new THREE.WebGLRenderTarget(1, 1, {
-            minFilter: THREE.NearestFilter,
-            magFilter: THREE.NearestFilter,
-            depthBuffer: true,
-        });
+        // La escena (con su profundidad: la niebla y las sombras de las nubes sacan de ella dónde
+        // cae cada píxel en el mundo); lo que brilla, aparte; y su halo, a media resolución
+        this.target = target(true);
+        this.glowTarget = target(true);
+        this.blurA = target(false);
+        this.blurB = target(false);
 
         this.uniforms = {
             tDiffuse: { value: this.target.texture },
+            tDepth: { value: this.target.depthTexture },
+            tBloom: { value: this.blurB.texture },
             uLevels: { value: cfg.colorLevels },
             uDither: { value: cfg.dither },
             uSat: { value: cfg.saturation },
             uTint: { value: new THREE.Color(0xffffff) },
             uTintAmt: { value: 0 },
+            uProjInv: { value: new THREE.Matrix4() },
+            uViewInv: { value: new THREE.Matrix4() },
+            uFogOn: { value: 0 },
+            uFogColor: { value: new THREE.Color() },
+            uFog: { value: new THREE.Vector3(1, 2, 0) },
+            uCloudOn: { value: 0 },
+            uClouds: { value: Array.from({ length: MAX_CLOUDS }, () => new THREE.Vector4()) },
+            uSunSlope: { value: new THREE.Vector2() },
+            uCloudTint: { value: new THREE.Color(1, 1, 1) },
+            uShMul: { value: new THREE.Vector3(1, 1, 1) },
+            uHiMul: { value: new THREE.Vector3(1, 1, 1) },
+            uBloomAmt: { value: 0 },
+            uValues: { value: 0 },
         };
-        const quad = new THREE.Mesh(
-            new THREE.PlaneGeometry(2, 2),
-            new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: POST_VERT, fragmentShader: POST_FRAG, depthTest: false, depthWrite: false })
-        );
-        quad.frustumCulled = false;
-        this.postScene = new THREE.Scene();
-        this.postScene.add(quad);
+        this.postScene = pass(this.uniforms, POST_FRAG);
+        this.blurU = {
+            tSrc: { value: this.glowTarget.texture },
+            tSrcDepth: { value: this.glowTarget.depthTexture },
+            tSceneDepth: { value: this.target.depthTexture },
+            uStep: { value: new THREE.Vector2() },
+            uFirst: { value: 1 },
+        };
+        this.blurScene = pass(this.blurU, BLUR_FRAG);
         this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        this.bloom = 0; // (cuánto halo: 0 = no se dibuja lo que brilla aparte, nada que pagar)
+        // Lo que cuesta (DEBUG > ARTE > COSTE): llamadas de dibujo del último fotograma y ms de GPU
+        // (media, si el navegador deja medirlo)
+        this.gl.info.autoReset = false;
+        this.calls = 0;
+        this.gpuMs = null;
+        const ctx = this.gl.getContext();
+        this.timer = ctx.getExtension && ctx.getExtension('EXT_disjoint_timer_query_webgl2');
+        this.queries = [];
 
         this.onResize = null;
         window.addEventListener('resize', () => this.resize());
@@ -85,6 +195,9 @@ export class RetroRenderer {
         this.canvas.style.width = `${lw * scale}px`;
         this.canvas.style.height = `${lh * scale}px`;
         this.target.setSize(lw, lh);
+        this.glowTarget.setSize(lw, lh);
+        this.blurA.setSize(Math.ceil(lw / 2), Math.ceil(lh / 2));
+        this.blurB.setSize(Math.ceil(lw / 2), Math.ceil(lh / 2));
         this.width = lw;
         this.height = lh;
         if (this.onResize) this.onResize(lw, lh);
@@ -120,11 +233,70 @@ export class RetroRenderer {
     }
 
     render(scene, camera, dt) {
-        const tint = this.uniforms.uTintAmt;
+        const U = this.uniforms, gl = this.gl, tint = U.uTintAmt;
+        this.calls = gl.info.render.calls;
+        gl.info.reset();
+        const q = this.timeBegin();
         tint.value = Math.max(0, tint.value - dt * 2.5);
-        this.gl.setRenderTarget(this.target);
-        this.gl.render(scene, camera);
-        this.gl.setRenderTarget(null);
-        this.gl.render(this.postScene, this.postCamera);
+        camera.layers.enable(GLOW_LAYER);
+        gl.setRenderTarget(this.target);
+        gl.render(scene, camera);
+        U.uProjInv.value.copy(camera.projectionMatrixInverse);
+        U.uViewInv.value.copy(camera.matrixWorld);
+        // El halo de lo que brilla: solo esa capa, sobre negro, y emborronada en dos pasadas
+        U.uBloomAmt.value = this.bloom;
+        if (this.bloom > 0.001) {
+            // (sin el fondo; la niebla se queda: quitarla cambiaría los sombreadores de cada material)
+            const bg = scene.background, mask = camera.layers.mask;
+            scene.background = null;
+            camera.layers.set(GLOW_LAYER);
+            gl.setRenderTarget(this.glowTarget);
+            gl.setClearColor(0x000000, 1);
+            gl.clear();
+            gl.render(scene, camera);
+            camera.layers.mask = mask;
+            scene.background = bg;
+            const B = this.blurU, w = this.blurA.width, h = this.blurA.height;
+            B.tSrc.value = this.glowTarget.texture;
+            B.uFirst.value = 1;
+            B.uStep.value.set(1 / w, 0);
+            gl.setRenderTarget(this.blurA);
+            gl.render(this.blurScene, this.postCamera);
+            B.tSrc.value = this.blurA.texture;
+            B.uFirst.value = 0;
+            B.uStep.value.set(0, 1 / h);
+            gl.setRenderTarget(this.blurB);
+            gl.render(this.blurScene, this.postCamera);
+        }
+        gl.setRenderTarget(null);
+        gl.render(this.postScene, this.postCamera);
+        this.timeEnd(q);
+    }
+
+    // Medida del tiempo de GPU: una consulta por fotograma; se leen cuando están listas
+    timeBegin() {
+        const ext = this.timer;
+        if (!ext) return null;
+        const ctx = this.gl.getContext();
+        for (let i = this.queries.length - 1; i >= 0; i--) {
+            const qq = this.queries[i];
+            if (!ctx.getQueryParameter(qq, ctx.QUERY_RESULT_AVAILABLE)) continue;
+            if (!ctx.getParameter(ext.GPU_DISJOINT_EXT)) {
+                const ms = ctx.getQueryParameter(qq, ctx.QUERY_RESULT) / 1e6;
+                this.gpuMs = this.gpuMs === null ? ms : this.gpuMs * 0.95 + ms * 0.05;
+            }
+            ctx.deleteQuery(qq);
+            this.queries.splice(i, 1);
+        }
+        if (this.queries.length > 4) return null;
+        const q = ctx.createQuery();
+        ctx.beginQuery(ext.TIME_ELAPSED_EXT, q);
+        return q;
+    }
+
+    timeEnd(q) {
+        if (!q) return;
+        this.gl.getContext().endQuery(this.timer.TIME_ELAPSED_EXT);
+        this.queries.push(q);
     }
 }

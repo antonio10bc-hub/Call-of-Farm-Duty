@@ -2,7 +2,7 @@
 // luces de freno, y un autobús que para en sus paradas), los paseantes de los barrios (salen de una
 // casa, van por la acera de la ronda y entran en otra) y, de noche, luciérnagas en los parques.
 import * as THREE from 'three';
-import { box, bakeGroup } from './materials.js';
+import { box, bakeGroup, glow } from './materials.js';
 import { VILLAGE } from '../content/merchants.js';
 
 const TAU = Math.PI * 2;
@@ -30,6 +30,7 @@ export class TownLife {
         const N = 36;
         this.flies = new THREE.InstancedMesh(box(0.12, 0.12, 0.12), V.own(new THREE.MeshBasicMaterial({ color: 0xe8ff6a })), N);
         this.flies.visible = false;
+        glow(this.flies);
         this.flies.frustumCulled = false;
         V.root.add(this.flies);
         this.flyAt = Array.from({ length: N }, (_, i) => ({ ph: i * 1.7, w: 0.6 + (i % 5) * 0.13, x: 0, z: 0, ok: false }));

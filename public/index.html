@@ -406,6 +406,21 @@
             <div class="ks-row unlock-row dbg-card "><span><b data-es="PARTÍCULAS AL ACERTAR">HIT PARTICLES</b><small data-es="trocitos con los colores del blanco (rojos y blancos en las dianas), polvo y una onda">bits in the target colours (red and white on the range targets), dust and a ring</small></span><button class="unlock-one dbg-flag" id="dbg-hit-particles" data-flag="hitParticles"></button></div>
             <div class="ks-row unlock-row dbg-card "><span><b data-es="MARCA DE ACIERTO (X)">HIT MARK (X)</b><small data-es="la X del centro de la pantalla al acertar">the X in the centre of the screen when you hit</small></span><button class="unlock-one dbg-flag" id="dbg-hit-mark" data-flag="hitMark"></button></div>
         </section>
+        <section class="debug-box" id="debug-art" data-sec="art">
+            <div class="debug-box-title" data-es="ARTE">ART</div>
+            <!-- El revamp de arte (docs/art-bible.md): cada efecto con su interruptor para compararlo -->
+            <div class="ks-row unlock-row dbg-card feel-main"><span><b data-es="ARTE (TODO)">ART (ALL)</b><small data-es="apaga todos los efectos de arte: el juego como estaba">turns off every art effect: the game as it was</small></span><button class="unlock-one dbg-flag" id="dbg-art" data-flag="art"></button></div>
+            <div class="ks-debug-title dbg-group" data-es="1 · ATMÓSFERA">1 · ATMOSPHERE</div>
+            <div class="ks-row unlock-row dbg-card art-sub"><span><b data-es="COLOR POR HORA">COLOUR BY TIME OF DAY</b><small data-es="mañana, mediodía, hora dorada y noche: tinte de sombras y luces, saturación y luz dorada">morning, noon, golden hour and night: shadow and light tints, saturation and golden light</small></span><button class="unlock-one dbg-flag" id="dbg-artGrade" data-flag="artGrade"></button></div>
+            <div class="ks-row unlock-row dbg-card art-sub"><span><b data-es="NIEBLA DE DISTANCIA">DISTANCE HAZE</b><small data-es="en el mapa, lo lejano se funde con el color del horizonte">on the map, what is far fades into the horizon colour</small></span><button class="unlock-one dbg-flag" id="dbg-artFog" data-flag="artFog"></button></div>
+            <div class="ks-row unlock-row dbg-card art-sub"><span><b data-es="SOMBRAS DE NUBES">CLOUD SHADOWS</b><small data-es="las nubes echan su sombra en el mapa al cruzarlo">the clouds cast their shadows on the map as they cross it</small></span><button class="unlock-one dbg-flag" id="dbg-artClouds" data-flag="artClouds"></button></div>
+            <div class="ks-row unlock-row dbg-card art-sub"><span><b data-es="SOMBRAS DE CONTACTO">CONTACT SHADOWS</b><small data-es="un óvalo con trama bajo los animales y los árboles">a dithered oval under animals and trees</small></span><button class="unlock-one dbg-flag" id="dbg-artShadows" data-flag="artShadows"></button></div>
+            <div class="ks-row unlock-row dbg-card art-sub"><span><b data-es="SOMBRA AL PIE (AO)">BASE SHADING (AO)</b><small data-es="paredes, vallas y troncos se oscurecen hacia el suelo">walls, fences and trunks darken towards the ground</small></span><button class="unlock-one dbg-flag" id="dbg-artAO" data-flag="artAO"></button></div>
+            <div class="ks-row unlock-row dbg-card art-sub"><span><b data-es="BRILLO DE NOCHE">NIGHT GLOW</b><small data-es="halo de píxeles solo en farolas, ventanas y luciérnagas">pixel halo only around lamps, windows and fireflies</small></span><button class="unlock-one dbg-flag" id="dbg-artBloom" data-flag="artBloom"></button></div>
+            <div class="ks-debug-title dbg-group" data-es="REVISAR">CHECK</div>
+            <div class="ks-row unlock-row dbg-card "><span><b data-es="VISTA DE VALORES">VALUE VIEW</b><small data-es="la pantalla en grises, para revisar los valores">the screen in greys, to check the value structure</small></span><button class="unlock-one dbg-flag" id="dbg-artValues" data-flag="artValues"></button></div>
+            <div class="ks-row unlock-row dbg-card"><span><b data-es="COSTE">COST</b><small id="dbg-art-cost">-</small></span></div>
+        </section>
         <section class="debug-box" id="debug-streaks" data-sec="streaks">
             <div class="debug-box-title" data-es="RACHAS">STREAKS</div>
             <div class="ks-debug">

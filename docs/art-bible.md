@@ -134,6 +134,8 @@ El ciclo hoy tiene día 240 s, noche 120 s y transición de 40 s. Propuesta: el 
 | Golden hour (últimos 20 % + fade) | `violet` → `coral` → `gold` | `orange`, 1.9 | hacia `violet` 12 % | hacia `gold` 15 % | 1.18 | `coral` | Cálida, sombras largas violetas, ventanas que empiezan a encenderse |
 | Noche | `night-deep` → `night` | luna `cream` azulada (`night` en hemisferio), 1.45 | hacia `night-deep` 20 % | neutras | 0.9 | `night` | Se ve todo; emisivos en `gold` (ventanas, farolas) y `ufo` (ovni) con bloom pixelado |
 
+> En el campo de tiro la saturación nunca baja de la de mediodía (1.12): con 0.9, de noche el trigo se confundía con la tierra (captura del Pilar 1). El tinte de sombras sí se aplica.
+
 ### 4.2 Por evento
 
 | Evento | Grading | Duración | Notas |

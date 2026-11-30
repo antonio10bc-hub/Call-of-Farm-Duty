@@ -4,11 +4,13 @@
 // Modo prueba (?test en la URL, lo usan las pruebas de Playwright): misma lógica, pero se
 // dibuja más barato (menos resolución, sin partículas y como mucho a test.fps)
 const TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('test');
+// (?test&hq: el modo prueba, pero a la resolución de verdad: para las capturas de arte antes/después)
+const HQ = TEST && new URLSearchParams(location.search).has('hq');
 
 export const CONFIG = {
     test: TEST ? { fps: 30 } : null,
     render: {
-        targetPixels: TEST ? 170 : 340, // líneas aprox. en el lado corto de la pantalla: píxel fino
+        targetPixels: TEST && !HQ ? 170 : 340, // líneas aprox. en el lado corto de la pantalla: píxel fino
         maxScale: 16,
         colorLevels: 31,    // niveles por canal (5 bits)
         dither: 0.8,

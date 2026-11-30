@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { box, toon, outline, OUTLINE, bakeRigid } from '../render/materials.js';
+import { box, toon, outline, OUTLINE, bakeRigid, glow } from '../render/materials.js';
+import { ContactShadows } from '../render/ContactShadows.js';
 import { buildScenery, updateScenery, onPathWorld } from './Scenery.js';
 import { G, GN, cellX, cellZ, hash, regionAt, groundAt } from './valley.js';
 import { easeOutBack } from '../core/math.js';
@@ -125,6 +126,11 @@ function treeParts(spots, world = false) {
 // Mapa de la granja: el sitio de gestión. Césped hasta el horizonte, caminos de tierra, los
 // campos de cultivo y edificios que se pueden tocar. Todo se monta en ola al empezar (cae y rebota).
 // Un campo bloqueado es un terreno sucio lleno de chatarra con el barril rojo encima del montón.
+// Sombras de contacto: el radio de cada animal a escala 1 (en el mapa salen a 0.62-0.9) y el suelo
+// bajo un punto (las casillas de campo asoman un poco sobre la altura de su celda)
+const HERD_SHADOW = { milk: 1.7, wool: 1.5, truffle: 1.4, egg: 0.8, tomato: 1.7, pumpkin: 1.2 };
+const SHADOW_GROUND = (x, z) => groundAt(x, z) + 0.04;
+
 export class Farm {
     // fields: { id: { level, unlocked } } (el estado guardado de cada campo); barnLevel y
     // houseLevel: niveles del granero y de la casa; lands: parcelas en venta ya compradas
@@ -136,6 +142,7 @@ export class Farm {
         this.cz = (B.z0 + B.z1) / 2;
         this.animated = [];
         this.root = new THREE.Group();
+        this.shadows = new ContactShadows(this.root);
         this.introT = 0;
         this.clock = 0; // reloj propio para que las plantas nuevas broten al mejorar un campo
         this.decor = []; // entradas animadas que se apartan cuando un campo crece encima
@@ -305,7 +312,7 @@ export class Farm {
         this.runwayMat = new THREE.MeshBasicMaterial({ color: 0x6a5a3a });
         const rl = new THREE.InstancedMesh(box(0.3, 0.16, 0.3), this.runwayMat, lights.length);
         lights.forEach((p, i) => rl.setMatrixAt(i, _d.matrix.makeTranslation(p.x, 0.1, p.z)));
-        this.compound.root.add(rl);
+        this.compound.root.add(glow(rl));
         // Los focos: una torreta con su poste, su plataforma y el foco arriba, que gira con el haz
         // (el haz sale de su lente, hacia delante y hacia abajo; solo de noche)
         const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -333,7 +340,7 @@ export class Farm {
             tilt.rotation.x = 0.32; // (mirando un poco hacia abajo)
             head.add(tilt);
             part(tilt, 0.7, 0.6, 0.8, 0x4a4a52, 0, 0, 0);
-            const lens = new THREE.Mesh(box(0.56, 0.46, 0.06), this.lensMat);
+            const lens = glow(new THREE.Mesh(box(0.56, 0.46, 0.06), this.lensMat));
             lens.position.set(0, 0, -0.42);
             tilt.add(lens);
             const beam = new THREE.Mesh(box(0.6, 0.5, 16), beamMat);
@@ -396,7 +403,7 @@ export class Farm {
         // En trozos del valle (lo que queda fuera de cámara no se dibuja); cada casilla sabe en qué
         // malla está (t.mesh) y en qué sitio (t.i)
         this.floor = { tiles, entries: [] };
-        const mat = (this.floorMat = this.floorMat || toon(0xffffff)), groups = new Map(); // (un solo material, también al rehacerlo)
+        const mat = (this.floorMat = this.floorMat || toon(0xffffff, null, false)), groups = new Map(); // (un solo material, también al rehacerlo)
         for (const t of tiles) {
             const key = chunkKey(t.wx, t.wz);
             if (!groups.has(key)) groups.set(key, []);
@@ -1132,7 +1139,7 @@ export class Farm {
             v.meshes = [
                 this.dynamic(v, new THREE.InstancedMesh(box(1, 1, 1), v.mats[0], count)),
                 this.dynamic(v, new THREE.InstancedMesh(box(1, 1, 1), v.mats[1], count * 2)),
-                this.dynamic(v, new THREE.InstancedMesh(box(1, 1, 1), v.glowMat, count)),
+                glow(this.dynamic(v, new THREE.InstancedMesh(box(1, 1, 1), v.glowMat, count))),
             ];
             const C = CROPS.corn;
             v.plants.forEach((s, i) => {
@@ -1368,7 +1375,7 @@ export class Farm {
     // Árboles: el bosque por los huecos entre parcelas (Scenery decide dónde, en el mundo)
     buildTrees() {
         const { trunks, leaves } = treeParts(this.groves, true);
-        this.addHulled(0x7a4f2a, trunks, 0.4);
+        this.shadows.trackInstances(this.addHulled(0x7a4f2a, trunks, 0.4), 2.6, SHADOW_GROUND);
         const lm = this.addHulled(0xffffff, leaves, 0.45);
         leaves.forEach((p, i) => lm.setColorAt(i, _c.setHex(this.theme.leaves[(p.k + i) % 3]).offsetHSL(0, 0, (Math.random() - 0.5) * 0.06)));
     }
@@ -1437,6 +1444,11 @@ export class Farm {
             c.u += c.speed * dt;
             if (c.u > V.w + 30) c.u = -30;
             const [x, z] = V.toXZ(c.u, c.v);
+            // (para su sombra en el suelo: el centro, lo alto y lo largo)
+            c.x = x;
+            c.z = z;
+            c.wy = c.y + lift;
+            c.rx = c.rx || Math.max(...c.parts.map((p) => Math.abs(p.dx) + p.w / 2)) + 0.4;
             for (const p of c.parts) {
                 for (const [m, o] of [[this.cloudMesh, 0], [this.cloudHull, OUTLINE * 2]]) {
                     _d.position.set(x + p.dx * k, c.y + lift + p.dy * kh, z + p.dz * k);
@@ -1709,6 +1721,7 @@ export class Farm {
             const c = v.crop === 'tomato' ? buildHorse(ink) : v.crop === 'wool' ? buildSheep(ink) : v.crop === 'egg' ? buildChicken(ink) : v.crop === 'truffle' ? buildPig(ink) : v.crop === 'pumpkin' ? buildGoat(ink) : buildCow(ink);
             bakeRigid(c.g); // (sus piezas juntas por grupo: se anima igual con muchas menos llamadas)
             c.g.scale.setScalar(0.0001);
+            this.shadows.track(c.g, HERD_SHADOW[v.crop] || 0.9, SHADOW_GROUND);
             v.herd.add(c.g);
             v.plants.push({ cow: c, x: f.x + 1 + Math.random() * (f.w - 2), z: f.z + 1 + Math.random() * (f.d - 2), ry: Math.random() * 6, goal: null, speed: 0, wait: Math.random() * 3, t0: this.clock + 0.3 + v.plants.length * 0.12 });
         }

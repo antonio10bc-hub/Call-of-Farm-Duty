@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VoxelModel } from './VoxelModel.js';
-import { box, mergeBoxes, bakeRigid } from './materials.js';
+import { box, mergeBoxes, bakeRigid, glow } from './materials.js';
 import { MERCHANTS, VILLAGE, TOWN, polar, pavedIn } from '../content/merchants.js';
 import { CROPS } from '../content/crops.js';
 import { layoutTown, auditTown } from './town.js';
@@ -914,7 +914,7 @@ export class Village extends VoxelModel {
             L0.mat.color.copy(L0.off);
             this.litMats.set(color, L0);
         }
-        const m = new THREE.Mesh(box(w, h, d), L0.mat);
+        const m = glow(new THREE.Mesh(box(w, h, d), L0.mat));
         m.position.set(x, y, z);
         g.add(m);
         return m;

@@ -22,6 +22,9 @@
 //   --clip x,y,w,h    solo ese trozo de la pantalla
 //   --regions         además, regions.png: el reparto del valle en zonas, con sus semillas
 //   --out dir         carpeta de salida                                      [test-results/shots]
+//   --hq              a la resolución de verdad (340 líneas, no las 170 del modo prueba): para el arte
+//   --time hora       morning, day (mediodía), golden, night o dusk               [day]
+//   --art on|off      todos los efectos de arte (DEBUG > ARTE) encendidos o apagados: el antes/después
 //
 // Ejemplos:
 //   npm run shot -- --unlock milk,wool,egg --level 4 --at vacas:-15,-15 --at ovejas:75,-15 --zoom 1.4
@@ -35,7 +38,7 @@ import { chromium } from '@playwright/test';
 const args = process.argv.slice(2), opt = { at: [] };
 for (let i = 0; i < args.length; i++) {
     const k = args[i].replace(/^--/, '');
-    const flag = ['map', 'merchant', 'regions'].includes(k);
+    const flag = ['map', 'merchant', 'regions', 'hq'].includes(k);
     const v = flag ? true : args[++i];
     if (k === 'at') opt.at.push(v);
     else if (k === 'fp') (opt.fp = opt.fp || []).push(v);
@@ -59,7 +62,9 @@ const page = await browser.newPage({ viewport: { width: W, height: H }, deviceSc
 const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.error('pageerror:', e.message, (e.stack || '').split('\n')[1] || ''); });
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`http://localhost:${PORT}/?test`);
+// (lo de ARTE se guarda en los ajustes: se pone antes de cargar el juego)
+if (opt.art) await page.addInitScript((on) => { try { const s = JSON.parse(localStorage.getItem('cofd.settings') || '{}'); s.art = on; localStorage.setItem('cofd.settings', JSON.stringify(s)); } catch {} }, opt.art !== 'off');
+await page.goto(`http://localhost:${PORT}/?test${opt.hq ? '&hq' : ''}`);
 await page.waitForFunction(() => window.game && game.farm && game.farm.introT > 2.5, null, { timeout: 120000 });
 const wait = (ms = +(opt.wait || 2500)) => page.waitForTimeout(ms);
 
@@ -86,6 +91,7 @@ if (opt.snipe) {
     await page.waitForFunction(() => game.mode === 'snipe' && game.sniper.field.targets.every((s) => s.landed || s.lap), null, { timeout: 120000 });
     await page.evaluate(() => { game.sniper.flyers.next = Infinity; game.sniper.walkers.reset(); game.sniper.walkers.next = Infinity; });
 }
+if (opt.time) await page.evaluate((t) => { game.dayNight.force = t; }, opt.time);
 if (opt.eval) { const r = await page.evaluate(opt.eval); if (r !== undefined) console.log(typeof r === "string" ? r : JSON.stringify(r)); } // (si devuelve algo, se escribe)
 if (opt.map) await page.click('#btn-map');
 

@@ -33,8 +33,48 @@ float fxBayer(vec2 p) {
 }
 `;
 
+// --- Oclusión falsa al pie de las cosas (AO): las caras verticales se oscurecen hacia el suelo, que
+// sale de un mapa de alturas del valle (AO.map: una textura con la altura de cada celda). Una sola
+// pieza de sombreador en todos los toon; AO.on la enciende (en la granja) o la apaga (el resto) ---
+export const AO = {
+    on: { value: 0 },
+    map: { value: null },
+    box: { value: new THREE.Vector4(0, 0, 1, 1) }, // (x0, z0, ancho, fondo) del mapa en el mundo
+    dark: { value: 0.68 },   // lo que queda de luz justo al pie
+    reach: { value: 0.7 },   // hasta qué altura sobre el suelo llega
+};
+const AO_VERT = /* glsl */ `
+    vec4 aoP = vec4(transformed, 1.0);
+    vec3 aoN = objectNormal;
+    #ifdef USE_INSTANCING
+        aoP = instanceMatrix * aoP;
+        aoN = mat3(instanceMatrix) * aoN;
+    #endif
+    aoP = modelMatrix * aoP;
+    vAoP = aoP.xyz;
+    vAoNy = normalize(mat3(modelMatrix) * aoN).y;
+`;
+const AO_FRAG = /* glsl */ `
+    if (uAoOn > 0.0) {
+        float aoG = texture2D(uAoMap, (vAoP.xz - uAoBox.xy) / uAoBox.zw).r, aoY = vAoP.y - aoG;
+        float aoK = (1.0 - smoothstep(0.5, 0.9, abs(vAoNy))) * step(-0.3, aoY) * (1.0 - smoothstep(0.0, uAoReach, aoY));
+        gl_FragColor.rgb *= mix(1.0, uAoDark, aoK * uAoOn);
+    }
+`;
+function withAo(shader) {
+    Object.assign(shader.uniforms, { uAoOn: AO.on, uAoMap: AO.map, uAoBox: AO.box, uAoDark: AO.dark, uAoReach: AO.reach });
+    shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAoP;\nvarying float vAoNy;')
+        .replace('#include <project_vertex>', `#include <project_vertex>\n${AO_VERT}`);
+    shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAoP;\nvarying float vAoNy;\nuniform float uAoOn;\nuniform sampler2D uAoMap;\nuniform vec4 uAoBox;\nuniform float uAoDark;\nuniform float uAoReach;')
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${AO_FRAG}`);
+}
+
 function withFx(material, fx, flash) {
-    material.onBeforeCompile = (shader) => {
+    const ao = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, r) => {
+        if (ao) ao(shader, r);
         shader.uniforms.uFade = fx.fade;
         shader.uniforms.uFlash = fx.flash;
         let src = shader.fragmentShader
@@ -46,12 +86,17 @@ function withFx(material, fx, flash) {
         }
         shader.fragmentShader = src;
     };
-    material.customProgramCacheKey = () => (flash ? 'fx-flash' : 'fx');
+    material.customProgramCacheKey = () => (flash ? 'fx-flash' : 'fx') + (ao ? '-ao' : '');
     return material;
 }
 
-export function toon(color, fx) {
+// ao: false para lo que es suelo (las casillas del valle: sus lados son los escalones del terreno)
+export function toon(color, fx, ao = true) {
     const m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
+    if (ao) {
+        m.onBeforeCompile = withAo;
+        m.customProgramCacheKey = () => 'ao';
+    }
     return fx ? withFx(m, fx, true) : m;
 }
 
@@ -62,6 +107,14 @@ export function outline(color, fx) {
 }
 
 export const OUTLINE = 0.05;
+
+// Lo que brilla de noche (farolas, ventanas, luciérnagas...) va además en esta capa: el render lo
+// dibuja otra vez, solo ello, para su halo (bloom selectivo: no brilla toda la escena)
+export const GLOW_LAYER = 1;
+export function glow(obj) {
+    obj.traverse((o) => o.isMesh && o.layers.enable(GLOW_LAYER));
+    return obj;
+}
 
 // Junta varias geometrías de caja (ya colocadas) en una sola: una llamada de dibujo en vez de muchas
 export function mergeBoxes(list) {
@@ -96,7 +149,7 @@ export function mergeBoxes(list) {
 export function bakeGroup(group, stop = () => false) {
     group.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), M = new THREE.Matrix4();
-    const byMat = new Map(), done = [];
+    const byMat = new Map(), done = [], layers = new Map(); // (y las capas de cada material: lo que brilla sigue brillando)
     const simple = (o) => o.isMesh && !o.isInstancedMesh && o.visible && o.geometry.index && o.geometry.attributes.normal && !stop(o);
     const visit = (o) => {
         if (o !== group && stop(o)) return;
@@ -106,6 +159,7 @@ export function bakeGroup(group, stop = () => false) {
                 M.multiplyMatrices(inv, m.matrixWorld);
                 if (!byMat.has(m.material)) byMat.set(m.material, []);
                 byMat.get(m.material).push(m.geometry.clone().applyMatrix4(M));
+                layers.set(m.material, (layers.get(m.material) || 0) | m.layers.mask);
             }
             done.push(o);
             return;
@@ -117,6 +171,7 @@ export function bakeGroup(group, stop = () => false) {
     for (const o of done) o.removeFromParent();
     for (const [mat, list] of byMat) {
         const m = new THREE.Mesh(mergeBoxes(list), mat);
+        m.layers.mask = layers.get(mat) || 1;
         group.add(m);
         for (const g of list) g.dispose();
     }

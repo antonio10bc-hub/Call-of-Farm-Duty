@@ -21,7 +21,11 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     // cámara lenta; y al acertar: las partículas del blanco (con sus colores, el polvo y la onda) y la marca X
     fxFlash: true, fxSmoke: false, fxCasing: true, fxChunks: true, fxSlowmo: true, hitParticles: true, hitMark: true,
     // Más depuración: deseos gratis, lo que sale del pozo (null al azar, o 'common', 'rare', 'epic', 'dup') y balas infinitas
-    freeWish: false, wishForce: null, infAmmo: false };
+    freeWish: false, wishForce: null, infAmmo: false,
+    // El arte (DEBUG > ARTE, para comparar antes/después): art, todo junto; y cada efecto de la
+    // atmósfera: color por hora, niebla de distancia, sombras de nubes, sombras de contacto, oclusión
+    // al pie y halo de lo que brilla. artValues: la pantalla en grises (para revisar los valores)
+    art: true, artGrade: true, artFog: true, artClouds: true, artShadows: true, artAO: true, artBloom: true, artValues: false };
 
 export const Settings = {
     ...DEFAULTS,

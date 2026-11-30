@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, toon, outline, OUTLINE } from '../render/materials.js';
+import { box, toon, outline, OUTLINE, glow } from '../render/materials.js';
 import { CROPS } from '../content/crops.js';
 
 // El prado de las luciérnagas (su campo de tiro; solo se entra de noche): hierba alta y
@@ -29,6 +29,7 @@ export class Fireflies {
         this.tail = inst(new THREE.MeshBasicMaterial({ color: 0xffffff }), MAX);
         this.halo = inst(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }), MAX);
         this.grass = inst(toon(0xffffff), MAX * GRASS);
+        glow(this.tail);
     }
 
     // Pone count luciérnagas en el campo f (SniperField) y su hierba alta

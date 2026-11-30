@@ -35,6 +35,7 @@ import { Settings } from './core/Settings.js';
 import { L, applyHtmlTexts, switchLang } from './core/I18n.js';
 import { clamp } from './core/math.js';
 import { Sky } from './render/Sky.js';
+import { Atmosphere } from './render/Atmosphere.js';
 
 const $ = (id) => document.getElementById(id);
 const INK = THEME.outline;
@@ -53,6 +54,7 @@ music.enabled = Settings.music;
 
 const canvas = $('view');
 const renderer = new RetroRenderer(canvas, CONFIG.render);
+const atmo = new Atmosphere(renderer, Settings); // (el Pilar 1 del arte: grading, niebla, nubes, sombras, AO y halo)
 const scope = new Scope($('scope'));
 const state = new FarmState();
 state.freeCosts = Settings.freeCosts;
@@ -85,7 +87,8 @@ function addLights(scene, withSky = true) {
 // fotograma las dos escenas mezclan sus luces y su cielo con los de la noche de luna llena.
 const dayNight = new DayNight(Settings.daytime || (CONFIG.test ? 'day' : null));
 const _cDay = new THREE.Color(), _cNight = new THREE.Color();
-let nightApplied = -1, duskApplied = -1, clockT = 0, kSmooth = -1, dSmooth = -1;
+let nightApplied = -1, duskApplied = -1, clockT = 0, kSmooth = -1, dSmooth = -1, gSmooth = -1, mSmooth = -1, dLight = 0;
+const mapSky = new THREE.Color(); // (el fondo del mapa según la hora, sin la niebla de ARTE)
 const _cDusk = new THREE.Color();
 function applyNight(dt = 1) {
     // Los cambios forzados (el prólogo, DEBUG) también pasan poco a poco
@@ -94,9 +97,13 @@ function applyNight(dt = 1) {
     dSmooth = dSmooth < 0 ? dayNight.dusk : dSmooth + (dayNight.dusk - dSmooth) * a;
     if (Math.abs(dayNight.k - kSmooth) < 0.01) kSmooth = dayNight.k; // al llegar, justo
     if (Math.abs(dayNight.dusk - dSmooth) < 0.01) dSmooth = dayNight.dusk;
+    // (la mañana y la hora dorada, igual de poco a poco)
+    gSmooth = gSmooth < 0 ? dayNight.golden : gSmooth + (dayNight.golden - gSmooth) * a;
+    mSmooth = mSmooth < 0 ? dayNight.morning : mSmooth + (dayNight.morning - mSmooth) * a;
     // (con la mirilla de visión nocturna puesta, de noche se ve casi como de día)
     const nv = mode === 'snipe' && sniper.stats.lens === 'night' && sniper.adsK > 0.6;
-    const k = kSmooth * (nv ? 0.15 : 1), d = dSmooth * (nv ? 0.3 : 1), { light, night, dusk } = THEME;
+    const k = kSmooth * (nv ? 0.15 : 1), d = atmo.lightDusk(dSmooth, gSmooth) * (nv ? 0.3 : 1), { light, night, dusk } = THEME;
+    dLight = d;
     sniper.nightK = farm.nightK = kSmooth; // (los alienígenas brillan igual)
     state.night = dayNight.night; // (las luciérnagas solo se recogen de noche)
     if (Math.abs(k - nightApplied) < 0.002 && Math.abs(d - duskApplied) < 0.002) return;
@@ -108,7 +115,10 @@ function applyNight(dt = 1) {
         if (sky) {
             sky.update(k, d);
             scene.background.copy(sky.horizon);
-        } else mix(scene.background, THEME.sky, night.sky, 0xf0a070);
+        } else {
+            mix(scene.background, THEME.sky, night.sky, 0xf0a070);
+            if (scene === farmScene) mapSky.copy(scene.background);
+        }
         mix(sun.color, light.sun, night.sun, dusk.sun);
         sun.intensity = num(light.sunIntensity, night.sunIntensity, dusk.sunIntensity);
         mix(hemi.color, light.sky, night.hemiSky, dusk.hemiSky);
@@ -116,6 +126,15 @@ function applyNight(dt = 1) {
         hemi.intensity = num(light.hemiIntensity, night.hemiIntensity, dusk.hemiIntensity);
     }
     document.body.classList.toggle('night', k > 0.5);
+}
+// La atmósfera del fotograma (DEBUG > ARTE): en el mapa, niebla de distancia hacia el horizonte de la
+// hora (y el fondo de ese color), sombras de nubes, sombras de contacto y AO; en todas, el color por
+// hora y el halo de lo que brilla
+function updateAtmosphere() {
+    const view = mode === 'farm' || mode === 'toSnipe' ? (ride.mode ? 'fp' : 'map') : 'snipe';
+    if (view === 'map') farmSky.update(kSmooth, dLight); // (su horizonte: el color de la niebla)
+    atmo.update(kSmooth, dSmooth, gSmooth, mSmooth, { mode: view, dist: rig.dist * rig.zoom, horizon: farmSky.horizon, sun: farmLights.sun, clouds: farm.clouds, shadows: farm.shadows });
+    if (view === 'map') farmScene.background.copy(renderer.uniforms.uFogOn.value ? farmSky.horizon : mapSky);
 }
 // Reloj del día en la interfaz: sol o luna y lo que falta para que cambie
 function updateClock() {
@@ -137,6 +156,7 @@ function updateClock() {
 const farmScene = new THREE.Scene();
 farmScene.background = new THREE.Color(THEME.sky);
 addLights(farmScene, false);
+const farmLights = lit[lit.length - 1];
 // En primera persona (los patos), el horizonte: la cúpula de cielo y una niebla de su color que
 // funde con ella el mar de nubes (si no, un plano gris liso hasta el fondo). En el mapa, sin
 // cielo y con la niebla tan lejos que no hace nada (así no cambian los sombreadores al entrar)
@@ -3694,10 +3714,10 @@ tapBtn('btn-debug-close', () => {
     sfx.play('ui');
     $('debug').classList.add('hidden');
 });
-// Depuración: la hora (la del reloj, o día o noche fijos; se recuerda)
-const DAYTIMES = [null, 'day', 'night'];
+// Depuración: la hora (la del reloj, o mañana, mediodía, hora dorada o noche fijos; se recuerda)
+const DAYTIMES = [null, 'morning', 'day', 'golden', 'night'];
 function refreshDaytimeBtn() {
-    $('dbg-daytime').textContent = { day: L('DAY', 'DÍA'), night: L('NIGHT', 'NOCHE') }[dayNight.force] || L('AUTO', 'AUTO');
+    $('dbg-daytime').textContent = { morning: L('MORNING', 'MAÑANA'), day: L('NOON', 'MEDIODÍA'), golden: L('GOLDEN HOUR', 'HORA DORADA'), night: L('NIGHT', 'NOCHE') }[dayNight.force] || L('AUTO', 'AUTO');
 }
 tapBtn('dbg-daytime', () => {
     const next = DAYTIMES[(DAYTIMES.indexOf(dayNight.force) + 1) % DAYTIMES.length];
@@ -3981,7 +4001,7 @@ function refreshSnipeDbg() {
         b.textContent = Settings[b.dataset.flag] ? L('ON', 'SÍ') : L('OFF', 'NO');
         b.classList.toggle('set', !Settings[b.dataset.flag]);
         const row = b.closest('.ks-row');
-        row.classList.toggle('off', (row.classList.contains('feel-sub') && !Settings.feel) || (row.classList.contains('fx-sub') && !Settings.fxPlus)); // (con su grupo apagado, no cuentan)
+        row.classList.toggle('off', (row.classList.contains('feel-sub') && !Settings.feel) || (row.classList.contains('fx-sub') && !Settings.fxPlus) || (row.classList.contains('art-sub') && !Settings.art)); // (con su grupo apagado, no cuentan)
     }
     $('dbg-ammo-inf').textContent = Settings.infAmmo ? L('YES', 'SÍ') : L('NO', 'NO');
     $('dbg-ammo-inf').classList.toggle('set', Settings.infAmmo);
@@ -4440,10 +4460,12 @@ function frame(now) {
     last = now;
     time += dt;
     applyNight(dt);
+    updateAtmosphere();
     syncMusic();
     if ((clockT -= dt) <= 0) {
         clockT = 0.25;
         updateClock();
+        if (!$('debug').classList.contains('hidden')) $('dbg-art-cost').textContent = `${renderer.calls} draw calls · GPU ${renderer.gpuMs === null ? '?' : renderer.gpuMs.toFixed(2)} ms · ${(dt * 1000).toFixed(1)} ms/frame`;
         if (mode === 'farm') refreshDock();
     }
     pollPad(dt);
@@ -4522,7 +4544,7 @@ function frame(now) {
             const c = rig.camera, fov = 70 + ride.kick * 14 + (ride.mode === 'ride' && ride.air ? Math.max(0, ride.spd - 13) * 0.5 : 0);
             if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
             // (el cielo va con la cámara; la niebla, del color de su horizonte, también de noche)
-            farmSky.update(kSmooth, dSmooth);
+            farmSky.update(kSmooth, dLight);
             farmSky.root.position.copy(c.position);
             farmScene.fog.color.copy(farmSky.horizon);
         } else rig.update(dt);
@@ -4736,4 +4758,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { renderer, atmo, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
