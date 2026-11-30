@@ -29,6 +29,9 @@ SETS.pato = ['ANIMALES · presentación de un pato mítico', ['--wait', '500', '
 // Suelo y agua
 SETS.suelo = ['SUELO · manchas de hierba, caminos, agua y viento', ['--at', 'lago:60,-60', '--at', 'camino:45,5', '--zoom', '1.3'], ['lago', 'camino']];
 SETS.maduro = ['SUELO · el trigo maduro pide que lo cosechen', ['--unlock', 'wheat', '--level', '2', '--at', 'trigo:105,15', '--zoom', '0.8', '--wait', '1500', '--eval', "document.querySelector('#btn-ripen').click(); 1"], ['trigo']];
+// Mapa
+SETS.vida = ['MAPA · vida del valle de día (pájaros, mariposas y humo) y de noche (luciérnagas)', ['--merchant', '--own', 'all', '--at', 'pueblo:41,-13', '--zoom', '1.1', '--wait', '3500', '--eval', "(() => { const A = game.ambient; A.flockT = 0; setTimeout(() => A.birds.forEach((b) => { b.x += b.dx * 66; b.z += b.dz * 66; }), 400); return 1; })()"], ['pueblo']];
+SETS['vida-noche'] = ['MAPA · luciérnagas de noche', ['--time', 'night', '--at', 'prado:-15,15', '--zoom', '0.9', '--wait', '3000'], ['prado']];
 SETS.panel = ['UI · panel de un campo', ['--unlock', 'milk', '--level', '2', '--at', 'panel:15,15', '--wait', '1500', '--eval', "game.select({field: 'wheat'}); 1"], ['panel']];
 
 const only = (process.argv[2] || '').split(',').filter(Boolean);

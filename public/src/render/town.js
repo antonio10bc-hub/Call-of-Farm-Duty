@@ -119,7 +119,7 @@ const HOUSES = {
         else if (form === 1) for (let i = 0; i < 3; i++) m.part(h, W + 0.4 - i * 0.7, 0.34, D + 0.4 - i * 0.7, roof, 0, top + 0.17 + i * 0.34, 0);
         else if (form === 2) { m.part(h, W + 0.2, 0.2, D + 0.2, 0x8a8a86, 0, top + 0.1, 0); m.part(h, W * 0.4, 0.6, D * 0.5, wall, -W * 0.2, top + 0.5, 0); m.part(h, W * 0.45, 0.14, D * 0.55, roof, -W * 0.2, top + 0.85, 0); }
         else for (let i = 0; i < 4; i++) m.part(h, W + 0.3 - i * (W / 4), 0.5, D + 0.3, WOOD2, 0, top + 0.25 + i * 0.5, 0);
-        if (form !== 2) m.part(h, 0.4, 0.9, 0.4, 0x8a5a3a, -W / 3, top + 0.7, -D / 4);
+        if (form !== 2) m.part(h, 0.4, 0.9, 0.4, 0x8a5a3a, -W / 3, top + 0.7, -D / 4).userData.chimney = 0.5; // (de ella sale humo: Ambient)
         // Porche: tejadillo y dos postes junto a la puerta
         m.part(h, 0.7, 1.1, 0.08, DARK, -W / 5, 0.75, D / 2 + 0.02);
         m.part(h, 1.4, 0.12, 0.8, roof, -W / 5, 1.6, D / 2 + 0.4);

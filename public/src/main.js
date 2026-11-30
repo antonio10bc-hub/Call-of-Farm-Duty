@@ -37,6 +37,7 @@ import { clamp } from './core/math.js';
 import { Sky } from './render/Sky.js';
 import { Atmosphere } from './render/Atmosphere.js';
 import { updateWind } from './render/foliage.js';
+import { Ambient } from './world/Ambient.js';
 
 const $ = (id) => document.getElementById(id);
 const INK = THEME.outline;
@@ -140,6 +141,14 @@ function updateAtmosphere(dt) {
     // El viento del valle, el agua y lo maduro (Pilar 2)
     updateWind(dt, Settings.art && Settings.artWind, Settings.art && Settings.artWater);
     farm.ripeOn = Settings.art && Settings.artRipe;
+    // La vida del valle, alrededor de donde mira la cámara del mapa
+    ambient.enabled = view === 'map' && Settings.art && Settings.artIdle;
+    if (ambient.enabled) {
+        const c = rig.camera, d = rig.dist * rig.zoom;
+        c.getWorldDirection(_focus);
+        _focus.multiplyScalar(d).add(c.position);
+        ambient.update(dt, time, _focus, kSmooth, d);
+    } else ambient.update(0, 0, _focus, 0, 0);
 }
 // Reloj del día en la interfaz: sol o luna y lo que falta para que cambie
 function updateClock() {
@@ -173,6 +182,8 @@ farmScene.add(farmSky.root);
 const farm = new Farm(THEME, state.fields, state.barn.level, state.house.level, state.lands);
 farmScene.add(farm.root);
 const farmParticles = new Particles(farmScene, 2400);
+const ambient = new Ambient(farm.root, farmParticles); // (la vida del valle: pájaros, mariposas, luciérnagas y humo)
+const _focus = new THREE.Vector3();
 // Lo de la granja se pide en las coordenadas de siempre de cada parcela (la lógica no sabe dónde
 // está en el mapa): farmFx y rig.focus lo pasan al mundo (farmParticles y rigFocus: ya en el mundo)
 const farmFx = {
@@ -4832,4 +4843,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { renderer, atmo, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { renderer, atmo, ambient, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };

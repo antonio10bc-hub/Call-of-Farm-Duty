@@ -37,7 +37,9 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     // patos por rareza (contorno, destellos y pose al atraparlos) y aviso de los alienígenas
     artLife: true, artRarity: true, artTelegraph: true,
     // Y los del suelo y el agua (Pilar 2): manchas de hierba y caminos gastados, viento, madurez y agua
-    artGround: true, artWind: true, artRipe: true, artWater: true };
+    artGround: true, artWind: true, artRipe: true, artWater: true,
+    // Y el del mapa (Pilar 3): la vida del valle (pájaros, mariposas, luciérnagas y humo de chimeneas)
+    artIdle: true };
 
 export const Settings = {
     ...DEFAULTS,

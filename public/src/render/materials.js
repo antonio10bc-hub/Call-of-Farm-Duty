@@ -111,6 +111,16 @@ export const OUTLINE = 0.05;
 // Lo que brilla de noche (farolas, ventanas, luciérnagas...) va además en esta capa: el render lo
 // dibuja otra vez, solo ello, para su halo (bloom selectivo: no brilla toda la escena)
 export const GLOW_LAYER = 1;
+// Las chimeneas (piezas con userData.chimney: lo que asoma por encima de su centro) en el mundo: al
+// juntar las piezas de un grupo se pierden, así que se apuntan aquí (de ellas sale el humo: Ambient)
+export const CHIMNEYS = new Map();
+const _cw = new THREE.Vector3();
+function noteChimney(m) {
+    if (m.userData.chimney === undefined) return;
+    m.getWorldPosition(_cw);
+    _cw.y += m.userData.chimney;
+    CHIMNEYS.set(`${Math.round(_cw.x * 4)},${Math.round(_cw.z * 4)}`, _cw.clone());
+}
 // La resolución interna (en píxeles gordos): para llevar los sprites al píxel exacto
 export const SCREEN = { value: new THREE.Vector2(1, 1) };
 export function glow(obj) {
@@ -158,6 +168,7 @@ export function bakeGroup(group, stop = () => false) {
         // (una pieza con algo que no se puede juntar colgando, se queda)
         if (o !== group && simple(o) && o.children.every((c) => simple(c) && !c.children.length)) {
             for (const m of [o, ...o.children]) {
+                noteChimney(m);
                 M.multiplyMatrices(inv, m.matrixWorld);
                 if (!byMat.has(m.material)) byMat.set(m.material, []);
                 byMat.get(m.material).push(m.geometry.clone().applyMatrix4(M));
