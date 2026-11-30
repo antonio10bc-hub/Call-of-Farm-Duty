@@ -7,7 +7,7 @@ import { G, GN } from '../world/valley.js';
 //   vegetation(m, { wind, ripe }): el viento mueve la copa (más cuanto más alta sobre el suelo, en
 //     ola por el valle, con ráfagas) y, si ripe.value > 0, el cultivo maduro bota y se le enciende
 //     el borde (pide que se coseche)
-//   water(m): franjas de reflejo que corren y espuma que late en la orilla
+//   water(m): destellos sueltos que corren y espuma que late en la orilla
 // El tiempo del viento va a 12 pasos por segundo: se mueve a saltitos, como el resto del juego.
 export const WIND = {
     time: { value: 0 },
@@ -98,9 +98,14 @@ export function vegetation(m, { wind = 1, ripe = null } = {}) {
 const WATER_FRAG = /* glsl */ `
     if (uWater > 0.0 && vAoNy > 0.9) {
         vec2 wp = vAoP.xz;
-        // Franjas de reflejo: rayas claras que corren despacio con el viento
-        float band = sin(dot(wp, vec2(0.35, 0.9)) + uWTime * 0.8) * 0.5 + sin(dot(wp, vec2(-0.6, 0.25)) * 1.3 - uWTime * 0.5) * 0.5;
-        if (band > 0.72) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.847, 0.949, 1.0), 0.45);
+        // Destellos: rayitas finas sueltas, cada una en su fila a lo largo del viento, que corren,
+        // crecen y se apagan a su tiempo (al azar por celda: sin rejilla que se vea)
+        vec2 wq = vec2(dot(wp, vec2(0.8, 0.6)), dot(wp, vec2(-0.6, 0.8)));
+        float wRow = floor(wq.y / 1.3), wH = fract(sin(wRow * 12.9898) * 43758.5453);
+        float wX = (wq.x + uWTime * (0.3 + wH * 0.5) + wH * 37.0) / 6.0;
+        float wC = floor(wX), wH2 = fract(sin(wC * 78.233 + wRow * 12.9898) * 43758.5453);
+        float wLife = sin(fract(uWTime * (0.08 + wH2 * 0.08) + wH2 * 5.0) * 3.14159);
+        if (wH2 > 0.6 && fract(wX) < (0.12 + wH2 * 0.25) * wLife && fract(wq.y / 1.3) < 0.3) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.847, 0.949, 1.0), 0.5);
         // Espuma: junto a la orilla (alguna celda vecina sin agua), con trama que late
         vec2 uv = (wp - uWBox.xy) / uWBox.zw, px = 0.7 / uWBox.zw;
         float land = 4.0 - texture2D(uWMask, uv + vec2(px.x, 0.0)).r - texture2D(uWMask, uv - vec2(px.x, 0.0)).r - texture2D(uWMask, uv + vec2(0.0, px.y)).r - texture2D(uWMask, uv - vec2(0.0, px.y)).r;

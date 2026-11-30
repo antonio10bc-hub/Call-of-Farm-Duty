@@ -19,6 +19,12 @@ export function grassPatch(x, z, col) {
     const n = vnoise(x / 11, z / 11) * 0.7 + vnoise(x / 4.5 + 40, z / 4.5) * 0.3;
     return n < 0.36 ? mixHex(col, PAL.grassShade, 0.4) : n > 0.66 ? mixHex(col, PAL.grassLight, 0.3) : col;
 }
+// El agua: a manchas grandes y sueltas de dos tonos (con AGUA quitado en DEBUG, a cuadros como antes)
+export function waterPatch(x, z, chk) {
+    if (!(Settings.art && Settings.artWater)) return chk ? 0x4aa8e0 : 0x3f98d4;
+    const n = vnoise(x / 14 + 7, z / 14) * 0.65 + vnoise(x / 5 + 90, z / 5) * 0.35;
+    return n > 0.6 ? 0x4aa8e0 : 0x3f98d4;
+}
 import { buildScenery, updateScenery, onPathWorld } from './Scenery.js';
 import { G, GN, cellX, cellZ, hash, regionAt, groundAt } from './valley.js';
 import { easeOutBack } from '../core/math.js';

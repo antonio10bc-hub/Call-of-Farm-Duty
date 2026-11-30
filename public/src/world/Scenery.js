@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, toon, glow } from '../render/materials.js';
 import { water as waterFx } from '../render/foliage.js';
-import { grassPatch } from './Farm.js';
+import { grassPatch, waterPatch } from './Farm.js';
 import { PLACES, gateWorld, floorPlace } from '../content/farm.js';
 import { G, REGIONS, GN, CELL, cellIndex, cellX, cellZ, MOUNT, SLOPE, RIVER_PATHS, BRIDGES, toXZ, hash, regionAt, groundAt, VW, VH } from './valley.js';
 
@@ -133,7 +133,7 @@ export function buildScenery(farm) {
         const chk = ((x >> 1) + (z >> 1)) & 1;
         const low = lowest(x, z, s / 2 + 1);
         if (G.water[k]) {
-            water.push({ x, y: top - 0.04, z, sx: s, sy: 0.12, sz: s, c: chk ? 0x4aa8e0 : 0x3f98d4 });
+            water.push({ x, y: top - 0.04, z, sx: s, sy: 0.12, sz: s, c: waterPatch(x, z, chk) });
             // (la cascada y los saltos del río: agua también por el lado)
             if (low < top - 0.39) soil.push({ x, y: (top - 0.1 + low) / 2, z, sx: s, sy: top - 0.1 - low, sz: s, c: 0x6fc0ec });
             continue;
