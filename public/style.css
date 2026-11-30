@@ -2547,6 +2547,8 @@ body.ducking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 
 .duck-pic .a.lava { left: 23px; top: -5px; width: 4px; height: 6px; background: #ffb02e; border-color: #e8502e; }
 .duck-pic .a.desert { left: 21px; top: -6px; width: 3px; height: 7px; background: var(--h); box-shadow: 6px 0 0 0 var(--h); }
 .duck-pic .a.flowers { left: 24px; top: -4px; width: 4px; height: 4px; background: #ffd23f; border: 2px solid var(--a); }
+.duck-pic .a.swamp { left: 18px; top: 0; width: 14px; height: 3px; background: #3a8a3a; }
+.duck-pic .a.jungle { left: -4px; top: 10px; width: 8px; height: 4px; background: var(--a); box-shadow: -2px 4px 0 0 #e8402e; }
 .duck-pic .a.beach { left: 0; top: 18px; width: 28px; height: 4px; background: repeating-linear-gradient(90deg, #e8402e 0 5px, #f6f3ea 5px 10px); }
 .duck-pic .p { left: 0; top: 4px; width: 4px; height: 8px; background: #ffd23f; border-width: 1px; }
 .duck-cell.none { cursor: pointer; }

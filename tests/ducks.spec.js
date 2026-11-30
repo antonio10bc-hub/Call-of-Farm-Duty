@@ -96,8 +96,8 @@ test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '
     await tap('#duck-times-close');
     // La colección: los 100, uno atrapado
     await page.keyboard.press('e');
-    await expect(page.locator('#duck-grid > *')).toHaveCount(100);
-    await expect(page.locator('#duck-book-sum')).toHaveText(/\/48 .*\/30 .*\/16 .*\/6$/); // (menos cuanto más rara: 8, 5, 2-3 y 1 por bioma)
+    await expect(page.locator('#duck-grid > *')).toHaveCount(104);
+    await expect(page.locator('#duck-book-sum')).toHaveText(/\/48 .*\/32 .*\/16 .*\/8$/); // (menos cuanto más rara: 6, 4, 2 y 1 por bioma)
     await tap('#duck-book-close');
     // Bajarse (vuelve al prado) y salir al mapa
     await tap('#duck-exit');
@@ -265,5 +265,28 @@ test('patos: circuitos en orden, medallas, fantasma de la mejor vuelta, tiempos 
     await expect(page.locator('#duck-times .duck-time').first().locator('.duck-pars .duck-medal')).toHaveCount(3);
     await expect(page.locator('#duck-times .duck-time.locked')).toHaveCount(8);
     await tap('#duck-times-close');
+    expect(errors).toEqual([]);
+});
+
+test('tierras salvajes: tocar una isla en el mapa baja a ella; sus patos salen allí (de su bioma) y se anda por ella', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test');
+    await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
+    await page.evaluate(() => { document.querySelector('#dbg-ducks-open').click(); game.state.ducks.flown = true; game.cineSpeed = 20; });
+    await page.evaluate(() => document.querySelector('#sign-island-jungle').click());
+    await expect.poll(() => page.evaluate(() => game.ride.mode)).toBe('lasso');
+    const r = await page.evaluate(async () => {
+        const W = await import('/src/world/Wilds.js'), { BIOMES } = await import('/src/content/ducks.js');
+        const jungle = W.WILD_BIOMES.find((b) => b.id === 'jungle'), jb = BIOMES.findIndex((b) => b.id === 'jungle'), R = game.ride, p = game.pond;
+        // (los que salen a partir de ahora, de los de la selva y en ella)
+        for (const w of [...p.ducks]) p.remove(w);
+        for (let i = 0; i < 6; i++) p.spawn();
+        return { on: W.wildAt(R.x, R.z) === jungle.i, all: p.ducks.length > 0 && p.ducks.every((w) => w.def.biome === jb && W.wildAt(w.spot.o.x, w.spot.o.z) === jungle.i), x0: R.x, z0: R.z };
+    });
+    expect([r.on, r.all]).toEqual([true, true]);
+    // (y se anda por la isla: W hace avanzar)
+    await page.keyboard.down('w');
+    await expect.poll(() => page.evaluate(([x0, z0]) => Math.hypot(game.ride.x - x0, game.ride.z - z0) > 0.5, [r.x0, r.z0])).toBe(true);
+    await page.keyboard.up('w');
     expect(errors).toEqual([]);
 });

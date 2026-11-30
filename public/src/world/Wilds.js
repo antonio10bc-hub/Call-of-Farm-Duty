@@ -26,8 +26,8 @@ export const WILD_BIOMES = [
     { id: 'volcano', name: L('THE VOLCANO', 'EL VOLCÁN'), at: [292, 102], R: 46, E: 10, duck: 'lava' },
     { id: 'desert', name: L('DESERT', 'DESIERTO'), at: [262, 264], R: 40, E: 6, duck: 'desert' },
     { id: 'coast', name: L('TROPICAL ISLAND', 'ISLA TROPICAL'), at: [97, 288], R: 44, E: 5, duck: 'beach' },
-    { id: 'swamp', name: L('SWAMP', 'EL PANTANO'), at: [-70, 262], R: 38, E: 6, duck: null },
-    { id: 'jungle', name: L('JUNGLE', 'LA SELVA'), at: [-98, 100], R: 46, E: 12, duck: null },
+    { id: 'swamp', name: L('SWAMP', 'EL PANTANO'), at: [-70, 262], R: 38, E: 6, duck: 'swamp' },
+    { id: 'jungle', name: L('JUNGLE', 'LA SELVA'), at: [-98, 100], R: 46, E: 12, duck: 'jungle' },
     { id: 'shrooms', name: L('MUSHROOM WOODS', 'BOSQUE DE SETAS'), at: [-72, -68], R: 40, E: 16, duck: 'flowers' },
 ].map((b, i) => ({ ...b, i }));
 
@@ -390,6 +390,27 @@ export class Wilds extends VoxelModel {
         });
         m.instanceMatrix.needsUpdate = true;
         if (this.props && this.props.update) this.props.update(dt, time);
+    }
+
+    // Dónde se baja en la isla i (al tocarla en el mapa): suelo llano cerca de su centro, sin nada
+    // encima y lejos del borde
+    landing(i) {
+        this.landings = this.landings || [];
+        if (this.landings[i]) return this.landings[i];
+        const D = wildsData(), I = WILD_BIOMES[i], [cx, cz] = toXZ(I.at[0], I.at[1]), spots = this.props ? this.props.spots : [];
+        let best = null, bd = 1e9;
+        for (let k = 0; k < N; k++) {
+            if (D.isl[k] !== i) continue;
+            const x = wX(k), z = wZ(k);
+            if (!wildLand(x, z)) continue;
+            const d = Math.hypot(x - cx, z - cz) + Math.abs(I.at[0]) * 0;
+            if (d >= bd) continue;
+            const g = D.top[k];
+            if ([[3, 0], [-3, 0], [0, 3], [0, -3], [6, 0], [-6, 0], [0, 6], [0, -6]].some(([a, b]) => !wildLand(x + a, z + b) || Math.abs((wildGround(x + a, z + b) ?? -99) - g) > 1.3)) continue;
+            if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 3.5)) continue;
+            best = { x, z, y: g }; bd = d;
+        }
+        return (this.landings[i] = best || { x: cx, z: cz, y: I.E });
     }
 
     show(on) {

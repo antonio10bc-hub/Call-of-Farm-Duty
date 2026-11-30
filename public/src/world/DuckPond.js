@@ -103,6 +103,10 @@ export const MEADOW = (() => {
     return { ponds: [lake, ...pond2], hut, caves, trees, bushes, deco, all, entry };
 })();
 export const inWater = (x, z) => MEADOW.ponds.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
+// Por dónde andan los patos y a qué altura (main.js lo amplía a las islas al abrirse las Tierras
+// Salvajes): ground(x, z), walk(x, z) y biome(x, z): el bioma de los patos que salen ahí (o null:
+// de todos, el prado antes de las islas)
+export const PW = { ground: groundAt, walk: (x, z) => inPond(x, z), biome: () => null };
 // Se puede pisar: el prado, sin el agua de sus estanques
 export const inPond = (x, z) => inZone(x, z) && !inWater(x, z);
 
@@ -427,6 +431,47 @@ export class DuckPond extends VoxelModel {
                 P(body, 0.12, 0.14, 0.06, acc, -0.12, 0.56, 0);
                 P(body, 0.06, 0.1, 0.06, acc, -0.16, 0.66, 0, false);
                 P(body, 0.08, 0.2, 0.05, acc, -0.46, 0.34, 0);
+                break;
+            case 'lilyhat': // (un nenúfar por sombrero, con su flor)
+                P(head, 0.34, 0.04, 0.32, acc, -0.01, 0.15, 0);
+                P(head, 0.08, 0.06, 0.08, 0xff9ac0, 0.04, 0.19, 0.05, false);
+                break;
+            case 'reeds': // (juncos que le salen del lomo)
+                for (const [x, z, h] of [[-0.12, 0.08, 0.34], [-0.2, -0.06, 0.26], [-0.04, -0.1, 0.22]]) {
+                    P(body, 0.04, h, 0.04, 0x6a8a3a, x, 0.28 + h / 2, z, false);
+                    P(body, 0.06, 0.1, 0.06, 0x7a5a34, x, 0.28 + h, z, false);
+                }
+                break;
+            case 'wisp': // (fuegos fatuos: bolitas verdes que flotan alrededor)
+                for (const [x, y, z] of [[0.3, 0.55, 0.22], [-0.3, 0.6, -0.2], [0, 0.75, 0.05]]) P(body, 0.09, 0.09, 0.09, this.glowMat(acc, 0.85), x, y, z, false);
+                P(head, 0.275, 0.03, 0.275, this.glowMat(acc, 0.6), 0, -0.13, 0, false);
+                break;
+            case 'croc': // (el caimán: cresta de escamas por el lomo y hocico largo)
+                for (let i = 0; i < 5; i++) P(body, 0.07, 0.1 + (i % 2) * 0.05, 0.08, acc, 0.2 - i * 0.12, 0.34, 0);
+                P(head, 0.24, 0.08, 0.16, acc, 0.24, -0.06, 0);
+                for (const z of side) P(head, 0.04, 0.04, 0.02, 0xfff3d6, 0.3, -0.11, z * 0.07, false);
+                break;
+            case 'parrot': { // (plumas largas de colores en la cola)
+                const C = BIOMES[def.biome].colors.map((c) => c[0]);
+                [[-0.06, 0.4, 0], [0, 0.5, 2], [0.06, 0.36, 3]].forEach(([z, h, ci]) => P(body, 0.06, h, 0.05, C[(ci + def.n) % C.length], -0.44, 0.18 + h / 2, z, false));
+                P(head, 0.06, 0.1, 0.06, C[(def.n + 1) % C.length], -0.04, 0.17, 0, false);
+                break;
+            }
+            case 'toucan': // (pico enorme de tucán, naranja con la punta negra)
+                P(head, 0.3, 0.14, 0.14, acc, 0.26, -0.02, 0);
+                P(head, 0.06, 0.12, 0.13, INK, 0.43, -0.03, 0, false);
+                P(head, 0.3, 0.03, 0.145, 0xffd23f, 0.26, 0.05, 0, false);
+                break;
+            case 'jaguar': // (manchas de jaguar)
+                for (const [x, y] of [[-0.2, 0.2], [-0.04, 0.08], [0.12, 0.2], [-0.12, 0.02], [0.2, 0.06]]) P(body, 0.06, 0.06, 0.405, acc, x, y, 0, false);
+                for (const z of side) P(head, 0.05, 0.05, 0.265, acc, -0.04, 0.06, 0, false);
+                break;
+            case 'quetzal': // (el quetzal: cola larguísima que brilla y cresta)
+                for (const [z, len] of [[-0.05, 0.9], [0.05, 1.1]]) {
+                    const m = P(body, len, 0.04, 0.08, this.glowMat(acc, 0.9), -0.3 - len / 2, 0.18, z, false);
+                    m.rotation.z = 0.25;
+                }
+                for (let i = 0; i < 3; i++) P(head, 0.06, 0.12 + i * 0.03, 0.06, this.glowMat(acc, 0.9), -0.02 - i * 0.06, 0.18 + i * 0.02, 0, false);
                 break;
         }
     }
@@ -914,6 +959,7 @@ export class DuckPond extends VoxelModel {
             ...MEADOW.trees.map((o) => ({ kind: 'tree', o, b: null, cap: 2, n: 0 })),
             ...[...MEADOW.caves, MEADOW.hut].map((o) => ({ kind: 'cave', o, b: null, cap: 2, n: 0 })),
             ...MEADOW.ponds.map((o) => ({ kind: 'pond', o, b: null, cap: o.lake ? 4 : 3, n: 0 })),
+            ...(this.spots || []).filter((s) => s.wild), // (los de las islas, si ya estaban)
         ];
     }
 
@@ -964,6 +1010,15 @@ export class DuckPond extends VoxelModel {
         S.mesh.instanceMatrix.needsUpdate = true;
     }
 
+    // Un sitio pisable cerca (para salir de un escondite de una isla); si no, uno del prado
+    nearFree(x, z) {
+        for (let i = 0; i < 12; i++) {
+            const a = Math.random() * 6.28, r = 1.5 + Math.random() * 3, p = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r };
+            if (PW.walk(p.x, p.z)) return p;
+        }
+        return PW.walk(x, z) ? { x, z } : this.freeSpot();
+    }
+
     freeSpot() {
         for (let i = 0; i < 40; i++) {
             const k = CELLS[(Math.random() * CELLS.length) | 0], x = cellX(k) + (Math.random() - 0.5) * 1.6, z = cellZ(k) + (Math.random() - 0.5) * 1.6;
@@ -993,7 +1048,7 @@ export class DuckPond extends VoxelModel {
     walker(def, m, x, z) {
         // hp: los lazos que le faltan; tired: los que ya se ha soltado (más lento); safe: un rato
         // en que el lazo no lo coge (recién soltado)
-        return { def, m, x, z, y: groundAt(x, z), ry: Math.random() * 6, tx: x, tz: z, wait: Math.random() * 3, flee: 0, t: Math.random() * 10, state: 'out', life: 30 + Math.random() * 30, hp: def ? def.rarity.hp : 1, tired: 0, safe: 0 };
+        return { def, m, x, z, y: PW.ground(x, z), ry: Math.random() * 6, tx: x, tz: z, wait: Math.random() * 3, flee: 0, t: Math.random() * 10, state: 'out', life: 30 + Math.random() * 30, hp: def ? def.rarity.hp : 1, tired: 0, safe: 0 };
     }
 
     // Un pato de especie nuevo: aparece en un escondite (asomado en una mata o en la boca de una
@@ -1001,12 +1056,14 @@ export class DuckPond extends VoxelModel {
     // especie, menos de ella a la vez
     spawn(def) {
         const count = (t) => this.ducks.filter((d) => d.def.tier === t).length;
-        def = def || rollDuck((t) => count(t) < RARITY[t].cap, Math.random, this.has, this.force());
+        // (con las islas abiertas: de los del bioma de la isla en la que se está, o la más cercana)
+        const near = this.lastAt, tb = !def && near ? PW.biome(near.x, near.z) : null;
+        def = def || rollDuck((t) => count(t) < RARITY[t].cap, Math.random, this.has, this.force(), tb == null ? null : (d) => d.biome === tb);
         const free = (this.spots || []).filter((s) => s.n < s.cap);
         if (!def || !free.length || this.ducks.length >= MAX) return null;
         // (sale en un escondite de su bioma; si está lleno, sale otro de la misma rareza de un bioma
-        // con sitio)
-        const fits = (s, d) => s.b == null || s.b === d.biome; // (los del prado son de todos)
+        // con sitio). Los del prado son de todos, hasta que se abren las islas (y ya no son de nadie)
+        const fits = (s, d) => (s.b == null ? !this.wildsOpen : s.b === d.biome);
         let mine = free.filter((s) => fits(s, def));
         if (!mine.length) {
             const alt = TIER_DUCKS[def.tier].filter((d) => free.some((s) => fits(s, d)));
@@ -1014,6 +1071,8 @@ export class DuckPond extends VoxelModel {
             def = alt[(Math.random() * alt.length) | 0];
             mine = free.filter((s) => fits(s, def));
         }
+        // (de los suyos, uno de los más cercanos al que caza: que se vea salir)
+        if (near && mine.length > 6) mine = mine.map((s) => [s, Math.hypot(s.o.x - near.x, s.o.z - near.z)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map((a) => a[0]);
         const spot = mine[(Math.random() * mine.length) | 0], m = this.model(def), w = this.walker(def, m, 0, 0);
         spot.n++;
         w.spot = spot;
@@ -1037,6 +1096,19 @@ export class DuckPond extends VoxelModel {
         return w;
     }
 
+    // Los escondites de las islas (Tierras Salvajes): cada uno, de los patos del bioma de su isla
+    // (b: índice en BIOMES). list: los de wildProps ({ kind, x, z, y, top, ry, b })
+    addWildSpots(list) {
+        this.wildsOpen = true;
+        this.spots = (this.spots || []).filter((s) => !s.wild);
+        for (const p of list) {
+            if (p.duckB == null) continue;
+            const o = { x: p.x, z: p.z, top: p.top ?? p.y + 1 };
+            if (p.kind === 'cave') o.mouth = { x: p.x, z: p.z, ry: p.ry ?? 0 };
+            this.spots.push({ kind: p.kind, o, b: p.duckB, cap: p.kind === 'bush' ? 1 : 2, n: 0, wild: true });
+        }
+    }
+
     remove(w, fx = false) {
         if (w.spot) w.spot.n--;
         w.spot = null;
@@ -1050,6 +1122,7 @@ export class DuckPond extends VoxelModel {
     // player: { x, z } del que caza (null: nadie en el prado); eye: la cámara (lo lejano crece)
     update(dt, time, player, eye = null) {
         const far = (p, near, max) => (eye ? farK(eye.distanceTo(p), near, max) : 1);
+        if (player || eye) this.lastAt = { x: (player || eye).x, z: (player || eye).z }; // (dónde está el que caza: ahí salen)
         for (const s of this.starts) {
             if (!s.g.visible) continue;
             const k = Math.sin(time * 3 + s.c.i), f = far(s.g.position, 50, 2.6);
@@ -1130,7 +1203,7 @@ export class DuckPond extends VoxelModel {
             w.hopT += dt / w.hopLen;
             const k = Math.min(1, w.hopT), e = k * k * (3 - 2 * k);
             w.x = w.h0.x + (w.h1.x - w.h0.x) * e; w.z = w.h0.z + (w.h1.z - w.h0.z) * e;
-            const g = groundAt(w.x, w.z);
+            const g = PW.ground(w.x, w.z);
             w.y = w.h0.y + (g - w.h0.y) * e + Math.sin(k * Math.PI) * 1.2;
             w.m.g.position.set(w.x, w.y, w.z);
             w.m.g.rotation.set(0, w.ry, 0);
@@ -1171,7 +1244,7 @@ export class DuckPond extends VoxelModel {
         if (from) { dx = w.x - from.x; dz = w.z - from.z; }
         const d = Math.hypot(dx, dz) || 1, len = s && s.kind === 'tree' ? 4 : 3;
         let to = { x: w.x + (dx / d) * len, z: w.z + (dz / d) * len };
-        if (!inPond(to.x, to.z)) to = this.freeSpot();
+        if (!PW.walk(to.x, to.z)) to = this.nearFree(w.x, w.z);
         Object.assign(w, { state: 'hop', hopT: 0, hopLen: s && s.kind === 'tree' ? 0.9 : 0.5, h0: { x: w.x, y: w.y, z: w.z }, h1: to, ry: Math.atan2(-(to.z - w.z), to.x - w.x), flee: from ? 1 : 0 });
         if (this.onFx && s) this.onFx(s.kind, w.x, w.y + 0.6, w.z);
     }
@@ -1186,7 +1259,7 @@ export class DuckPond extends VoxelModel {
             w.ry = Math.sin(time * 0.7 + w.off * 3) * 1.4;
         } else if (s.kind === 'cave') {
             w.x = o.mouth.x; w.z = o.mouth.z;
-            w.y = groundAt(w.x, w.z);
+            w.y = PW.ground(w.x, w.z);
             w.ry = o.mouth.ry + Math.sin(time * 0.9 + w.off) * 0.5;
         } else if (s.kind === 'tree') {
             w.x = o.x + w.off * 0.6; w.z = o.z - w.off * 0.4;
@@ -1223,14 +1296,14 @@ export class DuckPond extends VoxelModel {
         const sp = (1.1 + w.flee * 3.6) * rs * (w.state === 'leave' ? 1.6 : 1) * (1 - Math.min(0.5, (w.tired || 0) * 0.2)); // (cansado: más lento)
         if (d > 0.3) {
             const nx = w.x + (dx / d) * sp * dt, nz = w.z + (dz / d) * sp * dt;
-            if (inPond(nx, nz)) { w.x = nx; w.z = nz; } else { w.tx = w.x; w.tz = w.z; w.wait = 0; }
+            if (PW.walk(nx, nz)) { w.x = nx; w.z = nz; } else { w.tx = w.x; w.tz = w.z; w.wait = 0; }
             w.ry = Math.atan2(-dz, dx);
         } else if ((w.wait -= dt) <= 0) {
             const to = { x: w.x + (Math.random() - 0.5) * 10, z: w.z + (Math.random() - 0.5) * 10 };
-            if (inPond(to.x, to.z)) { w.tx = to.x; w.tz = to.z; }
+            if (PW.walk(to.x, to.z)) { w.tx = to.x; w.tz = to.z; }
             w.wait = 1 + Math.random() * 4;
         }
-        const ground = groundAt(w.x, w.z), moving = d > 0.3;
+        const ground = PW.ground(w.x, w.z), moving = d > 0.3;
         w.y = w.y > ground + 0.05 ? Math.max(ground, w.y - dt * 6) : ground;
         const hop = moving ? Math.abs(Math.sin(w.t * (8 + w.flee * 6))) * (0.06 + w.flee * 0.35) : 0;
         g.position.set(w.x, w.y + hop, w.z);
@@ -1399,7 +1472,7 @@ export class DuckPond extends VoxelModel {
         if (this.bomb) this.bomb.g.removeFromParent();
         if (this.cloud) this.cloud.g.removeFromParent();
         if (this.meadow) this.meadow.removeFromParent();
-        Object.assign(this, { ducks: [], flock: [], flight: null, bomb: null, cloud: null, meadow: null, spots: null, flakes: null, sparks: null, lavaPools: [], open: false });
+        Object.assign(this, { ducks: [], flock: [], flight: null, bomb: null, cloud: null, meadow: null, spots: null, flakes: null, sparks: null, lavaPools: [], open: false, wildsOpen: false, lastAt: null });
         this.showStarts();
         this.loop.visible = this.rope.visible = false;
         for (const d of lifeDucks) { d.gone = false; d.g.visible = true; }

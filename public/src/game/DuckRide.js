@@ -16,6 +16,10 @@ const CRUISE = 13, SLOW = 6, CLIMB = 9, TURN = 1.6, TOP = 95;
 // el valle por fuera (la cara de atrás de las montañas, los lados cortados). A SOFT del borde el
 // pato empieza a girar solo hacia el centro; en el borde, se para ahí
 const BOUND = { u0: -14, u1: VW + 14, v0: -26, v1: VH + 26 }, SOFT = 14; // (los aros: u 5-182, v -9-205)
+// El mundo por el que se anda y se vuela: el valle (main.js lo amplía a las islas flotantes al
+// abrirse las Tierras Salvajes). ground: la altura del suelo; walk: por dónde se anda a pie;
+// roam: dónde se posa y anda el pato; bound: los límites del vuelo (en el boceto)
+export const RIDE_WORLD = { ground: groundAt, walk: inPond, roam: (x, z) => regionAt(x, z) !== OUT, bound: BOUND };
 export const BOOST = 24; // (la punta con W: con ella y un pato raro se calculan las medallas)
 export const RUN_IDLE = 15; // (s sin pasar un aro: el circuito se cancela)
 export const GHOST_HZ = 8; // (muestras por segundo de la vuelta grabada: el fantasma)
@@ -41,8 +45,8 @@ export class DuckRide {
         this.pond.dismount();
         this.stopRun();
         this.mode = 'lasso';
-        const p = at && inPond(at.x, at.z) ? at : MEADOW.entry;
-        this.x = p.x; this.z = p.z; this.y = groundAt(p.x, p.z); this.vy = 0;
+        const p = at && RIDE_WORLD.walk(at.x, at.z) ? at : MEADOW.entry;
+        this.x = p.x; this.z = p.z; this.y = RIDE_WORLD.ground(p.x, p.z); this.vy = 0;
         this.held = true;
         if (!at) { this.yaw = Math.PI * 0.75; this.pitch = -0.15; }
     }
@@ -53,7 +57,7 @@ export class DuckRide {
         // (cómo vuela este pato: su rareza, su especie y su tamaño)
         this.speedK = def.speed; this.turnK = def.turn; this.climbK = def.climb;
         this.air = false; this.spd = 0; this.vy = 0; this.held = true;
-        this.y = groundAt(this.x, this.z);
+        this.y = RIDE_WORLD.ground(this.x, this.z);
         this.endLasso();
     }
 
@@ -142,7 +146,7 @@ export class DuckRide {
                     break;
                 }
             }
-            if (!L.hit && !L.back && (L.p.y < groundAt(L.p.x, L.p.z) || L.t > 1.3)) {
+            if (!L.hit && !L.back && (L.p.y < RIDE_WORLD.ground(L.p.x, L.p.z) || L.t > 1.3)) {
                 L.back = 0.001;
                 ev.push({ type: 'miss' });
             }
@@ -249,9 +253,9 @@ export class DuckRide {
         const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
         const vx = ((-sy * f + cy * s) / len) * sp, vz = ((-cy * f - sy * s) / len) * sp;
         const nx = this.x + vx * dt, nz = this.z + vz * dt;
-        if (inPond(nx, this.z)) this.x = nx;
-        if (inPond(this.x, nz)) this.z = nz;
-        const g = groundAt(this.x, this.z), grounded = this.y <= g + 0.01;
+        if (RIDE_WORLD.walk(nx, this.z)) this.x = nx;
+        if (RIDE_WORLD.walk(this.x, nz)) this.z = nz;
+        const g = RIDE_WORLD.ground(this.x, this.z), grounded = this.y <= g + 0.01;
         const press = keys.has(' ') && !this.held;
         this.held = keys.has(' ');
         if (press && grounded) this.vy = JUMP;
@@ -267,7 +271,7 @@ export class DuckRide {
     // Dentro de los límites del vuelo (si se pasa, se le deja en el borde); devuelve si está cerca
     // del borde (para girar hacia dentro)
     bound() {
-        const [u, v] = toUV(this.x, this.z), B = BOUND;
+        const [u, v] = toUV(this.x, this.z), B = RIDE_WORLD.bound;
         const cu = Math.max(B.u0, Math.min(B.u1, u)), cv = Math.max(B.v0, Math.min(B.v1, v));
         if (cu !== u || cv !== v) [this.x, this.z] = toXZ(cu, cv);
         return cu < B.u0 + SOFT || cu > B.u1 - SOFT || cv < B.v0 + SOFT || cv > B.v1 - SOFT;
@@ -280,7 +284,7 @@ export class DuckRide {
         this.held = up;
         const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
         const turn = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-        const g = groundAt(this.x, this.z), kS = this.speedK || 1, m = this.rider.m;
+        const g = RIDE_WORLD.ground(this.x, this.z), kS = this.speedK || 1, m = this.rider.m;
         this.flapT += dt;
         if (this.air) {
             this.yaw -= turn * TURN * (this.turnK || 1) * dt;
@@ -300,10 +304,12 @@ export class DuckRide {
             this.y = Math.min(TOP, this.y);
             // Al tocar el suelo, se posa (aunque venga en picado: el pato frena con las patas)
             if (this.y <= g + 0.05) {
-                this.y = g;
-                this.air = false;
-                this.spd = 0;
-                ev.push({ type: 'land' });
+                if (RIDE_WORLD.roam(this.x, this.z)) {
+                    this.y = g;
+                    this.air = false;
+                    this.spd = 0;
+                    ev.push({ type: 'land' });
+                } else this.y = g + 0.05; // (entre islas: roza el mar de nubes, sin posarse)
             }
             this.rider.yawG.rotation.set(0, this.yaw + Math.PI / 2, 0);
             m.body.rotation.set(-turn * 0.35, 0, this.pitch * 0.5);
@@ -313,11 +319,11 @@ export class DuckRide {
             const s = turn, sp = (keys.has('shift') ? 9 : 6) * kS, len = Math.hypot(f, s) || 1;
             const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
             const nx = this.x + ((-sy * f + cy * s) / len) * sp * dt, nz = this.z + ((-cy * f - sy * s) / len) * sp * dt;
-            const ok = (x, z) => regionAt(x, z) !== OUT && Math.abs(groundAt(x, z) - this.y) < 2.5;
+            const ok = (x, z) => RIDE_WORLD.roam(x, z) && Math.abs(RIDE_WORLD.ground(x, z) - this.y) < 2.5;
             if (ok(nx, this.z)) this.x = nx;
             if (ok(this.x, nz)) this.z = nz;
             this.bound();
-            this.y = damp(this.y, groundAt(this.x, this.z), 14, dt);
+            this.y = damp(this.y, RIDE_WORLD.ground(this.x, this.z), 14, dt);
             const moving = !!(f || s);
             this.bob += moving ? dt * 9 : 0;
             if (press) {

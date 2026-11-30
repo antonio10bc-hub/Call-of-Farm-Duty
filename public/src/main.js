@@ -11,7 +11,7 @@ import { gearArt } from './ui/GearArt.js';
 import { TIERS, tierOf, WELL } from './content/well.js';
 import { MERCHANT, rareVisit } from './content/merchant.js';
 import { MERCHANTS, MERCHANT_BY_ID, VisitClock, ALL_DECOR, DECOR_BY_ID, VILLAGE, VILLAGE_LEVELS, PER_LEVEL, MEDALS, MARKET, MARKET_FORCE, marketNow, TOWN_PERKS, PERK_LEVEL, WHERE, residentsAt } from './content/merchants.js';
-import { regionAt, isWater, groundAt } from './world/valley.js';
+import { regionAt, isWater, groundAt, OUT } from './world/valley.js';
 import { RetroRenderer } from './render/RetroRenderer.js';
 import { CameraRig } from './render/CameraRig.js';
 import { Particles, SHAPE } from './render/Particles.js';
@@ -21,9 +21,9 @@ import { FarmState, MERCHANT_FRESH, orderWants } from './game/FarmState.js';
 import { TRUST, LEVEL_NAMES, HELLO, MOOD_LINES, MOODS, GIFT_EVERY, URGENT, FORCE } from './content/merchantLife.js';
 import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
-import { DuckRide, RUN_IDLE, GHOST_HZ } from './game/DuckRide.js';
-import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
-import { Wilds, WILD_BIOMES } from './world/Wilds.js';
+import { DuckRide, RUN_IDLE, GHOST_HZ, RIDE_WORLD } from './game/DuckRide.js';
+import { DuckPond, POND_AT, MEADOW, lushColor, PW, inPond } from './world/DuckPond.js';
+import { Wilds, WILD_BIOMES, wildGround, wildLand, wildAt } from './world/Wilds.js';
 import { entityModel } from './game/Prologue.js';
 import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME, BIOMES } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
@@ -1114,6 +1114,17 @@ function placeBubbles() {
         farm.fieldTop(id, _b).project(rig.camera);
         placeAt(sign, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
     }
+    // Las islas flotantes (abiertas): su nombre; tocarlo, bajar a ella
+    const isl = show && wildsWorld && wilds.root.visible && wilds.revealed;
+    for (const S of ISLAND_SIGNS) {
+        S.sign.classList.toggle('hidden', !isl);
+        if (!isl) continue;
+        // (cuántas especies de su bioma se tienen)
+        const mine = DUCKS.filter((d) => d.biome === S.b), html = `<span class="q">${mine.filter((d) => state.ducks.caught[d.id]).length}/${mine.length}</span><span>${S.I.name}</span>`;
+        if (S.html !== html) S.sign.innerHTML = S.html = html;
+        _b.set(S.x, S.y, S.z).project(rig.camera);
+        placeAt(S.sign, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
+    }
     // Las parcelas que aún no tienen cultivo: su candado en el centro
     for (const l of SOON_LANDS) {
         l.sign.classList.toggle('hidden', !show);
@@ -1151,11 +1162,49 @@ const pond = new DuckPond(INK);
 const wilds = new Wilds(farmScene);
 function showWilds(on) {
     wilds.show(on);
+    if (on && state.ducks.open) openWildsWorld();
+}
+// Las islas, abiertas de verdad: los patos de cada bioma salen en los escondites de su isla (y los
+// del prado ya no son de ninguna especie); se anda por ellas a pie y en pato, y se vuela de una a
+// otra (entre islas, el pato roza el mar de nubes sin posarse)
+const RIDE_VALLEY = { ...RIDE_WORLD }, PW_VALLEY = { ...PW };
+const DUCK_B = WILD_BIOMES.map((I) => BIOMES.findIndex((b) => b.id === I.duck));
+let wildsWorld = false;
+function openWildsWorld() {
+    if (wildsWorld) return;
+    wildsWorld = true;
+    wilds.show(true);
+    pond.addWildSpots(wilds.props.spots.map((s) => ({ ...s, duckB: DUCK_B[s.b] })));
+    const ground = (x, z) => wildGround(x, z) ?? groundAt(x, z), walk = (x, z) => inPond(x, z) || wildLand(x, z);
+    Object.assign(RIDE_WORLD, { ground, walk, roam: (x, z) => regionAt(x, z) !== OUT || wildLand(x, z), bound: { u0: -175, u1: 370, v0: -185, v1: 345 } });
+    Object.assign(PW, { ground, walk, biome: (x, z) => {
+        // (los de la isla en la que se está; desde el valle, los de la más cercana)
+        let i = wildAt(x, z);
+        if (i < 0) i = WILD_BIOMES.map((I) => [I.i, Math.hypot(...FARM.valley.toXZ(I.at[0], I.at[1]).map((c, j) => c - (j ? z : x)))]).sort((a, b) => a[1] - b[1])[0][0];
+        return DUCK_B[i];
+    } });
+}
+function closeWildsWorld() {
+    wildsWorld = false;
+    Object.assign(RIDE_WORLD, RIDE_VALLEY);
+    Object.assign(PW, PW_VALLEY);
 }
 farmScene.add(pond.root);
 const ride = new DuckRide(pond);
 const lakeFlock = () => farm.life.ducks.slice(1); // (el del lacito se queda en el lago)
 const SE_LAND = SOON_LANDS.find((l) => l.id === 'se');
+// Los carteles de las islas flotantes (en el mapa, con las islas abiertas): su nombre; al tocarlo,
+// el ente baja a ella
+const DUCK_B_OF = (I) => BIOMES.findIndex((b) => b.id === I.duck);
+const ISLAND_SIGNS = WILD_BIOMES.map((I) => {
+    const [x, z] = FARM.valley.toXZ(I.at[0], I.at[1]);
+    const sign = uiButton('field-sign secret island hidden', () => {
+        const p = wilds.landing(I.i);
+        enterDucks({ x: p.x, z: p.z, look: { x, z } });
+    });
+    sign.id = `sign-island-${I.id}`;
+    return { I, sign, x, y: I.E + 16, z, b: DUCK_B_OF(I) };
+});
 const villageFull = () => ALL_DECOR.every((d) => state.village.includes(d.id));
 const caughtN = () => Object.keys(state.ducks.caught).length;
 const ease = (k) => k * k * (3 - 2 * k);
@@ -1352,6 +1401,7 @@ function updateWildsCine(dt) {
     const done = first + RISE_ORDER.length * RISE_GAP + 2.4;
     if (at(done, 'risen')) {
         wilds.endReveal();
+        openWildsWorld();
         stage(L('THE WILDS!', '¡LAS TIERRAS SALVAJES!'), L('8 FLOATING ISLANDS · THE DUCKS ARE MOVING IN', '8 ISLAS FLOTANTES · LOS PATOS SE MUDAN A ELLAS'), false, true);
         sfx.play('secret');
     }
@@ -1403,13 +1453,15 @@ const HINT_RIDE = () => L('SPACE: TAKE OFF / CLIMB · SHIFT: DESCEND · W: FASTE
 // sus ojos (y entonces se juega en primera persona)
 let entryCine = null;
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
-function enterDucks() {
+// to: dónde bajar (una isla, tocada en el mapa: { x, z, look }); si no, el prado
+function enterDucks(to = null) {
     if (!state.ducks.open || ride.mode || entryCine || mode !== 'farm' || inCine()) return;
     select(null);
     closeSheets();
     document.body.classList.add('cine');
     drag = pan = null;
-    const e = entityModel(), at = MEADOW.entry, g0 = groundAt(at.x, at.z), P = MEADOW.ponds[0] || POND_AT, yaw = Math.atan2(at.x - P.x, at.z - P.z); // (mirando al estanque grande)
+    const at = to || MEADOW.entry, P = to ? to.look : MEADOW.ponds[0] || POND_AT; // (mirando al estanque grande, o al centro de la isla)
+    const e = entityModel(), g0 = RIDE_WORLD.ground(at.x, at.z), yaw = Math.atan2(at.x - P.x, at.z - P.z);
     // (bajando con los brazos abiertos)
     e.arms.forEach((a, i) => a.rotation.set(-0.3, 0, (i ? 1 : -1) * 1.25));
     e.torso.rotation.x = 0.05;
@@ -1452,7 +1504,7 @@ function updateEntryCine(dt) {
         c.e.g.removeFromParent();
         entryCine = null;
         document.body.classList.remove('cine');
-        ride.startLasso();
+        ride.startLasso(c.at);
         ride.yaw = c.yaw;
         ride.pitch = -0.1;
         setDuckView(true);
@@ -1625,7 +1677,7 @@ function duckEvents(evs) {
             sfx.play(d.rarity.sfx);
             medal(`${d.name} · ${d.rarity.name}${fresh ? L(' · NEW!', ' · ¡NUEVO!') : ''}`, 'reward');
             if (fresh || d.tier >= 2) duckReveal(d, fresh);
-            if (fresh && caughtN() === DUCKS.length) stage(L('ALL 100 DUCKS!', '¡LOS 100 PATOS!'), L('THE GREATEST DUCK WRANGLER', 'EL MAYOR CAZADOR DE PATOS'));
+            if (fresh && caughtN() === DUCKS.length) stage(L(`ALL ${DUCKS.length} DUCKS!`, `¡LOS ${DUCKS.length} PATOS!`), L('THE GREATEST DUCK WRANGLER', 'EL MAYOR CAZADOR DE PATOS'));
             if (!state.ducks.flown && !tut) tut = { step: 'wait', t: 0, id: d.id };
         } else if (e.type === 'start') {
             const col = e.c.color;
@@ -4027,6 +4079,7 @@ function resetDucks() {
     wildsCine = null;
     if (wilds.built) wilds.endReveal();
     showWilds(false);
+    closeWildsWorld();
     tut = null;
     rig.pitchTarget = null;
     document.body.classList.remove('cine', 'wilds-cine');

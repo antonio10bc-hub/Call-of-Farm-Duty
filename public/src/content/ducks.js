@@ -47,11 +47,15 @@ export const BIOMES = [
         colors: [[0xff9ac0, 'PINK', 'ROSA'], [0xc8a0f0, 'LILAC', 'LILA'], [0xffd23f, 'YELLOW', 'AMARILLO'], [0xa8e04a, 'LIME', 'LIMA'], [0x8a4ad8, 'VIOLET', 'VIOLETA'], [0xffb890, 'PEACH', 'MELOCOTÓN'], [0xe83a9a, 'FUCHSIA', 'FUCSIA'], [0x8ee8c0, 'MINT', 'MENTA']] },
     { id: 'beach', name: L('BEACH', 'PLAYA'), fly: { spd: 1, turn: 1.2, climb: 0.95 },
         colors: [[0x2ec4b0, 'TURQUOISE', 'TURQUESA'], [0xf07a5a, 'CORAL', 'CORAL'], [0x4ad8f0, 'AQUA', 'AGUAMARINA'], [0xffe04a, 'YELLOW', 'AMARILLO'], [0xf08a1e, 'ORANGE', 'NARANJA'], [0x9fdcff, 'SKY', 'CELESTE'], [0xff8fb0, 'PINK', 'ROSA'], [0x3a6ae0, 'BLUE', 'AZUL']] },
+    { id: 'swamp', name: L('SWAMP', 'PANTANO'), fly: { spd: 0.95, turn: 1.1, climb: 0.95 },
+        colors: [[0x5a7a3a, 'MOSS', 'MUSGO'], [0x7a6a3a, 'MUD', 'BARRO'], [0x3a5a4a, 'BOG', 'CIÉNAGA'], [0x9aa84a, 'OLIVE', 'OLIVA'], [0x4a4a3a, 'PEAT', 'TURBA'], [0x8ab89a, 'SAGE', 'SALVIA'], [0x6a8a7a, 'MIST', 'NIEBLA'], [0x2e4a3a, 'MURK', 'TINIEBLA']] },
+    { id: 'jungle', name: L('JUNGLE', 'SELVA'), fly: { spd: 1.05, turn: 1.2, climb: 1.05 },
+        colors: [[0x2eb84a, 'EMERALD', 'ESMERALDA'], [0xe8402e, 'SCARLET', 'ESCARLATA'], [0x3a8ae8, 'COBALT', 'COBALTO'], [0xffd23f, 'SUN', 'SOL'], [0xf08a1e, 'MANGO', 'MANGO'], [0x9a4ad8, 'ORCHID', 'ORQUÍDEA'], [0x1e7a5a, 'JADE', 'JADE'], [0xe83a9a, 'HIBISCUS', 'HIBISCO']] },
 ].map((b, i) => ({ ...b, i }));
 export const BIOME_BY_ID = Object.fromEntries(BIOMES.map((b) => [b.id, b]));
 
-// Las especies: una por bioma y rareza (cuanto más rara, menos colores: 8 raras, 5 épicas, 2 o 3
-// legendarias y 1 mítica por bioma; 100 en total). colors: índices en los de su bioma; size: de
+// Las especies: una por bioma y rareza (cuanto más rara, menos colores: 6 raros, 4 épicos, 2
+// legendarios y 1 mítico por bioma, de los primeros de su lista; 104 en total). colors: índices en los de su bioma; size: de
 // s0 a s1; parts: lo que la distingue (DuckPond.model lo dibuja); acc: el color de eso (o null:
 // sale del pato); fly: lo que vuela distinto de las demás de su bioma
 const KINDS = [
@@ -85,19 +89,30 @@ const KINDS = [
     { b: 'beach', tier: 1, en: 'COCONUT DUCK', es: 'PATO COCO', size: [0.8, 1.3], colors: [0, 2, 3, 4, 6], parts: ['coconut', 'shades'], acc: 0x2a1a0e },
     { b: 'beach', tier: 2, en: 'CORAL DUCK', es: 'PATO CORAL', size: [1.1, 1.6], colors: [1, 6], parts: ['coral'], acc: 0xff6a8a },
     { b: 'beach', tier: 3, en: 'SHARK DUCK', es: 'PATO TIBURÓN', size: [1.9, 2.3], colors: [7], parts: ['fin'], acc: 0x8a9aa8, fly: { spd: 1.1, turn: 1.05 } },
+    // Pantano: nenúfar por sombrero, juncos en el lomo, fuegos fatuos y, el caimán, su cresta de escamas
+    { b: 'swamp', tier: 0, en: 'MUD DUCK', es: 'PATO DE FANGO', size: [0.6, 1.1], colors: [0, 1, 2, 3, 4, 5, 6, 7], parts: ['lilyhat'], acc: 0x3a8a3a },
+    { b: 'swamp', tier: 1, en: 'REED DUCK', es: 'PATO JUNCO', size: [0.9, 1.4], colors: [0, 3, 5, 6], parts: ['lilyhat', 'reeds'], acc: 0x3a8a3a },
+    { b: 'swamp', tier: 2, en: 'WISP DUCK', es: 'PATO FUEGO FATUO', size: [1.1, 1.6], colors: [2, 7], parts: ['wisp'], acc: 0x9aff7a },
+    { b: 'swamp', tier: 3, en: 'CAIMAN DUCK', es: 'PATO CAIMÁN', size: [1.9, 2.3], colors: [0], parts: ['croc'], acc: 0x3a5a2a, fly: { spd: 1.05, turn: 0.95 } },
+    // Selva: plumas largas de loro, pico de tucán, manchas de jaguar y, el quetzal, su cola de luz
+    { b: 'jungle', tier: 0, en: 'PARROT DUCK', es: 'PATO LORO', size: [0.6, 1.1], colors: [0, 1, 2, 3, 4, 5, 6, 7], parts: ['parrot'], acc: null },
+    { b: 'jungle', tier: 1, en: 'TOUCAN DUCK', es: 'PATO TUCÁN', size: [0.8, 1.3], colors: [0, 2, 5, 6], parts: ['toucan'], acc: 0xf08a1e, fly: { turn: 1.1 } },
+    { b: 'jungle', tier: 2, en: 'JAGUAR DUCK', es: 'PATO JAGUAR', size: [1.2, 1.7], colors: [3, 4], parts: ['jaguar'], acc: 0x2a1a0e, fly: { spd: 1.08 } },
+    { b: 'jungle', tier: 3, en: 'QUETZAL DUCK', es: 'PATO QUETZAL', size: [1.7, 2.1], colors: [6], parts: ['quetzal'], acc: 0x5aff9a, fly: { spd: 1.08, turn: 1.1 } },
 ];
 export const KIND_NAME = (d) => L(KINDS[d.kind].en, KINDS[d.kind].es);
 
-// Los 100 patos: d0..d99 (los raros de cada bioma, luego los épicos, los legendarios y los míticos)
+// Los 104 patos: d0..d103 (los raros de cada bioma, luego los épicos, los legendarios y los míticos)
 //   body, head, wing, beak: sus colores; size: escala; biome: su bioma (en BIOMES); parts y acc:
 //   lo que lleva su especie y de qué color; glow: brilla (los míticos); kind: su especie (en KINDS)
 //   speed, turn, climb: cómo vuela montado (la rareza, el bioma, la especie y el tamaño)
 export const DUCKS = [];
 const r2 = (x) => Math.round(x * 100) / 100;
+const PER_TIER = [6, 4, 2, 1]; // (colores de cada especie, por rareza)
 const ORDER = KINDS.map((K, kind) => ({ K, kind })).sort((a, b) => a.K.tier - b.K.tier || BIOME_BY_ID[a.K.b].i - BIOME_BY_ID[b.K.b].i);
 for (const { K, kind } of ORDER) {
     const t = K.tier, B = BIOME_BY_ID[K.b], f = { spd: 1, turn: 1, climb: 1, ...K.fly };
-    for (const i of K.colors) {
+    for (const i of K.colors.slice(0, PER_TIER[t])) {
         const [c, en, es] = B.colors[i], n = DUCKS.length, h = hash(n + 1), [s0, s1] = K.size;
         const other = B.colors[(i + 3) % B.colors.length][0], big = s1 > s0 ? h - 0.5 : 0; // (de -0,5 el más pequeño a 0,5 el más grande)
         DUCKS.push({
@@ -125,8 +140,9 @@ export const PITY = { legendary: 40, mythic: 120 };
 const NEW = [0.25, 0.4, 0.6, 0.75];
 // Un pato al azar para el prado, por el peso de su rareza
 // ok(t): si cabe uno más de esa rareza (null: ninguna cabe); has(id): si ya se tiene esa especie;
-// force: la rareza que tiene que salir (la suerte garantizada)
-export function rollDuck(ok = () => true, rnd = Math.random, has = null, force = null) {
+// force: la rareza que tiene que salir (la suerte garantizada); only(d): solo de entre esos (los de
+// un bioma: los de la isla en la que se está)
+export function rollDuck(ok = () => true, rnd = Math.random, has = null, force = null, only = null) {
     let t = force;
     if (t == null || !ok(t)) {
         const tiers = RARITY.map((r, k) => k).filter(ok);
@@ -135,7 +151,8 @@ export function rollDuck(ok = () => true, rnd = Math.random, has = null, force =
         t = tiers[0];
         for (const k of tiers) if ((x -= RARITY[k].w) <= 0) { t = k; break; }
     }
-    let list = TIER_DUCKS[t];
+    let list = only ? TIER_DUCKS[t].filter(only) : TIER_DUCKS[t];
+    if (!list.length) return null;
     if (has && rnd() < NEW[t]) {
         const miss = list.filter((d) => !has(d.id));
         if (miss.length) list = miss;
