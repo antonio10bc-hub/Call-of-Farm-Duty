@@ -27,7 +27,7 @@ async function lateGame(rec, levels = {}, time = 'day') {
 async function enterField(rec, id) {
     await rec.eval((id) => game.harvest(id), id);
     await rec.until(() => game.mode === 'snipe' && game.sniper.field.targets.every((s) => s.landed || s.lap), 60, false);
-    await rec.eval(() => { const sn = game.sniper; sn.flyers.next = Infinity; sn.walkers.reset(); sn.walkers.next = Infinity; sn.flyers.reset(); });
+    await rec.eval(() => { const sn = game.sniper; sn.flyers.next = Infinity; sn.walkers.reset(); sn.walkers.next = Infinity; sn.flyers.reset(); sn.addStreak = () => {}; });
     await rec.skip(0.5);
 }
 
@@ -217,12 +217,14 @@ SCENES.alien = Object.assign(async (rec) => {
         const w = window.__w;
         window.trailer.cam = () => {
             const a = Math.atan2(G.cx - w.x, G.cz - w.z) + 0.35;
-            return { x: w.x + Math.sin(a) * 3.6, y: 0.8, z: w.z + Math.cos(a) * 3.6, lx: w.x, ly: 1.1, lz: w.z, fov: 60 };
+            return { x: w.x + Math.sin(a) * 4.2, y: 1.9, z: w.z + Math.cos(a) * 4.2, lx: w.x, ly: 1.0, lz: w.z, fov: 60 };
         };
     });
+    await wonder(rec, 'ray');
     await rec.take(1.4);
-    await aimShoot(rec, '(() => { const w = window.__w; return w.alive && { x: w.x, y: 1.15, z: w.z }; })()', { settle: 0.05 });
-    await rec.take(1.2);
+    await aimShoot(rec, '(() => { const w = window.__w; return w.alive ? { x: w.x, y: 1.15, z: w.z } : { x: w.x, y: 1.0, z: w.z }; })()', { settle: 0.05 });
+    // (el rayo sigue a la mira un rato: que siga en el alien)
+    for (let i = 0; i < 70; i++) { await rec.eval(() => { const w = window.__w; game.sniper.lookAt(w.x, 1.0, w.z); }); await rec.take(1 / 60); }
 }, { theme: 'wheat' });
 
 // El ovni se lleva una vaca con su rayo... y se le derriba
@@ -393,3 +395,292 @@ SCENES.nuke = Object.assign(async (rec) => {
     rec.mark('farm');
     await rec.take(2);
 }, { theme: 'range' });
+
+// El prado decorado para el final (solo en el tráiler): granero, silo, casa, tractor, piezas del
+// corral y colinas al fondo, del lado contrario a la cámara (G.m: hacia la cámara)
+const DECOR = async () => {
+    const { Barn, Silo, House, Tractor } = await import('/src/render/structures.js');
+    const { BarnPiece, BARNYARD } = await import('/src/render/barnyard.js');
+    const THREE = await import('three');
+    const { box, toon } = await import('/src/render/materials.js');
+    const sn = game.sniper, ink = sn.theme.outline, root = new THREE.Group();
+    const face = Math.atan2(G.mx, G.mz);
+    const put = (m, back, side, s, rot = 0) => {
+        const o = m.root || m;
+        o.position.set(G.cx - G.mx * back + G.nx * side, 0, G.cz - G.mz * back + G.nz * side);
+        o.rotation.y = face + rot;
+        o.scale.multiplyScalar(s);
+        root.add(o);
+    };
+    const B = G.R * 0.72 + 7;
+    put(new Barn(ink), B + 3, -5, 2.4);
+    put(new Silo(ink), B + 2, 6, 2.4);
+    put(new Silo(ink), B + 6, 10, 2.1);
+    put(new House(ink), B + 9, -20, 2.0, 0.3);
+    put(new Tractor(ink), B - 3, 14, 1.8, 1.2);
+    // las piezas del corral de las vacas (abrevadero, pacas, lecheras, establo, molinete...)
+    BARNYARD.milk.forEach((def, i) => put(new BarnPiece(ink, def), G.R * 0.72 + 3 + (i % 2) * 3, (i - 2.5) * 7, 1.3));
+    // colinas al fondo: escalones de tierra verde y oscura
+    const hill = toon(0x5a8a3a), hill2 = toon(0x3e6a30);
+    for (let i = 0; i < 26; i++) {
+        const a = face + Math.PI + (i / 25 - 0.5) * 2.6, d = 95 + (i % 3) * 22, h = 10 + ((i * 7) % 5) * 5, w = 26 + (i % 4) * 8;
+        const m = new THREE.Mesh(box(1, 1, 1), i % 2 ? hill : hill2);
+        m.scale.set(w, h, w * 0.8);
+        m.position.set(G.cx + Math.sin(a) * d, h / 2 - 1, G.cz + Math.cos(a) * d);
+        m.rotation.y = a;
+        root.add(m);
+    }
+    sn.scene.add(root);
+    window.__decor = root;
+};
+
+// FINAL: la vaca al atardecer (como al principio)... la cuenta atrás, un plano por número, medio
+// segundo quieto y la seta, primero a cámara lenta
+SCENES.finale = Object.assign(async (rec) => {
+    await lateGame(rec, { milk: 4 }, 'dusk');
+    await enterField(rec, 'milk');
+    await rec.eval(GEO);
+    await rec.eval(DECOR);
+    await rec.eval(() => {
+        const W = game.sniper.walkers, f = game.sniper.field;
+        for (let i = 0; i < 3; i++) W.spawn();
+        for (const t of f.targets) { t.swell = 0; t.rate = 0; t.pace = 0.5; t.speed = Math.min(t.speed, 0.5); }
+        // la vaca del principio, en el mismo encuadre
+        const s = f.targets[0], c2 = f.targets[1];
+        s.cx = G.cx + G.mx * G.R * 0.25; s.cz = G.cz + G.mz * G.R * 0.25;
+        const cam = { x: s.cx + G.mx * 3.2 + G.nx * 0.7, y: 1.05, z: s.cz + G.mz * 3.2 + G.nz * 0.7 };
+        const ry = Math.atan2(cam.x - s.cx, cam.z - s.cz) + 0.75;
+        s.pace = s.speed = 0; s.goal = { x: s.cx + Math.sin(ry) * 50, z: s.cz + Math.cos(ry) * 50 }; s.ry = ry;
+        c2.cx = G.cx - G.nx * G.R * 0.45; c2.cz = G.cz - G.nz * G.R * 0.45;
+        c2.pace = c2.speed = 0; c2.goal = { x: c2.cx, z: c2.cz };
+        for (const t of f.targets.slice(2)) if (Math.hypot(t.cx - s.cx, t.cz - s.cz) < 5) { t.cx -= G.mx * 6; t.cz -= G.mz * 6; t.goal = null; }
+        window.__c1 = s; window.__c2 = c2;
+        window.__calm = { ...cam, lx: s.cx - G.nx * 0.4, ly: 1.7, lz: s.cz - G.nz * 0.4, fov: 72 };
+        window.trailer.cam = window.__calm;
+    });
+    await rec.skip(1);
+    rec.mark('calm');
+    await rec.take(1.5);
+    await rec.eval(() => {
+        game.sniper.aliens = 9; game.sniper.addAlien(1);
+        window.trailer.cam = () => {
+            const n = game.sniper.ks.nuke;
+            if (window.__boomCam) return window.__boomCam;
+            if (!n) return null;
+            const b = n.bomb.position, sec = Math.ceil(n.t), c1 = window.__c1, c2 = window.__c2;
+            if (sec >= 5) return null; // en primera persona: la vista sigue a la bomba
+            if (sec === 4) return window.__calm; // la vaca del principio, tan tranquila
+            if (sec === 3) return { x: G.cx + G.mx * G.R * 1.9 + G.nx * 6, y: 22, z: G.cz + G.mz * G.R * 1.9 + G.nz * 6, lx: G.cx, ly: b.y * 0.5, lz: G.cz, fov: 64 };
+            if (sec === 2) return { x: b.x + 5, y: b.y + 3, z: b.z + 5, lx: b.x, ly: b.y - 8, lz: b.z, fov: 60 };
+            return { x: c2.cx + G.mx * 2.6 + G.nx * 0.6, y: 0.35, z: c2.cz + G.mz * 2.6 + G.nz * 0.6, lx: G.cx, ly: b.y * 0.6, lz: G.cz, fov: 70 };
+        };
+    });
+    rec.mark('n5');
+    let last = 5;
+    for (let i = 0; i < rec.fps * 8; i++) {
+        const st = await rec.eval(() => {
+            const n = game.sniper.ks.nuke;
+            if (!n) return -1;
+            if (n.boom >= 0) return 0;
+            // justo antes del estallido: la cámara de la explosión, lejos y baja, y cámara lenta
+            if (n.t < 0.04 && !window.__boomCam) {
+                const d = G.R * 2.3 + 14;
+                window.__boomCam = { x: G.cx + G.mx * d + G.nx * 8, y: 3, z: G.cz + G.mz * d + G.nz * 8, lx: G.cx, ly: 19, lz: G.cz, fov: 78 };
+                window.trailer.speed = 0.4;
+            }
+            return Math.ceil(n.t);
+        });
+        if (st !== last) { if (st > 0) rec.mark(`n${st}`); last = st; }
+        if (st <= 0) break;
+        await rec.take(1 / rec.fps);
+    }
+    rec.mark('boom');
+    await rec.eval(() => { window.trailer.shake = 1.2; });
+    await rec.take(1.6);
+    await rec.eval(() => { window.trailer.speed = 1; });
+    await rec.take(3);
+    await rec.until(() => game.mode === 'farm', 12);
+    await rec.eval(() => { window.trailer.cam = null; window.__boomCam = null; });
+    rec.mark('farm');
+    await rec.take(2);
+}, { theme: 'range' });
+
+// ---------- Más armas y más animales ----------
+
+// El arma en las manos: un fusil del arsenal (mirilla, arma, cargador) o una de la caja sorpresa
+const gun = (rec, loadout) => rec.eval((l) => { const sn = game.sniper; sn.setLoadout(l); sn.ammo = sn.stats.size; }, loadout);
+const wonder = (rec, id) => rec.eval(async (id) => { const { WONDER } = await import('/src/content/mysterybox.js'); game.sniper.giveSpecial(WONDER.find((w) => w.id === id)); }, id);
+
+// Barre con el gatillo apretado de un punto a otro (sec segundos), mirando por el arma
+async function sweep(rec, from, to, sec, { ads = true } = {}) {
+    await rec.eval(([a, ads]) => { const sn = game.sniper; sn.lookAt(a.x, a.y, a.z); if (ads) sn.setAds(true); }, [from, ads]);
+    await rec.take(0.25);
+    await rec.eval(() => { const sn = game.sniper; sn.fire(); sn.trigger = true; });
+    rec.mark('fire');
+    const n = Math.round(sec * rec.fps);
+    for (let i = 0; i <= n; i++) {
+        const k = i / n;
+        await rec.eval(([a, b, k]) => game.sniper.lookAt(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k), [from, to, k]);
+        await rec.take(1 / rec.fps);
+    }
+    await rec.eval(() => { const sn = game.sniper; sn.trigger = false; sn.release(false); });
+}
+
+// Escopeta contra huevos: un huevo en lo alto y un cartucho de perdigones
+SCENES.shotgun = Object.assign(async (rec) => {
+    await lateGame(rec, { egg: 4 }, 'day');
+    await enterField(rec, 'egg');
+    await gun(rec, { scope: 'none', rifle: 'pump', mag: 'std' });
+    await rec.skip(0.6);
+    for (let i = 0; i < 2; i++) {
+        await rec.eval(() => {
+            const f = game.sniper.field, sn = game.sniper;
+            // la gallina más cercana (la escopeta es de corto alcance)
+            const s = f.targets.filter((s) => s.alive && !s.egg).sort((a, b) => Math.hypot(a.x - sn.pos.x, a.z - sn.pos.z) - Math.hypot(b.x - sn.pos.x, b.z - sn.pos.z))[0];
+            f.toss(s); window.__egg = s;
+        });
+        await rec.until(() => { const s = window.__egg; return !s.egg || s.egg.vy <= 0.5; }, 3);
+        await rec.eval(() => { const f = game.sniper.field, s = window.__egg; if (s.egg) { window.__g = f.eggGrav; f.eggGrav = 0; Object.assign(s.egg, { vx: 0, vy: 0, vz: 0 }); } });
+        // desde la cadera (se ve la escopeta entera) y a bocajarro: un cartucho de perdigones
+        await rec.eval(() => { const s = window.__egg; game.sniper.lookAt(s.x, s.y, s.z); });
+        await rec.until(() => game.sniper.canFire && !game.sniper.moving, 3);
+        await rec.take(0.15);
+        await rec.eval(() => { const s = window.__egg, sn = game.sniper; sn.lookAt(s.x, s.y, s.z); sn.fire(); });
+        rec.mark('shot');
+        await rec.eval(() => { game.sniper.field.eggGrav = window.__g; });
+        await rec.take(0.8);
+    }
+}, { theme: 'egg' });
+
+// Ametralladora contra las ovejas (con el vellón hecho una bola gigante)
+SCENES.lmg = Object.assign(async (rec) => {
+    await lateGame(rec, { wool: 4 }, 'golden');
+    await enterField(rec, 'wool');
+    await rec.eval(() => { for (const s of game.sniper.field.targets) { s.swell = 1; s.rate = 0; } });
+    await gun(rec, { scope: 'holo', rifle: 'lmg', mag: 'std' });
+    await rec.skip(1.2);
+    const pts = await rec.eval(() => {
+        const sn = game.sniper, T = game.sniper.field.targets.filter((s) => s.alive), c = sn.pos;
+        // de izquierda a derecha según se ven desde la torre
+        const a = (s) => Math.atan2(s.x - c.x, s.z - c.z);
+        T.sort((p, q) => a(p) - a(q));
+        const L = T[Math.floor(T.length * 0.2)], R = T[Math.floor(T.length * 0.8)];
+        return [{ x: L.x, y: L.y, z: L.z }, { x: R.x, y: R.y, z: R.z }];
+    });
+    await sweep(rec, pts[0], pts[1], 1.6, { ads: false });
+    await rec.take(0.6);
+}, { theme: 'wool' });
+
+// Cabras: una salta de roca en roca (de cerca) y un tiro desde la torre
+SCENES.goats = Object.assign(async (rec) => {
+    await lateGame(rec, { pumpkin: 4 }, 'golden');
+    await enterField(rec, 'pumpkin');
+    await rec.eval(() => {
+        const sn = game.sniper, f = sn.field, o = sn.pos.clone();
+        // una cabra a la vista de la torre (sin rocas por medio)
+        const vis = f.targets.filter((s) => { const d = new o.constructor(s.x - o.x, s.y - o.y, s.z - o.z).normalize(); const h = f.raycast(o, d); return h.length && h[0].sheaf === s; });
+        const s = vis[0] || f.targets[0];
+        s.hb = [0.6, 0.6, 0.6];
+        window.__goat = s;
+        window.trailer.cam = () => {
+            const a = Math.atan2(o.x - s.x, o.z - s.z) + 1.3;
+            return { x: s.x + Math.sin(a) * 5, y: Math.max(1.2, s.y + 0.8), z: s.z + Math.cos(a) * 5, lx: s.x, ly: s.y + 0.4, lz: s.z, fov: 58 };
+        };
+    });
+    await rec.take(1.6);
+    await aimShoot(rec, '(() => { const s = window.__goat; return s.alive && { x: s.x, y: s.y, z: s.z }; })()', { settle: 0.05 });
+    await rec.take(1);
+}, { theme: 'pumpkin' });
+
+// Bazuca contra los cerdos
+SCENES.bazooka = Object.assign(async (rec) => {
+    await lateGame(rec, { truffle: 4 }, 'day');
+    await enterField(rec, 'truffle');
+    await wonder(rec, 'rpg');
+    await rec.skip(1);
+    const P = await rec.eval(() => {
+        // donde hay más cerdos juntos
+        const T = game.sniper.field.targets;
+        let best = T[0], bn = 0;
+        for (const a of T) { const n = T.filter((b) => Math.hypot(a.x - b.x, a.z - b.z) < 4).length; if (n > bn) { bn = n; best = a; } }
+        return { x: best.x, y: 0.4, z: best.z };
+    });
+    await rec.eval((p) => game.sniper.lookAt(p.x, p.y, p.z), P);
+    await rec.take(0.4);
+    await aimShoot(rec, `({ x: ${P.x}, y: ${P.y}, z: ${P.z} })`, { settle: 0.05 });
+    await rec.take(1.6);
+}, { theme: 'truffle' });
+
+// Pistola de oro contra los peces, en pleno salto (vista desde la orilla)
+SCENES.fish = Object.assign(async (rec) => {
+    await lateGame(rec, { fish: 4 }, 'golden');
+    await enterField(rec, 'fish');
+    await gun(rec, { scope: 'none', rifle: 'golden', mag: 'std' });
+    await rec.eval(() => {
+        const f = game.sniper.field, sn = game.sniper, P = f.pond, a = Math.atan2(sn.pos.x - P.x, sn.pos.z - P.z) + 1.4;
+        window.trailer.cam = { x: P.x + Math.sin(a) * 7, y: 1.1, z: P.z + Math.cos(a) * 7, lx: P.x, ly: 1.6, lz: P.z, fov: 62 };
+    });
+    await rec.take(1.2);
+    for (let i = 0; i < 2; i++) {
+        await rec.eval((i) => {
+            const f = game.sniper.field, s = f.targets.filter((s) => s.alive)[i];
+            window.__g = f.fishGrav; f.fishGrav = 0;
+            s.jump = { x: f.pond.x + (i - 0.5) * 2, y: 2.2, z: f.pond.z, vx: 0, vy: 0, vz: 0 };
+            window.__fish = s;
+        }, i);
+        await rec.take(0.15);
+        await aimShoot(rec, '(() => { const s = window.__fish; return s.alive && { x: s.x, y: s.y, z: s.z }; })()', { settle: 0.03 });
+        await rec.eval(() => { game.sniper.field.fishGrav = window.__g; });
+        await rec.take(0.6);
+    }
+}, { theme: 'fish' });
+
+// Pistola de rayos contra las abejas (el rayo barre las gotas de miel)
+SCENES.raygun = Object.assign(async (rec) => {
+    await lateGame(rec, { honey: 4 }, 'day');
+    await enterField(rec, 'honey');
+    await wonder(rec, 'ray');
+    await rec.skip(1);
+    const pts = await rec.eval(() => {
+        const sn = game.sniper, c = sn.pos, T = game.sniper.field.sheaves.filter((s) => s.alive);
+        const a = (s) => Math.atan2(s.x - c.x, s.z - c.z);
+        T.sort((p, q) => a(p) - a(q));
+        const L = T[Math.floor(T.length * 0.25)], R = T[Math.floor(T.length * 0.75)];
+        return [{ x: L.x, y: L.y, z: L.z }, { x: R.x, y: R.y, z: R.z }];
+    });
+    await sweep(rec, pts[0], pts[1], 2.0);
+    await rec.take(0.6);
+}, { theme: 'honey' });
+
+// El rodeo, con un Magnum (de vaquero)
+SCENES.magnum = Object.assign(async (rec) => {
+    await lateGame(rec, { tomato: 4 }, 'golden');
+    await rec.eval(() => { game.sniper.field.mods.tomato.force = { course: 'hill', reverse: false }; });
+    await enterField(rec, 'tomato');
+    await gun(rec, { scope: 'none', rifle: 'revolver', mag: 'std' });
+    await rec.skip(1.5);
+    await rec.take(1);
+    for (let i = 0; i < 2; i++) {
+        await rec.eval(() => { const R = game.sniper.field.mods.tomato; R.list.forEach((o) => { if (!o.rider) o.gone = 1; }); R.obstacle(R.R.s + 12, 'bull'); });
+        await rec.until(() => game.sniper.field.mods.tomato.list.some((o) => o.alive && !o.rider && !o.friend && game.sniper.field.hittable(o)), 3);
+        await aimShoot(rec, '(() => { const o = game.sniper.field.mods.tomato.list.find((o) => o.alive && !o.rider && !o.friend); return o && { x: o.x, y: o.y, z: o.z }; })()', { settle: 0.03 });
+        await rec.take(0.7);
+    }
+}, { theme: 'tomato' });
+
+// Abejas: de cerca, dando vueltas a su colmena con su gota de miel... y un tiro a la gota
+SCENES.bees = Object.assign(async (rec) => {
+    await lateGame(rec, { honey: 4 }, 'golden');
+    await enterField(rec, 'honey');
+    await rec.eval(() => {
+        const sn = game.sniper, T = sn.field.sheaves.filter((s) => s.alive);
+        const s = T.sort((a, b) => Math.hypot(a.x - sn.pos.x, a.z - sn.pos.z) - Math.hypot(b.x - sn.pos.x, b.z - sn.pos.z))[0];
+        s.hb = [0.6, 0.8, 0.6];
+        window.__bee = s;
+        const a = Math.atan2(sn.pos.x - s.x, sn.pos.z - s.z) + 1.2, at = { x: s.x, y: s.y, z: s.z };
+        window.trailer.cam = { x: at.x + Math.sin(a) * 3, y: at.y + 0.4, z: at.z + Math.cos(a) * 3, lx: at.x, ly: at.y - 0.3, lz: at.z, fov: 60 };
+    });
+    await rec.take(1.4);
+    await aimShoot(rec, '(() => { const s = window.__bee; return s.alive && { x: s.x, y: s.y, z: s.z }; })()', { settle: 0.03 });
+    await rec.take(1.2);
+}, { theme: 'honey' });

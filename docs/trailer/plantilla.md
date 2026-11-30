@@ -37,5 +37,5 @@ Comprobaciones antes de publicarlo:
 
 ## Aplicada a Call of Farm Duty
 
-- **v2** (la actual, 39,7 s a 60 fps, con planos grabados a propósito en el modo tráiler del juego): [trailer-v2.md](trailer-v2.md), con su tabla de planos, cómo se rehace y las [licencias](licencias.md) de la música.
-- La v1 (49,5 s, solo con la cámara del jugador) está en el historial de git.
+- **v3** (la actual, 40,2 s a 60 fps, con planos grabados a propósito en el modo tráiler del juego): [trailer.md](trailer.md), con su tabla de planos, cómo se rehace y las [licencias](licencias.md) de la música.
+- Las versiones anteriores (v1, 49,5 s, solo con la cámara del jugador; v2, con las rachas) están en el historial de git.

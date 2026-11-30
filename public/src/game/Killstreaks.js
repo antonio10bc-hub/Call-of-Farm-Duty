@@ -3,6 +3,7 @@ import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { KS } from '../content/killstreaks.js';
 import { SHAPE } from '../render/Particles.js';
 import { Settings } from '../core/Settings.js';
+import { Mushroom } from '../render/Mushroom.js';
 
 const FIRE = [0xffffff, 0xffe03a, 0xff9a1f, 0xff3e1a];
 const SMOKE = [0x5a5048, 0x7a7068, 0x3a302a, 0x9a9088];
@@ -284,6 +285,8 @@ export class Killstreaks {
             this.root.add(m);
             return m;
         });
+        // y la seta (la de la bomba de los patos), a la escala del campo
+        N.mush = new Mushroom(this.root, { x: f.cx, y: 0, z: f.cz }, Math.max(1.8, f.radius / 7), { life: 1.15 });
         const P = sn.particles;
         P.burst(f.cx, 2, f.cz, 500, FIRE, { speed: 40, up: 20, size: 1.2, ttl: 1.6, grav: 2, shape: SHAPE.puff });
         P.burst(f.cx, 4, f.cz, 400, SMOKE, { speed: 10, up: 22, size: 2.6, ttl: 5, grav: -3, shape: SHAPE.puff });
@@ -446,9 +449,10 @@ export class Killstreaks {
                     }
                 }
                 sn.trauma = Math.max(sn.trauma, Math.max(0, 1 - N.boom / 3));
+                if (N.mush && !N.mush.update(rawDt)) N.mush = null;
                 N.ball.forEach((m, i) => {
                     const grow = Math.min(1, N.boom / (0.5 + i * 0.15)), fade = Math.max(0, (N.boom - 1 - i * 0.2) / 1.6);
-                    m.scale.setScalar(Math.max(0.0001, (4 + 46 * (1 - (1 - grow) ** 3)) * (0.55 + i * 0.15)));
+                    m.scale.setScalar(Math.max(0.0001, (4 + 24 * (1 - (1 - grow) ** 3)) * (0.55 + i * 0.15)));
                     m.material.opacity = Math.max(0, 1 - fade);
                     m.rotation.y += rawDt * (0.5 + i * 0.3);
                     m.visible = fade < 1;
@@ -467,6 +471,7 @@ export class Killstreaks {
         this.endPredator();
         for (const m of [...this.root.children]) this.root.remove(m);
         if (this.nuke && this.nuke.ball) for (const m of this.nuke.ball) m.material.dispose();
+        if (this.nuke && this.nuke.mush) this.nuke.mush.dispose();
         for (const f of this.fires) f.glow.material.dispose();
         this.grenades = [];
         this.bomblets = [];

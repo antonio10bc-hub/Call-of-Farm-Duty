@@ -126,7 +126,7 @@ mkdirSync(OV, { recursive: true });
     const events = plan.flatMap((p) => p.sfx);
     // la tarjeta entra con un disparo y la fanfarria de logro
     events.push({ t: card.t, m: 'play', a: ['snipe', 0] }, { t: card.t + 0.04, m: 'play', a: ['achievement', 0] });
-    const boom = plan.find((p) => p.scene === 'nuke' && p.at === 'boom' && !p.freeze);
+    const boom = plan.find((p) => p.at === 'boom' && !p.freeze);
     const song = readFileSync(opt.music).toString('base64');
     const page = await browser.newPage();
     await page.goto(`http://localhost:${PORT}/fonts/OFL.txt`);
