@@ -205,8 +205,8 @@ execFileSync(FFMPEG, ['-y', '-loglevel', 'error',
     '-i', join(OUT, 'cut', 'audio.wav'),
     '-filter_complex', '[0:v][1:v]overlay=format=auto,format=yuv420p[v]',
     '-map', '[v]', '-map', '2:a',
-    // (el sonido, a -16 LUFS con techo de -1,5 dB: lo normal en YouTube y Steam)
-    '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-profile:v', 'high', '-r', String(FPS),
+    // (el sonido, algo comprimido y a -16 LUFS con techo de -1,5 dB: lo normal en YouTube y Steam)
+    '-af', 'acompressor=threshold=-20dB:ratio=3:attack=5:release=150:makeup=4,alimiter=limit=0.8:level=false,loudnorm=I=-16:TP=-1.5:LRA=14', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-profile:v', 'high', '-r', String(FPS),
     '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-shortest', mp4], { stdio: 'inherit' });
 console.log(`→ ${mp4}`);
 process.exit(0);
