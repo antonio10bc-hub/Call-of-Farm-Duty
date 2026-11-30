@@ -26,7 +26,13 @@ test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '
     await expect.poll(() => page.evaluate(() => !!game.pond.bomb), { timeout: 20_000, intervals: [50] }).toBe(true);
     await expect.poll(() => page.evaluate(() => !!game.pond.cloud), { timeout: 20_000, intervals: [50] }).toBe(true);
     await expect.poll(() => page.evaluate(() => game.state.ducks.open), { timeout: 30_000 }).toBe(true);
-    expect(await page.evaluate(() => [document.body.classList.contains('cine'), game.pond.flock.length, !!game.pond.meadow, game.pond.ducks.length > 0])).toEqual([false, 6, true, true]);
+    // Y sin soltar la cinemática, la revelación de las Tierras Salvajes: sin interfaz, las islas
+    // suben del mar de nubes; al acabar, abiertas (y guardado) y de vuelta al prado
+    expect(await page.evaluate(() => [!!game.wildsCine, document.body.classList.contains('wilds-cine'), game.wilds.root.visible])).toEqual([true, true, true]);
+    await page.evaluate(() => { game.cineSpeed = 8; });
+    await expect.poll(() => page.evaluate(() => game.state.ducks.wilds), { timeout: 30_000 }).toBe(true);
+    await page.evaluate(() => { game.cineSpeed = 1; });
+    expect(await page.evaluate(() => [document.body.classList.contains('cine'), game.wilds.revealed, game.wilds.isles.every((g) => g.visible && g.position.y === 0), game.pond.flock.length, !!game.pond.meadow, game.pond.ducks.length > 0])).toEqual([false, true, true, 6, true, true]);
     // Cada rareza, con su tope a la vez
     expect(await page.evaluate(() => [0, 1, 2, 3].every((t) => game.pond.ducks.filter((d) => d.def.tier === t).length <= [10, 3, 1, 1][t]))).toBe(true);
     // (el prado: el lago, la caseta (de la que se asoman) y sus escondites; cada pato sale en uno del
@@ -116,9 +122,8 @@ test('patos (DEBUG): empezar de 0 deja la zona abandonada y la cinemática se ve
     await tap('#dbg-ducks-open');
     await page.evaluate(() => { game.state.ducks.caught.d3 = 2; game.state.ducks.best.c0 = 30; game.state.ducks.flown = true; });
     expect(await page.evaluate(() => [game.state.ducks.open, !!game.pond.meadow, !!game.farm.lush])).toEqual([true, true, true]);
-    // Las Tierras Salvajes (DEBUG): las 8 islas flotantes se construyen alrededor del valle (sin
-    // tocarlo), con sus cascadas y sus escondites; otra vez, se ocultan
-    await tap('#dbg-wilds');
+    // Las Tierras Salvajes: abiertas con el prado (ABRIR YA: sin cinemática), las 8 islas flotantes
+    // alrededor del valle (sin tocarlo), con sus cascadas y sus escondites
     expect(await page.evaluate(async () => {
         const W = await import('/src/world/Wilds.js'), V = await import('/src/world/valley.js');
         const D = W.wildsData(), seen = new Set(D.isl.filter((b) => b >= 0));
@@ -126,8 +131,11 @@ test('patos (DEBUG): empezar de 0 deja la zona abandonada y la cinemática se ve
         const spots = game.wilds.props.spots;
         return [game.wilds.root.visible, game.wilds.count > 1000, seen.size, W.wildGround(bx, bz), game.wilds.falls.length > 0, new Set(spots.map((s) => s.b)).size, spots.filter((s) => s.kind === 'cave').length];
     })).toEqual([true, true, 8, null, true, 8, 6]); // (cuevas: la de hielo, la pirámide, el barco, la cabaña, el templo y la seta gigante)
+    // (DEBUG: se ocultan y se vuelven a ver)
     await tap('#dbg-wilds');
-    expect(await page.evaluate(() => game.wilds.root.visible)).toBe(false);
+    expect(await page.evaluate(() => [game.wilds.root.visible, game.state.ducks.wilds])).toEqual([false, true]);
+    await tap('#dbg-wilds');
+    expect(await page.evaluate(() => game.wilds.root.visible)).toBe(true);
     // Empezar de 0: la zona, otra vez abandonada (con su candado) y los patos, en el lago
     await tap('#dbg-ducks-reset');
     expect(await page.evaluate(() => [game.state.ducks.open, game.state.ducks.flown, Object.keys(game.state.ducks.caught).length, Object.keys(game.state.ducks.best).length, !!game.pond.meadow, !!game.farm.lush, game.pond.flock.length, game.farm.life.ducks.some((d) => d.gone), game.farm.landPosts.se.root.visible])).toEqual([false, false, 0, 0, false, false, 0, false, true]);

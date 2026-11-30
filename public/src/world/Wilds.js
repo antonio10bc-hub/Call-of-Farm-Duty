@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel } from '../render/VoxelModel.js';
 import { box, toon } from '../render/materials.js';
 import { L } from '../core/I18n.js';
-import { toUV, quant, STEP, hash, sm } from './valley.js';
+import { toUV, toXZ, quant, STEP, hash, sm } from './valley.js';
 import { buildIslandProps } from './wildProps.js';
 
 // Las Tierras Salvajes: islas flotantes alrededor del valle (que es otra isla, en su mar de nubes),
@@ -246,47 +246,109 @@ export class Wilds extends VoxelModel {
     build() {
         if (this.built) return;
         this.built = true;
-        const D = wildsData(), { top, water, isl, col, bot, lava } = D, cols = [], falls = [];
+        const D = wildsData(), { top, water, isl, col, bot, lava } = D, falls = [];
+        const cols = WILD_BIOMES.map(() => []);
         const surf = (k) => (Number.isNaN(water[k]) ? top[k] : water[k]);
         const out = (q) => q < 0 || q >= N || isl[q] < 0;
         for (let k = 0; k < N; k++) {
             if (isl[k] < 0) continue;
-            const i = k % WN, x = wX(k), z = wZ(k), I = WILD_BIOMES[isl[k]], C = CLIFF[I.id];
+            const i = k % WN, x = wX(k), z = wZ(k), I = WILD_BIOMES[isl[k]], C = CLIFF[I.id], L = cols[I.i];
             const nb = [i > 0 ? k - 1 : -1, i < WN - 1 ? k + 1 : -1, k - WN, k + WN];
             const edge = nb.some(out);
             // (la losa de arriba; el agua, con su fondo justo debajo)
             const s = surf(k);
-            cols.push([x, s - STEP / 2, z, STEP, col[k]]);
+            L.push([x, s - STEP / 2, z, STEP, col[k]]);
             // (lo de debajo: hasta lo bajo de al lado, o hasta su panza si es borde o la panza asoma)
             let low = s - STEP;
             for (const q of nb) low = Math.min(low, out(q) ? bot[k] : Math.max(bot[k], surf(q) - STEP));
             if (low >= s - STEP) continue;
             const soil = Math.max(low, s - STEP - 1.2);
-            cols.push([x, (s - STEP + soil) / 2, z, s - STEP - soil, C.soil]);
+            L.push([x, (s - STEP + soil) / 2, z, s - STEP - soil, C.soil]);
             if (soil <= low) continue;
-            if (!edge) { cols.push([x, (soil + low) / 2, z, soil - low, C.rock[0]]); continue; }
+            if (!edge) { L.push([x, (soil + low) / 2, z, soil - low, C.rock[0]]); continue; }
             // (el borde: estratos de 1,8 m)
             for (let y = soil, b = 0; y > low; y -= 1.8, b++) {
                 const y1 = Math.max(low, y - 1.8);
-                cols.push([x, (y + y1) / 2, z, y - y1, C.rock[(b + Math.floor(I.E)) % 3]]);
+                L.push([x, (y + y1) / 2, z, y - y1, C.rock[(b + Math.floor(I.E)) % 3]]);
             }
             // (la cascada: el agua o la lava que llega al borde)
-            if (!Number.isNaN(water[k]) || lava[k]) for (const q of nb) if (out(q)) falls.push({ x, z, y: s, dx: (wX(q) - x) / 2, dz: (wZ(q) - z) / 2, lava: !!lava[k] });
+            if (!Number.isNaN(water[k]) || lava[k]) for (const q of nb) if (out(q)) falls.push({ x, z, y: s, dx: (wX(q) - x) / 2, dz: (wZ(q) - z) / 2, lava: !!lava[k], isl: I.i });
         }
-        const mesh = new THREE.InstancedMesh(box(1, 1, 1), this.own(toon(0xffffff)), cols.length), o = new THREE.Object3D(), c = new THREE.Color();
-        cols.forEach(([x, y, z, h, cc], i) => {
-            o.position.set(x, y, z);
-            o.scale.set(WC, h, WC);
+        // Cada isla, en su grupo (para que suba sola en la cinemática): su suelo y su decorado
+        const mat = this.own(toon(0xffffff)), o = new THREE.Object3D(), c = new THREE.Color();
+        this.count = 0;
+        this.isles = cols.map((list) => {
+            const g = new THREE.Group(), mesh = new THREE.InstancedMesh(box(1, 1, 1), mat, list.length);
+            list.forEach(([x, y, z, h, cc], i) => {
+                o.position.set(x, y, z);
+                o.scale.set(WC, h, WC);
+                o.updateMatrix();
+                mesh.setMatrixAt(i, o.matrix);
+                mesh.setColorAt(i, c.setHex(cc));
+            });
+            mesh.frustumCulled = false;
+            g.add(mesh);
+            this.root.add(g);
+            this.count += list.length;
+            return g;
+        });
+        this.weather = new THREE.Group();
+        this.root.add(this.weather);
+        this.buildFalls(falls);
+        this.props = buildIslandProps(this, D, this.isles, this.weather);
+        this.buildCover();
+    }
+
+    // ---------- La revelación (la cinemática) ----------
+    // El manto de nubes que tapa donde van las islas: cúmulos grandes sobre cada una (se abren
+    // hacia fuera cuando su isla sube)
+    buildCover() {
+        const list = [];
+        for (const I of WILD_BIOMES) for (let j = 0; j < 14; j++) {
+            const a = (j / 14) * 6.283 + hash(I.i, j, 41), r = Math.sqrt(hash(I.i, j, 42)) * I.R * 0.9, [x, z] = toXZ(I.at[0] + Math.cos(a) * r, I.at[1] + Math.sin(a) * r);
+            const w = 14 + hash(I.i, j, 43) * 12;
+            list.push({ I, a, x, z, y: 2 + hash(I.i, j, 44) * 6, w, c: [0xc4d2e6, 0xe6eef8, 0xffffff][j % 3] });
+        }
+        const m = new THREE.InstancedMesh(box(1, 1, 1), this.own(toon(0xffffff)), list.length), c = new THREE.Color();
+        list.forEach((p, i) => m.setColorAt(i, c.setHex(p.c)));
+        m.frustumCulled = false;
+        m.visible = false;
+        this.cover = { mesh: m, list };
+        this.root.add(m);
+    }
+
+    // Empieza la revelación: las islas, hundidas bajo el mar de nubes y tapadas por el manto; sin
+    // cascadas ni clima hasta que salen
+    startReveal() {
+        this.show(true);
+        this.rise = WILD_BIOMES.map(() => -1); // (lo que lleva subido cada isla: -1, aún no empieza)
+        for (const g of this.isles) { g.position.y = -60; g.visible = false; }
+        this.fallMesh.visible = this.weather.visible = false;
+        this.cover.mesh.visible = true;
+        this.layoutCover();
+    }
+    // Sube la isla i (en dur s)
+    raise(i) { this.rise[i] = 0; this.isles[i].visible = true; }
+    get revealed() { return !this.rise || this.rise.every((r) => r >= 1); }
+    endReveal() {
+        this.rise = null;
+        for (const g of this.isles) { g.position.y = 0; g.visible = true; }
+        this.fallMesh.visible = this.weather.visible = true;
+        this.cover.mesh.visible = false;
+    }
+    layoutCover() {
+        const { mesh, list } = this.cover, o = _o;
+        list.forEach((p, i) => {
+            const k = this.rise ? Math.max(0, this.rise[p.I.i]) : 1, e = k * k;
+            // (se aparta hacia fuera, baja y se deshace)
+            o.position.set(p.x + Math.cos(p.a) * e * 40, p.y - e * 10, p.z + Math.sin(p.a) * e * 40);
+            const s = p.w * (1 - e);
+            o.scale.set(s, s * 0.45, s * 0.8);
+            o.rotation.set(0, p.a, 0);
             o.updateMatrix();
             mesh.setMatrixAt(i, o.matrix);
-            mesh.setColorAt(i, c.setHex(cc));
         });
-        mesh.frustumCulled = false;
-        this.ground = mesh;
-        this.count = cols.length;
-        this.root.add(mesh);
-        this.buildFalls(falls);
-        this.props = buildIslandProps(this, D);
+        mesh.instanceMatrix.needsUpdate = true;
     }
 
     // Las cascadas: cortinas de cubitos que caen del borde al mar de nubes (de lava, las del volcán),
@@ -304,6 +366,16 @@ export class Wilds extends VoxelModel {
 
     update(dt, time) {
         if (!this.root.visible || !this.falls) return;
+        if (this.rise) {
+            // (cada isla sube del mar de nubes con un rebote al llegar)
+            this.rise.forEach((r, i) => {
+                if (r < 0 || r >= 1) return;
+                const k = (this.rise[i] = Math.min(1, r + dt / 2.4)), e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; // (sale y se pasa un poco)
+                this.isles[i].position.y = -60 * (1 - e);
+            });
+            this.layoutCover();
+            return;
+        }
         const o = _o, m = this.fallMesh;
         this.falls.forEach((f, i) => {
             const len = f.y + 0.3;

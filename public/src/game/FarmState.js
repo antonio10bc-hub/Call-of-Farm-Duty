@@ -98,8 +98,9 @@ export class FarmState {
         // circuitos; ghosts: la mejor vuelta de cada uno ({ d: pato, p: [x, y, z, giro, ...] });
         // splits: cuándo pasó cada aro en ella; dryL, dryM: patos atrapados desde el último
         // legendario (o mítico) y desde el último mítico (la suerte garantizada); fav: los elegidos
-        // para el estanque de exhibición; recent: las últimas especies atrapadas
-        this.ducks = { open: false, flown: false, caught: {}, best: {}, runs: {}, tries: {}, ghosts: {}, splits: {}, dryL: 0, dryM: 0, fav: [], recent: [] };
+        // para el estanque de exhibición; recent: las últimas especies atrapadas; wilds: ya se vio
+        // la cinemática de las Tierras Salvajes (las islas, abiertas)
+        this.ducks = { open: false, wilds: false, flown: false, caught: {}, best: {}, runs: {}, tries: {}, ghosts: {}, splits: {}, dryL: 0, dryM: 0, fav: [], recent: [] };
         this.load();
     }
 

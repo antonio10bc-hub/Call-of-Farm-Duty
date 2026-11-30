@@ -517,6 +517,9 @@ body.cine .daytime, body.predator .daytime { visibility: hidden; }
 body.cine .letterbox { pointer-events: auto; }
 body.cine .letterbox i { height: 11vh; }
 body.cine .farm-ui, body.cine .bubbles { visibility: hidden; }
+/* La revelación de las Tierras Salvajes: sin nada encima, ni las bandas de cine */
+body.wilds-cine .letterbox i { height: 0; }
+body.wilds-cine .album-btn, body.wilds-cine #duck-ui, body.wilds-cine .field-sign { visibility: hidden; }
 
 /* Cartel del ovni: alarma roja latiendo con una admiración blanca grande hasta abrir su tienda;
    después, morado y tranquilo con la cara del alienígena */

@@ -20,8 +20,9 @@ const SCATTER = {
     shrooms: [['mush', 30, 4], ['autumn', 16, 5], ['mini', 30, 2]],
 };
 
-export function buildIslandProps(vm, D) {
-    const G = new THREE.Group(), spots = [], glows = new Map();
+export function buildIslandProps(vm, D, isles, weather) {
+    const spots = [], glows = new Map();
+    let G = isles[0]; // (el grupo de la isla en la que se está poniendo: cada cosa va con su isla)
     const glow = (c, o = 0.9) => {
         const k = `${c}/${o}`;
         if (!glows.has(k)) glows.set(k, vm.own(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })));
@@ -131,6 +132,7 @@ export function buildIslandProps(vm, D) {
     const cells = WILD_BIOMES.map(() => []);
     for (let k = 0; k < D.isl.length; k++) if (D.isl[k] >= 0) cells[D.isl[k]].push(k);
     for (const I of WILD_BIOMES) {
+        G = isles[I.i];
         const ks = cells[I.i];
         let seed = I.i * 1000;
         for (const [kind, n, sp] of SCATTER[I.id]) {
@@ -151,7 +153,7 @@ export function buildIslandProps(vm, D) {
     }
 
     // ---------- Los sitios señalados ----------
-    const landmark = (I, lu, lv, fn) => { const [x, z] = at(I, lu, lv), y = wildGround(x, z) ?? I.E; return fn(x, y, z); };
+    const landmark = (I, lu, lv, fn) => { G = isles[I.i]; const [x, z] = at(I, lu, lv), y = wildGround(x, z) ?? I.E; return fn(x, y, z); };
     const B = Object.fromEntries(WILD_BIOMES.map((b) => [b.id, b]));
     const smokeAt = [];
     // La cueva de hielo: un arco de bloques de hielo junto al lago helado
@@ -165,6 +167,7 @@ export function buildIslandProps(vm, D) {
     });
     // El puente colgante sobre el cañón
     {
+        G = isles[B.peaks.i];
         const I = B.peaks, [a, b2] = [SPOTS.peaks.canyon[1], SPOTS.peaks.canyon[2]], mu = (a[0] + b2[0]) / 2, mv = (a[1] + b2[1]) / 2;
         const [x0, z0] = at(I, mu - 4, mv - 8), [x1, z1] = at(I, mu + 4, mv + 8), y0 = wildGround(x0, z0) ?? I.E, y1 = wildGround(x1, z1) ?? I.E;
         const n = 12, yTop = Math.max(y0, y1);
@@ -229,6 +232,7 @@ export function buildIslandProps(vm, D) {
     // Nubecillas bajo el borde de cada isla (se lee que flota): cúmulos de la base en sombra y bolas
     // blancas encima, como los bancos del valle
     for (const I of WILD_BIOMES) {
+        G = isles[I.i];
         for (let i = 0; i < 9; i++) {
             const a = (i / 9) * 6.283 + hash(I.i, i, 5) * 0.5, r = edgeR(I, a) * (0.8 + hash(I.i, i, 6) * 0.2), [x, z] = at(I, Math.cos(a) * r, Math.sin(a) * r);
             const w = 7 + hash(I.i, i, 7) * 6, y = I.E - 9 - hash(I.i, i, 8) * 5, g = grp(x, y, z, a);
@@ -238,8 +242,7 @@ export function buildIslandProps(vm, D) {
         }
     }
 
-    vm.root.add(G);
-    vm.bake([G]);
+    vm.bake(isles);
 
     // ---------- El clima, en movimiento ----------
     const o = new THREE.Object3D();
@@ -262,7 +265,7 @@ export function buildIslandProps(vm, D) {
     const sh = B.shrooms, spores = new THREE.InstancedMesh(box(1, 1, 1), glow(0xffe07a, 0.85), 50);
     spores.frustumCulled = false;
     const sp = Array.from({ length: 50 }, (_, i) => { const a = hash(i, 9, 3) * 6.28, r = Math.sqrt(hash(i, 10, 3)) * sh.R * 0.8, [x, z] = at(sh, Math.cos(a) * r, Math.sin(a) * r); return [x, z, hash(i, 11, 3) * 8, hash(i, 12, 3) * 6]; });
-    G.add(flakes, smoke, fog, spores);
+    weather.add(flakes, smoke, fog, spores);
 
     function update(dt, time) {
         fl.forEach((p, i) => {
@@ -289,7 +292,7 @@ export function buildIslandProps(vm, D) {
         });
         spores.instanceMatrix.needsUpdate = true;
     }
-    return { group: G, spots, update };
+    return { spots, update };
 }
 
 function nearWater(D, x, z) {

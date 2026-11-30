@@ -23,7 +23,7 @@ import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
 import { DuckRide, RUN_IDLE, GHOST_HZ } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
-import { Wilds } from './world/Wilds.js';
+import { Wilds, WILD_BIOMES } from './world/Wilds.js';
 import { entityModel } from './game/Prologue.js';
 import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME, BIOMES } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
@@ -1147,6 +1147,11 @@ const SOON_LANDS = FARM.lands.filter((l) => l.soon).map((l) => {
 // cualquiera, MONTAR: se vuela (y se anda) por todo el valle, y los aros de salida (uno por
 // circuito, de su color) empiezan los 10 circuitos de aros.
 const pond = new DuckPond(INK);
+// Las Tierras Salvajes: las islas flotantes de alrededor del valle (se abren con el prado de los patos)
+const wilds = new Wilds(farmScene);
+function showWilds(on) {
+    wilds.show(on);
+}
 farmScene.add(pond.root);
 const ride = new DuckRide(pond);
 const lakeFlock = () => farm.life.ducks.slice(1); // (el del lacito se queda en el lago)
@@ -1197,6 +1202,7 @@ if (state.ducks.open) {
     cleanPond();
     pond.setOpen(true, lakeFlock());
     showPondSign(false);
+    if (state.ducks.wilds) showWilds(true);
 }
 
 // ---------- La cinemática del prado ----------
@@ -1293,9 +1299,96 @@ function updateDuckCine(dt) {
         stage('?', L('THE DUCK MEADOW', 'EL PRADO DE LOS PATOS'));
     }
     if (at(c.landT + 4, 'end')) {
-        document.body.classList.remove('cine');
         duckCine = null;
         state.ducks.open = true;
+        state.save();
+        startWildsCine(); // (y sin soltar la cinemática: se abren las Tierras Salvajes)
+    }
+    camStep(c, k);
+}
+
+// ---------- Las Tierras Salvajes: la revelación (solo la primera vez) ----------
+// Sin interfaz, la cámara se aleja muchísimo: un manto de nubes rodea el valle; de él suben, una
+// tras otra y del fondo hacia delante, las 8 islas flotantes (el manto se abre hacia fuera a su
+// paso); luego salen volando de la caseta los patos, cada uno a su isla, y la cámara vuelve al prado
+let wildsCine = null;
+const RISE_ORDER = ['glacier', 'shrooms', 'peaks', 'jungle', 'volcano', 'swamp', 'desert', 'coast'];
+const RISE_GAP = 0.75; // (s entre isla e isla)
+function startWildsCine() {
+    select(null);
+    closeSheets();
+    document.body.classList.add('cine', 'wilds-cine');
+    drag = pan = null;
+    wilds.startReveal();
+    wildsCine = { t: 0, done: new Set(), cam: null, ducks: [], back: { x: rig.fx, z: rig.fz, y: rig.fy, zoom: rig.zoomTarget } };
+}
+// Sin haberla visto (una partida de antes, con el prado ya abierto): en cuanto se pueda
+function maybeWildsReveal() {
+    if (!state.ducks.open || state.ducks.wilds || wildsCine || duckCine || townCine || mode !== 'farm' || inCine() || farm.introT < 2.6) return;
+    startWildsCine();
+}
+function updateWildsCine(dt) {
+    const c = wildsCine;
+    if (!c) return;
+    const k = dt * CINE_SPEED;
+    c.t += k;
+    const at = (time, key) => c.t >= time && !c.done.has(key) && c.done.add(key);
+    // Muy lejos: todo el mundo, con el valle en medio de su mar de nubes
+    if (at(0, 'out')) {
+        camTo(c, ...FARM.valley.toXZ(FARM.valley.w / 2, FARM.valley.h / 2 - 10), 0, 25, 4.2);
+        rig.pitchTarget = 58;
+        sfx.play('whoosh');
+    }
+    if (at(3.2, 'rumble')) { rig.shake(0.35); sfx.play('power'); }
+    // Las islas, una a una
+    const first = 3.8;
+    RISE_ORDER.forEach((id, j) => {
+        if (!at(first + j * RISE_GAP, `up${j}`)) return;
+        const I = WILD_BIOMES.find((b) => b.id === id);
+        wilds.raise(I.i);
+        rig.shake(0.18);
+        sfx.play(j === RISE_ORDER.length - 1 ? 'achievement' : 'pop');
+    });
+    const done = first + RISE_ORDER.length * RISE_GAP + 2.4;
+    if (at(done, 'risen')) {
+        wilds.endReveal();
+        stage(L('THE WILDS!', '¡LAS TIERRAS SALVAJES!'), L('8 FLOATING ISLANDS · THE DUCKS ARE MOVING IN', '8 ISLAS FLOTANTES · LOS PATOS SE MUDAN A ELLAS'), false, true);
+        sfx.play('secret');
+    }
+    // Los patos salen de la caseta, cada uno a una isla (por los escondites de la suya)
+    if (at(done + 0.8, 'ducks')) {
+        const h = MEADOW.hut, y0 = groundAt(h.x, h.z) + 4, spots = wilds.props.spots;
+        WILD_BIOMES.forEach((I) => {
+            const B = I.duck ? BIOMES.find((b) => b.id === I.duck) : null, pool = B ? DUCKS.filter((d) => d.biome === B.i) : DUCKS, mine = spots.filter((s) => s.b === I.i);
+            for (let n = 0; n < 3 && mine.length; n++) {
+                const def = pool[(Math.random() * pool.length) | 0], s = mine[(Math.random() * mine.length) | 0], m = pond.model(def);
+                pond.root.add(m.g);
+                c.ducks.push({ m, from: { x: h.x, y: y0, z: h.z }, to: { x: s.x, y: (s.top ?? s.y) + 0.5, z: s.z }, t: -n * 0.35 - Math.random() * 0.6, len: 3.2 + Math.random() });
+            }
+        });
+        sfx.quack();
+    }
+    for (const d of c.ducks) {
+        d.t += k;
+        const f = Math.max(0, Math.min(1, d.t / d.len)), e = f * f * (3 - 2 * f), F = d.from, T = d.to;
+        const x = F.x + (T.x - F.x) * e, z = F.z + (T.z - F.z) * e, y = F.y + (T.y - F.y) * e + Math.sin(f * Math.PI) * 28;
+        d.m.g.visible = d.t > 0 && f < 1;
+        d.m.g.position.set(x, y, z);
+        d.m.g.rotation.set(0, Math.atan2(-(T.z - F.z), T.x - F.x), 0);
+        pond.flap(d.m, 1, time);
+        if (f >= 1 && !d.landed) { d.landed = true; farmParticles.burst(T.x, T.y, T.z, 8, [0xffffff, 0x9fdcff], { speed: 1.6, up: 1.4, size: 0.2, ttl: 0.5 }); }
+    }
+    // De vuelta al prado, con la interfaz
+    if (at(done + 5.6, 'home')) {
+        const b = c.back;
+        camTo(c, b.x, b.z, b.y, b.zoom, 3);
+        rig.pitchTarget = null;
+    }
+    if (at(done + 8.8, 'end')) {
+        for (const d of c.ducks) d.m.g.removeFromParent();
+        document.body.classList.remove('cine', 'wilds-cine');
+        wildsCine = null;
+        state.ducks.wilds = true;
         state.save();
     }
     camStep(c, k);
@@ -3930,27 +4023,32 @@ function resetDucks() {
     if (ride.mode) { ride.stop(); setDuckView(false); }
     if (entryCine) { entryCine.e.g.removeFromParent(); entryCine = null; }
     duckCine = null;
+    if (wildsCine) for (const d of wildsCine.ducks) d.m.g.removeFromParent();
+    wildsCine = null;
+    if (wilds.built) wilds.endReveal();
+    showWilds(false);
     tut = null;
     rig.pitchTarget = null;
-    document.body.classList.remove('cine');
+    document.body.classList.remove('cine', 'wilds-cine');
     pond.reset(lakeFlock());
     farm.clearLush();
     farm.disownLand('se');
     SE_LAND.sign.className = `field-sign locked${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
     SE_LAND.sign.innerHTML = `${ico('lock')}<span>${L('LOCKED', 'BLOQUEADO')}</span>`;
-    state.ducks = { open: false, flown: false, caught: {}, best: {}, runs: {}, tries: {}, ghosts: {}, splits: {}, dryL: 0, dryM: 0, fav: [], recent: [] };
+    state.ducks = { open: false, wilds: false, flown: false, caught: {}, best: {}, runs: {}, tries: {}, ghosts: {}, splits: {}, dryL: 0, dryM: 0, fav: [], recent: [] };
     state.save();
 }
 function refreshDucksDbg() {
     const D = state.ducks;
     $('dbg-ducks-info').textContent = `${D.open ? L('OPEN', 'ABIERTO') : L('LOCKED', 'CERRADO')} · ${L('DUCKS', 'PATOS')} ${Object.keys(D.caught).length}/${DUCKS.length} · ${L('CIRCUITS', 'CIRCUITOS')} ${Object.keys(D.best).length}/${CIRCUITS.length}${D.flown ? '' : L(' · NOT FLOWN YET', ' · AÚN SIN VOLAR')}`;
 }
-// Las Tierras Salvajes (el anillo de biomas alrededor del valle): de momento, solo desde DEBUG
-const wilds = new Wilds(farmScene);
-function showWilds(on) {
-    wilds.show(on);
-}
+// Las Tierras Salvajes en DEBUG: verlas u ocultarlas (sin tocar la partida) y su cinemática otra vez
 tapBtn('dbg-wilds', () => { showWilds(!wilds.root.visible); sfx.play('ui'); });
+tapBtn('dbg-wilds-cine', () => {
+    if (!state.ducks.open || wildsCine || inCine()) return sfx.play('deny');
+    $('btn-debug-close').click();
+    startWildsCine();
+});
 tapBtn('dbg-ducks-reset', () => { resetDucks(); refreshDucksDbg(); sfx.play('ui'); });
 tapBtn('dbg-ducks-open', () => {
     if (!state.ducks.open) {
@@ -3958,6 +4056,8 @@ tapBtn('dbg-ducks-open', () => {
         pond.setOpen(true, lakeFlock());
         showPondSign(false);
         state.ducks.open = true;
+        state.ducks.wilds = true; // (y las islas, abiertas: sin cinemática)
+        showWilds(true);
         state.save();
     }
     refreshDucksDbg();
@@ -4621,6 +4721,8 @@ function frame(now) {
         updateWellCine(dt);
         updateTownCine(dt);
         updateDuckCine(dt);
+        updateWildsCine(dt);
+        maybeWildsReveal();
         updateFireworks(dt);
         if (welcomeFrom && farm.introT > 2.6) showWelcome();
         updateAmbient(dt);
@@ -4853,4 +4955,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { renderer, wilds, showWilds, atmo, ambient, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
+window.game = { renderer, wilds, showWilds, startWildsCine, get wildsCine() { return wildsCine; }, atmo, ambient, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return entryCine; }, get tut() { return tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (paused = true) };
