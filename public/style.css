@@ -2603,3 +2603,21 @@ body.ui-texture .well-card {
 body.ui-texture .field-sign, body.ui-texture .merchant-sign {
     background-image: repeating-linear-gradient(180deg, transparent 0 5px, rgba(42, 26, 14, .16) 5px 6px, transparent 6px 11px, rgba(255, 255, 255, .08) 11px 12px);
 }
+
+/* --- ui-scroll: barras de desplazamiento del juego (todas las listas con scroll): carril de papel
+   kraft con borde de tinta y un listón de madera con su bisel, sin esquinas redondas ni flechas --- */
+body.ui-scroll ::-webkit-scrollbar { width: 14px; height: 14px; }
+body.ui-scroll ::-webkit-scrollbar-track { background: var(--nb-kraft, #ecd8a8); border: 2px solid var(--ink); box-shadow: inset 2px 2px 0 rgba(42, 26, 14, .18); }
+body.ui-scroll ::-webkit-scrollbar-thumb {
+    background: var(--nb-wood, #8a5a2a);
+    border: 2px solid var(--ink);
+    box-shadow: inset 2px 2px 0 rgba(255, 243, 214, .35), inset -2px -2px 0 rgba(42, 26, 14, .35);
+}
+body.ui-scroll ::-webkit-scrollbar-thumb:hover { background: var(--wood); }
+body.ui-scroll ::-webkit-scrollbar-thumb:active { background: var(--wood-dark); box-shadow: inset 2px 2px 0 rgba(42, 26, 14, .35); }
+body.ui-scroll ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+body.ui-scroll ::-webkit-scrollbar-corner { background: transparent; }
+/* (Firefox no tiene esas piezas: solo los colores) */
+@supports not selector(::-webkit-scrollbar) {
+    body.ui-scroll * { scrollbar-color: var(--nb-wood, #8a5a2a) var(--nb-kraft, #ecd8a8); }
+}

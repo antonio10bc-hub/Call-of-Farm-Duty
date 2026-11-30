@@ -611,7 +611,7 @@ function updateBarnFx(dt) {
 }
 
 // Arte, Pilar 6: cada capa de la interfaz es una clase en <body> (DEBUG > ARTE > 2 · INTERFAZ)
-const UI_LAYERS = { artMotion: 'ui-motion', artButtons: 'ui-buttons', artGold: 'ui-gold', artHud: 'ui-hud', artTexture: 'ui-texture' };
+const UI_LAYERS = { artMotion: 'ui-motion', artButtons: 'ui-buttons', artGold: 'ui-gold', artHud: 'ui-hud', artTexture: 'ui-texture', artScroll: 'ui-scroll' };
 function syncArtUi() {
     for (const [k, cls] of Object.entries(UI_LAYERS)) document.body.classList.toggle(cls, !!(Settings.art && Settings[k]));
 }

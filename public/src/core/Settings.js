@@ -28,7 +28,7 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     art: true, artGrade: true, artFog: true, artClouds: true, artShadows: true, artAO: true, artBloom: true, artValues: false,
     // Y los de la interfaz (Pilar 6): tiempos y curvas, estados de los botones, contadores que suben,
     // acierto en oro, jerarquía del HUD y texturas de papel y madera
-    artMotion: true, artButtons: true, artTween: true, artGold: true, artHud: true, artTexture: true };
+    artMotion: true, artButtons: true, artTween: true, artGold: true, artHud: true, artTexture: true, artScroll: true };
 
 export const Settings = {
     ...DEFAULTS,

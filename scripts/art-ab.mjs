@@ -14,6 +14,7 @@ for (const t of ['day', 'golden', 'night']) {
 SETS.mapa = ['mapa · golden', ['--time', 'golden', '--map'], ['map']];
 SETS['tiro-noche'] = ['campo de tiro · noche', ['--time', 'night', '--snipe', 'wheat'], ['snipe-wheat']];
 SETS.ui = ['UI · campo de tiro con dos +1', ['--snipe', 'wheat', '--wait', '350', '--eval', 'game.sniper.hooks.onAlien(0.1,0.1); game.sniper.hooks.onAlien(-0.4,0.3); 1'], ['snipe-wheat']];
+SETS.scroll = ['UI · selector de arma con su barra de desplazamiento', ['--wait', '1200', '--eval', "game.select({structure: 'barn'}); setTimeout(() => document.querySelector('.lo-slot').click(), 300); 1"], ['shot']];
 SETS.panel = ['UI · panel de un campo', ['--unlock', 'milk', '--level', '2', '--at', 'panel:15,15', '--wait', '1500', '--eval', "game.select({field: 'wheat'}); 1"], ['panel']];
 
 const only = (process.argv[2] || '').split(',').filter(Boolean);

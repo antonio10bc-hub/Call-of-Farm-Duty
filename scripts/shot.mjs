@@ -57,7 +57,8 @@ for (let k = 0; k < 50; k++) {
     try { await fetch(`http://localhost:${PORT}/`); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
 }
 
-const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// (sin --hide-scrollbars, que Playwright pone de serie: las barras de desplazamiento también se revisan)
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(opt.scale || 1) });
 const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.error('pageerror:', e.message, (e.stack || '').split('\n')[1] || ''); });
