@@ -3949,7 +3949,6 @@ function refreshDucksDbg() {
 const wilds = new Wilds(farmScene);
 function showWilds(on) {
     wilds.show(on);
-    farm.setEdgeClouds(!on);
 }
 tapBtn('dbg-wilds', () => { showWilds(!wilds.root.visible); sfx.play('ui'); });
 tapBtn('dbg-ducks-reset', () => { resetDucks(); refreshDucksDbg(); sfx.play('ui'); });
@@ -4626,6 +4625,7 @@ function frame(now) {
         if (welcomeFrom && farm.introT > 2.6) showWelcome();
         updateAmbient(dt);
         pond.update(dt, time, ride.mode === 'lasso' ? ride : null, ride.mode ? rig.camera.position : null);
+        wilds.update(dt, time);
         // (el viento al volar: más cuanto más rápido)
         sfx.wind(ride.mode === 'ride' && ride.air && !duckMenuOpen() ? (ride.spd - 5) / 30 : 0);
         if (!duckCine) pond.updateCloud(dt);
