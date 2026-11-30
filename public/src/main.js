@@ -1171,7 +1171,7 @@ function floatWorld(k) {
     if (!farm.sea) return;
     farm.sea.position.y = -0.31 + (SEA_Y + 0.31) * k;
     farm.setEdgeClouds(k < 1);
-    if (k > 0) for (const m of farm.edgeClouds) m.position.y = (SEA_Y + 0.31) * k * 0.6;
+    if (k > 0) for (const m of farm.findEdgeClouds()) m.position.y = (SEA_Y + 0.31) * k * 0.6;
     else farm.setFirstPerson(!!farm.fp); // (en su sitio: el de siempre, o hundidas en primera persona)
 }
 // Las islas, abiertas de verdad: los patos de cada bioma salen en los escondites de su isla (y los
@@ -2472,9 +2472,12 @@ function panBy(dx, dy) {
     const u = unitsPerPx(), y = rig.yaw, sp = Math.sin((M.pitch * Math.PI) / 180);
     // Derecha de la pantalla y "hacia dentro" sobre el suelo
     const rx = Math.cos(y), rz = -Math.sin(y), fx = -Math.sin(y), fz = -Math.cos(y);
-    // (sin salirse del valle: se limita en el plano de la pantalla, u de lado y v de fondo)
-    const V = FARM.valley, [pu, pv] = V.toUV(rig.fx - rx * dx * u + fx * dy * u / sp, rig.fz - rz * dx * u + fz * dy * u / sp);
-    // (con las islas abiertas, por todo el mundo)
+    focusTo(rig.fx - rx * dx * u + fx * dy * u / sp, rig.fz - rz * dx * u + fz * dy * u / sp);
+}
+// Lleva el foco de la cámara a (x, z) sin salirse del valle (con las islas abiertas, de todo el
+// mundo): se limita en el plano de la pantalla, u de lado y v de fondo
+function focusTo(x, z) {
+    const V = FARM.valley, [pu, pv] = V.toUV(x, z);
     const B = wildsWorld ? { u0: WORLD_UV.u0 + 30, u1: WORLD_UV.u1 - 30, v0: WORLD_UV.v0 + 30, v1: WORLD_UV.v1 - 20 } : { u0: 8, u1: V.w - 8, v0: 14, v1: V.h - 6 };
     [rig.fx, rig.fz] = V.toXZ(clamp(pu, B.u0, B.u1), clamp(pv, B.v0, B.v1));
 }
@@ -2512,9 +2515,22 @@ function leaveMap(back = true) {
     $('btn-map').classList.remove('on');
     document.body.classList.remove('mapview');
 }
-function zoomBy(k) {
+// Acercar o alejar (k: por cuánto se multiplica la distancia). at: el punto de la pantalla (el
+// ratón) que se queda quieto: se acerca hacia él, no hacia el centro
+const _zp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _zv = new THREE.Vector3();
+function zoomBy(k, at = null) {
+    const old = rig.zoomTarget;
     rig.zoomTarget = clamp(rig.zoomTarget * k, M.zoomMin, Math.max(M.zoomMax, mapView ? rig.zoomTarget : 0, wildsWorld ? allView().zoom : 0)); // (con las islas, hasta verlo todo)
     if (mapView && k < 1) leaveMap(false);
+    if (!at || rig.zoomTarget === old) return;
+    // (el punto del suelo bajo el ratón, a la altura a la que mira la cámara, tal como se ve ahora
+    // (aunque aún vaya de camino): lo que mira se acerca a él o se aleja de él en la misma proporción
+    // que la distancia, y así acaba bajo el ratón)
+    ray.setFromCamera(ndcOf(at.x, at.y), rig.camera);
+    _zp.constant = -rig.y;
+    if (!ray.ray.intersectPlane(_zp, _zv)) return;
+    const s = rig.zoomTarget / rig.zoom; // (y lo que aún le faltaba por moverse, se mantiene)
+    focusTo(_zv.x + (rig.x - _zv.x) * s + (rig.fx - rig.x), _zv.z + (rig.z - _zv.z) * s + (rig.fz - rig.z));
 }
 
 function isUi(e) {
@@ -2622,7 +2638,7 @@ addEventListener('mouseup', (e) => {
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => {
-    if (mode === 'farm' && !inCine() && !isUi(e)) zoomBy(Math.exp(e.deltaY * 0.0012)); // (la rueda sobre un menú lo desplaza a él, no el mapa)
+    if (mode === 'farm' && !inCine() && !isUi(e)) zoomBy(Math.exp(e.deltaY * 0.0012), { x: e.clientX, y: e.clientY }); // (la rueda sobre un menú lo desplaza a él, no el mapa; hacia donde está el ratón)
 }, { passive: true });
 
 function tapMap(x, y) {

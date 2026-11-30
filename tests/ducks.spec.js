@@ -311,5 +311,17 @@ test('tierras salvajes: con las islas abiertas, el MAPA encuadra todo el mundo y
         await page.mouse.up();
     }
     expect(await uOf()).toBeGreaterThan(220); // (el valle acaba en u = 211)
+    // La rueda acerca hacia donde está el ratón: el foco se mueve hacia ese punto (y el del centro, no)
+    const fo = () => page.evaluate(() => [game.rig.fx, game.rig.fz]);
+    const before = await fo();
+    await page.mouse.move(box.width * 0.85, box.height * 0.2);
+    await page.mouse.wheel(0, -400);
+    await expect.poll(async () => { const a = await fo(); return Math.hypot(a[0] - before[0], a[1] - before[1]); }).toBeGreaterThan(5);
+    const mid = await fo();
+    await page.mouse.move(box.width / 2, box.height / 2);
+    await page.mouse.wheel(0, -200);
+    await expect.poll(() => page.evaluate(() => Math.abs(game.rig.zoom - game.rig.zoomTarget) < 0.05)).toBe(true);
+    const after = await fo();
+    expect(Math.hypot(after[0] - mid[0], after[1] - mid[1])).toBeLessThan(3);
     expect(errors).toEqual([]);
 });

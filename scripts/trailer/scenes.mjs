@@ -224,5 +224,6 @@ SCENES.wilds = Object.assign(async (rec) => {
     await rec.skip(2);
     await rec.eval(() => { document.querySelector('#dbg-ducks-open').click(); game.state.ducks.wilds = false; game.showWilds(false); });
     await rec.until(() => !!game.wildsCine, 5, false);
+    await rec.eval(() => (game.cineSpeed = 1));
     await rec.take(16);
 }, { theme: 'farm' });

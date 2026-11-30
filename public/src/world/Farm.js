@@ -1474,16 +1474,22 @@ export class Farm {
     // más arriba y más grandes (a 10-14 de alto parecían tablones flotando). Al salir, como estaban
     setFirstPerson(on) {
         this.fp = on;
-        // (troceados para recortarlos por cámara: sus trozos, por sus piezas)
-        this.edgeClouds = this.edgeClouds || this.animated.filter((e) => e.positions.length && e.positions[0].sink).map((e) => e.mesh);
+        this.findEdgeClouds();
         for (const m of this.edgeClouds) m.position.y = on ? -FP_SINK : 0;
         this.updateClouds(0);
     }
 
     // Los bancos de nubes del borde del valle: fuera cuando se abren las Tierras Salvajes (el valle ya
     // no acaba ahí)
+    // Los bancos de nubes del borde (las nubes y sus contornos): se buscan cada vez, porque se trocean
+    // para recortarlos por cámara y sus mallas cambian
+    findEdgeClouds() {
+        this.edgeClouds = this.animated.filter((e) => e.positions.length && e.positions[0].sink).map((e) => e.mesh);
+        return this.edgeClouds;
+    }
+
     setEdgeClouds(on) {
-        this.edgeClouds = this.edgeClouds || this.animated.filter((e) => e.positions.length && e.positions[0].sink).map((e) => e.mesh);
+        this.findEdgeClouds();
         for (const m of this.edgeClouds) m.visible = on;
     }
 
