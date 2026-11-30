@@ -17,9 +17,9 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     // golpe de zoom, mirilla que se abre, marcas por niveles, sacudida suave hacia arriba);
     // fxPlus (EFECTOS VISIBLES: fogonazo, casquillo, trozos, cámara lenta)
     feel: true, feelSound: true, feelFov: true, feelBloom: true, feelMarks: true, feelShake: true,
-    // Lo visible, cada cosa suelta (con fxPlus): fogonazo, humo (de serie, quitado), casquillo, trozos grandes y
+    // Lo visible, cada cosa suelta (con fxPlus): fogonazo, humo (de serie, puesto desde las formas dibujadas), casquillo, trozos grandes y
     // cámara lenta; y al acertar: las partículas del blanco (con sus colores, el polvo y la onda) y la marca X
-    fxFlash: true, fxSmoke: false, fxCasing: true, fxChunks: true, fxSlowmo: true, hitParticles: true, hitMark: true,
+    fxFlash: true, fxSmoke: true, fxCasing: true, fxChunks: true, fxSlowmo: true, hitParticles: true, hitMark: true,
     // Más depuración: deseos gratis, lo que sale del pozo (null al azar, o 'common', 'rare', 'epic', 'dup') y balas infinitas
     freeWish: false, wishForce: null, infAmmo: false,
     // El arte (DEBUG > ARTE, para comparar antes/después): art, todo junto; y cada efecto de la
@@ -28,7 +28,11 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     art: true, artGrade: true, artFog: true, artClouds: true, artShadows: true, artAO: true, artBloom: true, artValues: false,
     // Y los de la interfaz (Pilar 6): tiempos y curvas, estados de los botones, contadores que suben,
     // acierto en oro, jerarquía del HUD y texturas de papel y madera
-    artMotion: true, artButtons: true, artTween: true, artGold: true, artHud: true, artTexture: true, artScroll: true };
+    artMotion: true, artButtons: true, artTween: true, artGold: true, artHud: true, artTexture: true, artScroll: true,
+    // Y los de los efectos (Pilar 5): formas dibujadas en las partículas, impacto por capas, mira (viñeta,
+    // aberración en el borde y destello), inercia y recarga del arma, cámara del remate, la bomba
+    // nuclear (ceniza y color), la vista térmica del Predator y lo recogido volando en arco
+    artShapes: true, artImpact: true, artScope: true, artSway: true, artKillcam: true, artNuke: true, artThermal: true, artFly: true };
 
 export const Settings = {
     ...DEFAULTS,

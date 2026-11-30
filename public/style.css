@@ -2621,3 +2621,14 @@ body.ui-scroll ::-webkit-scrollbar-corner { background: transparent; }
 @supports not selector(::-webkit-scrollbar) {
     body.ui-scroll * { scrollbar-color: var(--nb-wood, #8a5a2a) var(--nb-kraft, #ecd8a8); }
 }
+
+/* --- fx-nuke / fx-thermal: la lluvia radiactiva y la vista del Predator van en el postproceso (color
+   por píxel, antes de la trama): fuera la neblina y el velo verde de CSS --- */
+body.fx-nuke .nuke-haze { display: none; }
+body.fx-thermal.predator .predator-hud { background: repeating-linear-gradient(0deg, rgba(42, 26, 14, .14) 0 2px, transparent 2px 5px); color: var(--cream); }
+
+/* --- La cámara del remate (killcam): sin la interfaz ni la mira, franjas de cine y su cartel --- */
+body.killcam #snipe-ui, body.killcam #scope, body.killcam #optic, body.killcam .reticle { visibility: hidden; }
+body.killcam::before, body.killcam::after { content: ''; position: fixed; left: 0; right: 0; z-index: 30; height: 9vh; background: var(--ink); pointer-events: none; }
+body.killcam::before { top: 0; }
+body.killcam::after { bottom: 0; content: 'KILLCAM'; display: flex; align-items: center; justify-content: center; font-family: var(--font); font-size: 14px; color: var(--yellow); letter-spacing: 2px; animation: blink .5s steps(2) infinite; }

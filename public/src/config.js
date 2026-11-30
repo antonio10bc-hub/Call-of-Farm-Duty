@@ -6,9 +6,12 @@
 const TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('test');
 // (?test&hq: el modo prueba, pero a la resolución de verdad: para las capturas de arte antes/después)
 const HQ = TEST && new URLSearchParams(location.search).has('hq');
+// (?test&fx: y con partículas, que el modo prueba quita: para ver los efectos en las capturas)
+const FX = TEST && new URLSearchParams(location.search).has('fx');
 
 export const CONFIG = {
     test: TEST ? { fps: 30 } : null,
+    fx: FX,
     render: {
         targetPixels: TEST && !HQ ? 170 : 340, // líneas aprox. en el lado corto de la pantalla: píxel fino
         maxScale: 16,

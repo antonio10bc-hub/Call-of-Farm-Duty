@@ -4,6 +4,8 @@
 // su aro), chevron (una V invertida), mil (cruz fina llena de puntos de medida) o night (cruz y
 // la lente teñida de verde).
 const INK = '#2a1a0e';
+import { Settings } from '../core/Settings.js';
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 export class Scope {
     constructor(el) {
@@ -38,6 +40,10 @@ export class Scope {
         const img = ctx.createImageData(w, h);
         const d = img.data;
         // Tinta fuera, anillo de madera y un brillo arriba a la izquierda dentro de la lente
+        // (con DEBUG > ARTE > MIRA: viñeta de lente con trama en el último quinto del cristal, el
+        // borde partido en rojo y azul como una lente barata, y un destello de cristal en diagonal;
+        // el centro, donde se apunta, queda limpio)
+        const fx = Settings.art && Settings.artScope;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
             const dx = x - cx, dy = y - cy, r = Math.sqrt(dx * dx + dy * dy);
             const i = (y * w + x) * 4;
@@ -45,6 +51,9 @@ export class Scope {
             if (r > R + 3) c = [42, 26, 14, 255];
             else if (r > R) c = [90, 58, 34, 255];
             else if (r > R - 1) c = [42, 26, 14, 255];
+            else if (fx && r > R - 3) c = dx < -R * 0.3 ? [255, 90, 90, 110] : dx > R * 0.3 ? [90, 160, 255, 110] : [42, 26, 14, 90];
+            else if (fx && r > R * 0.8 && (r - R * 0.8) / (R * 0.2) * 0.5 * 16 > BAYER[(x & 3) + (y & 3) * 4]) c = [42, 26, 14, 255];
+            else if (fx && Math.abs(dx + dy + R * 0.55) < 1.5 && dx < -R * 0.12 && dx > -R * 0.42) c = [255, 243, 214, 120];
             else if (r > R - 4 && dx + dy < -R * 0.9) c = [255, 255, 255, 70];
             if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3]; }
         }

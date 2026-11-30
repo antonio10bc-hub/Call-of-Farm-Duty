@@ -130,10 +130,11 @@ function applyNight(dt = 1) {
 // La atmósfera del fotograma (DEBUG > ARTE): en el mapa, niebla de distancia hacia el horizonte de la
 // hora (y el fondo de ese color), sombras de nubes, sombras de contacto y AO; en todas, el color por
 // hora y el halo de lo que brilla
-function updateAtmosphere() {
+function updateAtmosphere(dt) {
     const view = mode === 'farm' || mode === 'toSnipe' ? (ride.mode ? 'fp' : 'map') : 'snipe';
     if (view === 'map') farmSky.update(kSmooth, dLight); // (su horizonte: el color de la niebla)
-    atmo.update(kSmooth, dSmooth, gSmooth, mSmooth, { mode: view, dist: rig.dist * rig.zoom, horizon: farmSky.horizon, sun: farmLights.sun, clouds: farm.clouds, shadows: farm.shadows });
+    const B = document.body.classList;
+    atmo.update(kSmooth, dSmooth, gSmooth, mSmooth, { mode: view, dist: rig.dist * rig.zoom, horizon: farmSky.horizon, sun: farmLights.sun, clouds: farm.clouds, shadows: farm.shadows, fallout: view === 'snipe' && B.contains('fallout'), thermal: view === 'snipe' && B.contains('predator'), dt });
     if (view === 'map') farmScene.background.copy(renderer.uniforms.uFogOn.value ? farmSky.horizon : mapSky);
 }
 // Reloj del día en la interfaz: sol o luna y lo que falta para que cambie
@@ -236,6 +237,10 @@ const sniper = new Sniper(THEME, {
         }
     },
     // Misil Predator: la interfaz del francotirador se cambia por la del misil
+    // La cámara del remate: sin la interfaz ni la mira, con su cartel
+    onKillcam(on) {
+        document.body.classList.toggle('killcam', on);
+    },
     onPredator(on) {
         document.body.classList.toggle('predator', on);
     },
@@ -611,13 +616,14 @@ function updateBarnFx(dt) {
 }
 
 // Arte, Pilar 6: cada capa de la interfaz es una clase en <body> (DEBUG > ARTE > 2 · INTERFAZ)
-const UI_LAYERS = { artMotion: 'ui-motion', artButtons: 'ui-buttons', artGold: 'ui-gold', artHud: 'ui-hud', artTexture: 'ui-texture', artScroll: 'ui-scroll' };
+const UI_LAYERS = { artMotion: 'ui-motion', artButtons: 'ui-buttons', artGold: 'ui-gold', artHud: 'ui-hud', artTexture: 'ui-texture', artScroll: 'ui-scroll', artNuke: 'fx-nuke', artThermal: 'fx-thermal' };
 function syncArtUi() {
     for (const [k, cls] of Object.entries(UI_LAYERS)) document.body.classList.toggle(cls, !!(Settings.art && Settings[k]));
+    if (typeof scope !== 'undefined') scope.draw(scope.ready !== false); // (la mira se redibuja con lo suyo)
 }
-syncArtUi();
 // Contadores que suben (o bajan) de número en número hasta su cifra, frenando al final, y al
 // llegar dan su golpe (art bible §6.6). En las pruebas, y si está quitado en DEBUG, de golpe
+syncArtUi();
 const tweens = new Map();
 function countTo(el, v) {
     const t = tweens.get(el);
@@ -755,7 +761,15 @@ function flyItem(icon, x, y, target, done) {
     document.body.appendChild(el);
     const r = target.getBoundingClientRect();
     const tx = r.left + 20, ty = r.top + r.height / 2;
-    const anim = el.animate([
+    // (DEBUG > ARTE > EN ARCO: un saltito de amago y una curva que acelera hacia el contador, en
+    // píxeles enteros; sin ello, los tres tramos de antes)
+    const arc = Settings.art && Settings.artFly ? Array.from({ length: 15 }, (_, i) => {
+        if (i < 3) return { left: `${Math.round(x)}px`, top: `${Math.round(y - i * 5)}px`, transform: `scale(${1 + i * 0.3})`, offset: i * 0.06 };
+        const k = (i - 3) / 11, e = k * k, cx = x + (tx - x) * 0.2, cy = Math.min(y, ty) - 110, sy = y - 10;
+        const px = (1 - e) ** 2 * x + 2 * (1 - e) * e * cx + e * e * tx, py = (1 - e) ** 2 * sy + 2 * (1 - e) * e * cy + e * e * ty;
+        return { left: `${Math.round(px)}px`, top: `${Math.round(py)}px`, transform: `scale(${(1.6 - e * 0.8).toFixed(2)})`, offset: 0.12 + k * 0.88 };
+    }) : null;
+    const anim = arc ? el.animate(arc, { duration: 600, easing: 'linear' }) : el.animate([
         { left: `${x}px`, top: `${y}px`, transform: 'scale(1.6)' },
         { left: `${x + (tx - x) * 0.2}px`, top: `${y - 60}px`, transform: 'scale(1.3)', offset: 0.3 },
         { left: `${tx}px`, top: `${ty}px`, transform: 'scale(.8)' },
@@ -4498,7 +4512,7 @@ function frame(now) {
     last = now;
     time += dt;
     applyNight(dt);
-    updateAtmosphere();
+    updateAtmosphere(dt);
     syncMusic();
     if ((clockT -= dt) <= 0) {
         clockT = 0.25;

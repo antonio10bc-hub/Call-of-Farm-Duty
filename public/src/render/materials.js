@@ -111,6 +111,8 @@ export const OUTLINE = 0.05;
 // Lo que brilla de noche (farolas, ventanas, luciérnagas...) va además en esta capa: el render lo
 // dibuja otra vez, solo ello, para su halo (bloom selectivo: no brilla toda la escena)
 export const GLOW_LAYER = 1;
+// La resolución interna (en píxeles gordos): para llevar los sprites al píxel exacto
+export const SCREEN = { value: new THREE.Vector2(1, 1) };
 export function glow(obj) {
     obj.traverse((o) => o.isMesh && o.layers.enable(GLOW_LAYER));
     return obj;

@@ -15,6 +15,14 @@ SETS.mapa = ['mapa · golden', ['--time', 'golden', '--map'], ['map']];
 SETS['tiro-noche'] = ['campo de tiro · noche', ['--time', 'night', '--snipe', 'wheat'], ['snipe-wheat']];
 SETS.ui = ['UI · campo de tiro con dos +1', ['--snipe', 'wheat', '--wait', '350', '--eval', 'game.sniper.hooks.onAlien(0.1,0.1); game.sniper.hooks.onAlien(-0.4,0.3); 1'], ['snipe-wheat']];
 SETS.scroll = ['UI · selector de arma con su barra de desplazamiento', ['--wait', '1200', '--eval', "game.select({structure: 'barn'}); setTimeout(() => document.querySelector('.lo-slot').click(), 300); 1"], ['shot']];
+// Efectos (con partículas: --fx). Se dispara desde la consola y se captura al poco
+const SN = (js, wait) => ['--fx', '--snipe', 'wheat', '--wait', String(wait), '--eval', `(() => { const sn = game.sniper; ${js}; return 1; })()`];
+SETS.disparo = ['VFX · disparo: humo, destello, anillo, chispas y polvo', SN("sn.lookAt(sn.field.targets.find((s) => s.alive).x, 0.5, sn.field.targets.find((s) => s.alive).z); setTimeout(() => sn.fire(), 400)", 520), ['snipe-wheat']];
+SETS.impacto = ['VFX · impacto por capas (de cerca, con la mira)', SN("const t = sn.field.targets.filter((s) => s.alive).sort((a, b) => Math.hypot(a.x - sn.pos.x, a.z - sn.pos.z) - Math.hypot(b.x - sn.pos.x, b.z - sn.pos.z))[2]; sn.lookAt(t.x, t.y, t.z); sn.setAds(true); setTimeout(() => sn.harvest([t]), 900)", 1020), ['snipe-wheat']];
+SETS.mira = ['VFX · mira: viñeta, filo y destello', SN('sn.setAds(true)', 1500), ['snipe-wheat']];
+SETS.nuclear = ['VFX · lluvia radiactiva', SN('sn.ks.startNuke()', 7600), ['snipe-wheat']];
+SETS.predator = ['VFX · Predator térmico', SN('sn.ks.startPredator()', 1800), ['snipe-wheat']];
+SETS.remate = ['VFX · cámara del remate', SN("const t = sn.field.targets.filter((s) => s.alive).pop(); sn.startKillcam(sn.pos.clone(), new sn.pos.constructor(t.x, 0.6, t.z))", 700), ['snipe-wheat']];
 SETS.panel = ['UI · panel de un campo', ['--unlock', 'milk', '--level', '2', '--at', 'panel:15,15', '--wait', '1500', '--eval', "game.select({field: 'wheat'}); 1"], ['panel']];
 
 const only = (process.argv[2] || '').split(',').filter(Boolean);

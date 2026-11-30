@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VoxelModel } from './VoxelModel.js';
 import { clamp, damp } from '../core/math.js';
+import { Settings } from '../core/Settings.js';
 import { arsenalItem, DEFAULT_LOADOUT } from '../content/arsenal.js';
 import { WONDER_LOOK } from './wonder.js';
 
@@ -226,14 +227,31 @@ export class RifleModel extends VoxelModel {
         this.kick = Math.max(0, this.kick - dt * 5);
         this.boltT += dt * (this.boltSpeed || 1);
         const lag = 1 - ads * 0.8;
-        this.swayX = damp(this.swayX, clamp(-dx * 8, -0.6, 0.6) * lag, 9, dt);
-        this.swayY = damp(this.swayY, clamp(dy * 8, -0.6, 0.6) * lag, 9, dt);
+        // (un giro sin número, como el primer fotograma sin el anterior, no cuenta: el muelle se quedaría sin número)
+        const tx = Number.isFinite(dx) ? clamp(-dx * 8, -0.6, 0.6) * lag : 0, ty = Number.isFinite(dy) ? clamp(dy * 8, -0.6, 0.6) * lag : 0;
+        if (!Number.isFinite(this.swayX + this.swayY + (this.swayVX || 0) + (this.swayVY || 0))) this.swayX = this.swayY = this.swayVX = this.swayVY = 0;
+        // (con DEBUG > ARTE > INERCIA: un muelle, que se pasa un poco y vuelve; el arma va detrás de la
+        // vista y se ladea con lo que se gira)
+        const spring = Settings.art && Settings.artSway;
+        if (spring) {
+            // (en pasos de como mucho 1/120 s: con fotogramas largos el muelle no se dispara)
+            const n = Math.min(30, Math.ceil(dt * 120)), h = dt / Math.max(1, n);
+            for (let i = 0; i < n; i++) {
+                this.swayVX = (this.swayVX || 0) + ((tx - this.swayX) * 140 - this.swayVX * 15) * h;
+                this.swayVY = (this.swayVY || 0) + ((ty - this.swayY) * 140 - this.swayVY * 15) * h;
+                this.swayX += this.swayVX * h;
+                this.swayY += this.swayVY * h;
+            }
+        } else {
+            this.swayX = damp(this.swayX, tx, 9, dt);
+            this.swayY = damp(this.swayY, ty, 9, dt);
+        }
         const k = this.kick * this.kick;
         // Al apuntar sube al centro, con la mira a la altura del ojo
         const a = ads * ads * (3 - 2 * ads);
         const x = this.rest.x + (this.adsX - this.rest.x) * a, y = this.rest.y + (this.adsY - this.rest.y) * a, z = this.rest.z + (this.adsZ - this.rest.z) * a;
         this.root.position.set(x + this.swayX * 0.1, y + this.swayY * 0.1 + bob * lag, z + k * 0.1);
-        this.root.rotation.set(k * 0.35 + 0.04 * (1 - a), this.swayX * 0.25 + 0.32 * (1 - a), 0.06 * (1 - a) + this.swayX * 0.15);
+        this.root.rotation.set(k * 0.35 + 0.04 * (1 - a), this.swayX * 0.25 + 0.32 * (1 - a), 0.06 * (1 - a) + this.swayX * 0.15 + (spring ? (this.swayVX || 0) * 0.012 * lag : 0));
         // Squash & stretch del disparo
         this.gun.scale.set(1 + k * 0.12, 1 + k * 0.12, 1 - k * 0.18);
         // Cerrojo: atrás y adelante tras cada disparo
@@ -261,10 +279,24 @@ export class RifleModel extends VoxelModel {
         // Recarga: el cargador baja, sale y vuelve a entrar; el arma se ladea
         if (this.reloadT > 0) {
             this.reloadT = Math.max(0, this.reloadT - dt);
-            const r = Math.sin((1 - this.reloadT / this.reloadLen) * Math.PI);
-            this.mag.position.y = -0.08 - r * 0.35;
-            this.root.rotation.z += r * 0.35;
-            this.root.rotation.x += r * 0.15;
+            const p = 1 - this.reloadT / this.reloadLen;
+            if (Settings.art && Settings.artSway) {
+                // Por pasos: amago (el arma se ladea y sube un poco), el cargador cae, pausa abajo,
+                // entra de golpe (se pasa y vuelve) y una palmada que asienta el arma
+                const ph = (a, b) => clamp((p - a) / (b - a), 0, 1);
+                const tilt = ph(0, 0.15), drop = ph(0.15, 0.38), back = ph(0.58, 0.76), slap = ph(0.76, 1);
+                const out = drop * drop - (1 - (1 - back) ** 3) - Math.sin(back * Math.PI) * back * 0.15; // (al entrar se pasa un poco y vuelve)
+                this.mag.position.y = -0.08 - Math.max(-0.05, out) * 0.4;
+                const lean = Math.sin(tilt * Math.PI * 0.5) * (1 - slap);
+                this.root.rotation.z += lean * 0.45;
+                this.root.rotation.x += lean * 0.18 - Math.sin(slap * Math.PI) * 0.12;
+                this.root.position.y += lean * 0.03 - Math.sin(slap * Math.PI) * 0.025;
+            } else {
+                const r = Math.sin(p * Math.PI);
+                this.mag.position.y = -0.08 - r * 0.35;
+                this.root.rotation.z += r * 0.35;
+                this.root.rotation.x += r * 0.15;
+            }
         } else this.mag.position.y = -0.08;
         this.updateFx(dt);
     }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLOW_LAYER } from './materials.js';
+import { GLOW_LAYER, SCREEN } from './materials.js';
 
 // Trabajamos con los colores "tal cual" (como en una consola): sin gestión de color.
 THREE.ColorManagement.enabled = false;
@@ -39,6 +39,8 @@ uniform vec3 uShMul;
 uniform vec3 uHiMul;
 uniform float uBloomAmt;
 uniform float uValues;
+uniform float uThermal;
+uniform vec3 uThermalRamp[5];
 varying vec2 vUv;
 float bayer(vec2 p) {
     ivec2 q = ivec2(mod(p, 4.0));
@@ -70,6 +72,13 @@ void main() {
     c = mix(vec3(l), c, uSat);
     // (las sombras y las luces, cada una hacia su tono)
     c *= mix(vec3(1.0), uShMul, 1.0 - smoothstep(0.05, 0.55, l)) * mix(vec3(1.0), uHiMul, smoothstep(0.45, 1.0, l));
+    // Vista térmica (el Predator): la luz de cada píxel, a una rampa de 5 colores de la paleta
+    if (uThermal > 0.0) {
+        float t = clamp(dot(c, vec3(0.299, 0.587, 0.114)) * 0.9, 0.0, 1.0) * 4.0;
+        int i = int(min(3.0, floor(t)));
+        vec3 th = mix(uThermalRamp[i], uThermalRamp[i + 1], t - float(i));
+        c = mix(c, th, uThermal);
+    }
     c = mix(c, uTint, uTintAmt);
     vec2 d = vUv - 0.5;
     c *= 1.0 - dot(d, d) * 0.5;
@@ -156,6 +165,8 @@ export class RetroRenderer {
             uHiMul: { value: new THREE.Vector3(1, 1, 1) },
             uBloomAmt: { value: 0 },
             uValues: { value: 0 },
+            uThermal: { value: 0 },
+            uThermalRamp: { value: [] },
         };
         this.postScene = pass(this.uniforms, POST_FRAG);
         this.blurU = {
@@ -200,6 +211,7 @@ export class RetroRenderer {
         this.blurB.setSize(Math.ceil(lw / 2), Math.ceil(lh / 2));
         this.width = lw;
         this.height = lh;
+        SCREEN.value.set(lw, lh);
         if (this.onResize) this.onResize(lw, lh);
     }
 

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, wrapAngle } from '../core/math.js';
 import { box } from '../render/materials.js';
-import { Particles } from '../render/Particles.js';
+import { Particles, SHAPE } from '../render/Particles.js';
 import { Shockwaves } from '../render/Shockwaves.js';
 import { RifleModel } from '../render/RifleModel.js';
 import { SniperField } from '../world/SniperField.js';
@@ -341,6 +341,10 @@ export class Sniper {
     }
 
     leave() {
+        if (this.killcam) {
+            this.killcam = null;
+            if (this.hooks.onKillcam) this.hooks.onKillcam(false);
+        }
         this.box.reset();
         this.dropT = this.swapT = 0;
         if (this.special) {
@@ -499,8 +503,45 @@ export class Sniper {
         return true;
     }
 
+    // ---------- Cámara del remate (DEBUG > ARTE > CÁMARA DEL REMATE) ----------
+    // En un colateral de 3 o más y en el último blanco: la cámara sale detrás de la bala, a cámara
+    // lenta, hasta lo último que atraviesa; luego vuelve a la torre. Sin ella en las pruebas
+    startKillcam(from, to) {
+        if (!Settings.art || !Settings.artKillcam || this.killcam || this.quiet || (CONFIG.test && !CONFIG.fx)) return;
+        const dir = to.clone().sub(from), len = dir.length();
+        if (len < 4) return;
+        dir.divideScalar(len);
+        this.killcam = { t: 0, T: Math.min(1.1, 0.5 + len * 0.02), from: from.clone(), to: to.clone(), dir };
+        this.slowmo = Math.max(this.slowmo, this.killcam.T + 0.2);
+        if (this.hooks.onKillcam) this.hooks.onKillcam(true);
+    }
+
+    updateKillcam(rawDt) {
+        const K = this.killcam;
+        if (!K) return;
+        K.t += rawDt;
+        const k = Math.min(1, K.t / K.T), e = 1 - (1 - k) ** 2;
+        // (la bala, un poco por delante de la cámara; la cámara, detrás, algo por encima y de lado)
+        const b = _o.copy(K.from).lerp(K.to, Math.min(1, e * 1.05));
+        this.camera.position.copy(b).addScaledVector(K.dir, -1.6).add(_v.set(-K.dir.z * 0.35, 0.35, K.dir.x * 0.35));
+        this.camera.lookAt(K.to);
+        this.camera.fov = 50;
+        this.camera.updateProjectionMatrix();
+        this.tracer.visible = true;
+        this.tracer.position.copy(K.from).lerp(b, 0.5);
+        this.tracer.lookAt(b);
+        this.tracer.scale.set(0.03, 0.03, Math.max(0.01, K.from.distanceTo(b)));
+        this.rifle.root.visible = false;
+        if (k >= 1 && K.t > K.T + 0.25) {
+            this.killcam = null;
+            this.tracer.visible = false;
+            if (this.hooks.onKillcam) this.hooks.onKillcam(false);
+        }
+    }
+
     fire() {
         if (this.ks.predator) return this.ks.boost(), false;
+        if (this.killcam) return false; // (mientras se ve el remate, no se dispara)
         if (!this.canFire) {
             this.hooks.sfx.play('scopeOut');
             return false;
@@ -645,6 +686,7 @@ export class Sniper {
             // Colateral: varias de una bala
             if (hits.length > 1 && this.hooks.onMedal) this.hooks.onMedal({ collateral: hits.length });
             this.harvest(hits.map((h) => h.sheaf));
+            if (hits.length >= 3 || (this.field.remaining === 0 && !this.practice)) this.startKillcam(origin, end);
         } else if (solid >= 0) {
             this.hitStop = S.hitStop;
             this.trauma = Math.min(1, this.trauma + 0.15);
@@ -652,12 +694,14 @@ export class Sniper {
             // Contra una roca: esquirlas de piedra y polvo
             end = origin.clone().addScaledVector(dir, wallT);
             this.particles.burst(end.x, end.y, end.z, 16, CROPS.pumpkin.rocks, { speed: 2.2, up: 2.6, size: 0.09, ttl: 0.6 });
+            this.particles.burst(end.x, end.y, end.z, 5, [0xffd23f, 0xfff3d6], { speed: 3, up: 2, size: 0.05, ttl: 0.25, grav: 6, shape: SHAPE.spark });
             if (!this.quiet) this.hooks.sfx.play('crateHit');
         } else {
             const t = dir.y < -1e-3 ? -origin.y / dir.y : R;
             end = origin.clone().addScaledVector(dir, Math.min(t, R));
             if (dir.y < -1e-3 && t < R) {
                 this.particles.burst(end.x, 0.05, end.z, 14, [0x8a5a34, 0xc8c84a, this.theme.dust], { speed: 1.6, up: 2.2, size: 0.08, ttl: 0.5 });
+                this.particles.burst(end.x, 0.1, end.z, 3, [this.theme.dust, 0xd9b77a], { speed: 0.5, up: 0.6, size: 0.12, ttl: 0.8, grav: -0.4, shape: SHAPE.puff });
                 this.waves.spawn(end.x, end.z, 0xffffff, 0.7, 0.25);
             }
             if (!this.quiet) setTimeout(() => sfx.play('miss'), 60);
@@ -681,7 +725,8 @@ export class Sniper {
         this.flash.scale.setScalar(0.8 + Math.random() * 0.5);
         this.flash.rotation.z = Math.random() * Math.PI;
         this.flashT = 0.045;
-        if (Settings.fxSmoke) for (let k = 0; k < 4; k++) this.particles.spawn(m.x, m.y, m.z, (Math.random() - 0.5) * 0.4, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 0.4, 0.06, 0.5, [0x9a9a96, 0xc8c8c4][k % 2], -1);
+        // (las bocanadas, pequeñas y cortas: van pegadas a la cámara y no pueden tapar lo que se apunta)
+        if (Settings.fxSmoke) for (let k = 0; k < 3; k++) this.particles.spawn(m.x, m.y, m.z, (Math.random() - 0.5) * 0.15, 0.08 + Math.random() * 0.1, (Math.random() - 0.5) * 0.15, 0.018, 0.32, [0x9a948a, 0xf6f3ea][k % 2], -0.2, SHAPE.puff);
         if (!this.special && Settings.fxCasing) this.casingT = 0.35 * (this.stats.bolt / S.boltTime);
     }
 
@@ -732,9 +777,19 @@ export class Sniper {
             // (las partículas del blanco: sus colores, la paja, el polvo y la onda; DEBUG: PARTÍCULAS AL ACERTAR)
             const chunks = Settings.fxPlus && Settings.fxChunks;
             if (Settings.hitParticles) {
+                // (por capas, art bible: destello y anillo del impacto, trozos, chispas y el polvo que
+                // se queda flotando; sin IMPACTO POR CAPAS, como antes)
+                const layered = Settings.art && Settings.artImpact;
+                if (layered) {
+                    this.particles.spawn(s.x, s.y, s.z, 0, 0, 0, 0.32, 0.14, 0xfff3d6, 0, SHAPE.star);
+                    this.particles.spawn(s.x, s.y, s.z, 0, 0.3, 0, 0.3, 0.32, C.burst[0], 0, SHAPE.ring);
+                }
                 this.particles.burst(s.x, s.y, s.z, chunks ? 40 : 50, C.burst, { speed: 3.6, up: 4.2, size: 0.09, ttl: 1.0 });
                 this.particles.burst(s.x, s.y - 0.3, s.z, 30, C.chaff, { speed: 2.4, up: 3, size: 0.06, ttl: 1.2, grav: 4 });
-                this.particles.burst(s.x, 0.1, s.z, 12, [this.theme.dust, 0x8a5a34], { speed: 1.8, up: 1, size: 0.12, ttl: 0.5 });
+                if (layered) {
+                    this.particles.burst(s.x, s.y, s.z, 6, [0xffd23f, 0xfff3d6], { speed: 4.5, up: 3, size: 0.05, ttl: 0.3, grav: 8, shape: SHAPE.spark });
+                    this.particles.burst(s.x, 0.15, s.z, 4, [this.theme.dust, 0xd9b77a], { speed: 0.7, up: 0.5, size: 0.14, ttl: 1.1, grav: -0.5, shape: SHAPE.puff });
+                } else this.particles.burst(s.x, 0.1, s.z, 12, [this.theme.dust, 0x8a5a34], { speed: 1.8, up: 1, size: 0.12, ttl: 0.5 });
                 this.waves.spawn(s.x, s.z, 0xffe9a0, 1.8, 0.35);
             }
             if (chunks) this.particles.burst(s.x, s.y, s.z, 7, C.burst, { speed: 2.6, up: 3.4, size: 0.22, ttl: 1.3, grav: 16 }); // (trozos grandes)
@@ -1021,6 +1076,7 @@ export class Sniper {
         // (con el visor de francotirador el arma se oculta al llegar al ojo; con el punto rojo, el
         // ACOG, sin mirilla o con un arma de la caja, se mira a través de ella)
         this.rifle.root.visible = (this.adsK < 0.85 || !this.tube) && !this.ks.predator && !this.hideRifle;
+        this.updateKillcam(rawDt);
         if (this.ks.predator) {
             this.ks.aimCamera(this.camera);
             this.fov = this.camera.fov;
@@ -1030,7 +1086,8 @@ export class Sniper {
         const B = this.unlocking && !this.field.exploded && this.field.barrel;
         if (B && (this.puffT -= dt) <= 0) {
             this.puffT = 0.09;
-            this.particles.spawn(B.x + (Math.random() - 0.5) * 0.3, B.y + 0.55, B.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, 1 + Math.random(), (Math.random() - 0.5) * 0.4, 0.2 + Math.random() * 0.15, 1.3, Math.random() < 0.7 ? SMOKE[(Math.random() * 2) | 0] : 0xffe03a, -0.8);
+            const smoke = Math.random() < 0.7;
+            this.particles.spawn(B.x + (Math.random() - 0.5) * 0.3, B.y + 0.55, B.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, 1 + Math.random(), (Math.random() - 0.5) * 0.4, smoke ? 0.2 + Math.random() * 0.15 : 0.08, 1.3, smoke ? SMOKE[(Math.random() * 2) | 0] : 0xffe03a, -0.8, smoke ? SHAPE.puff : SHAPE.spark);
         }
         this.field.update(dt, time, this.pos, (s) => {
             this.particles.burst(s.x, 0.05, s.z, 6, [this.theme.dust, 0xc8c84a], { speed: 1.2, up: 1, size: 0.07, ttl: 0.4 });
@@ -1054,7 +1111,7 @@ export class Sniper {
             if (Math.floor(this.ending * 10) !== Math.floor(before * 10)) {
                 if (this.unlocking) {
                     const b = this.field.junk && this.field.junk.center;
-                    if (b && this.ending < 3.5) this.particles.burst(b.x + (Math.random() - 0.5) * 6, 0.4, b.z + (Math.random() - 0.5) * 6, 14, Math.random() < 0.35 ? FIRE : SMOKE, { speed: 1.5, up: 4, size: 1, ttl: 2, grav: -1.5 });
+                    if (b && this.ending < 3.5) this.particles.burst(b.x + (Math.random() - 0.5) * 6, 0.4, b.z + (Math.random() - 0.5) * 6, 14, Math.random() < 0.35 ? FIRE : SMOKE, { speed: 1.5, up: 4, size: 1, ttl: 2, grav: -1.5, shape: SHAPE.puff });
                 } else {
                     this.camera.getWorldDirection(_v);
                     const p = _o.copy(this.pos).addScaledVector(_v, 7);

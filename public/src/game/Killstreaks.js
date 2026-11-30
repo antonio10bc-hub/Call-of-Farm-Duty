@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { KS } from '../content/killstreaks.js';
+import { SHAPE } from '../render/Particles.js';
+import { Settings } from '../core/Settings.js';
 
 const FIRE = [0xffffff, 0xffe03a, 0xff9a1f, 0xff3e1a];
 const SMOKE = [0x5a5048, 0x7a7068, 0x3a302a, 0x9a9088];
+const ASH = [0x9a948a, 0xf6f3ea, 0x4a4a54]; // (stone, white y slate de la paleta)
 
 // Materiales por color, compartidos (las bombas salen a decenas)
 const MATS = new Map();
@@ -275,9 +278,9 @@ export class Killstreaks {
             return m;
         });
         const P = sn.particles;
-        P.burst(f.cx, 2, f.cz, 500, FIRE, { speed: 40, up: 20, size: 1.2, ttl: 1.6, grav: 2 });
-        P.burst(f.cx, 4, f.cz, 400, SMOKE, { speed: 10, up: 22, size: 2.6, ttl: 5, grav: -3 });
-        P.burst(f.cx, 0.5, f.cz, 400, [sn.theme.dust, 0x8a5a34], { speed: 45, up: 2, size: 0.9, ttl: 2, grav: 1 });
+        P.burst(f.cx, 2, f.cz, 500, FIRE, { speed: 40, up: 20, size: 1.2, ttl: 1.6, grav: 2, shape: SHAPE.puff });
+        P.burst(f.cx, 4, f.cz, 400, SMOKE, { speed: 10, up: 22, size: 2.6, ttl: 5, grav: -3, shape: SHAPE.puff });
+        P.burst(f.cx, 0.5, f.cz, 400, [sn.theme.dust, 0x8a5a34], { speed: 45, up: 2, size: 0.9, ttl: 2, grav: 1, shape: SHAPE.puff });
         for (const [r, ttl, col] of [[20, 0.5, 0xffffff], [40, 1, 0xffe03a], [70, 1.6, 0xff9a1f], [100, 2.4, 0xfff3d6]]) sn.waves.spawn(f.cx, f.cz, col, r, ttl);
         sn.trauma = 1;
         sn.hooks.sfx.play('nuke');
@@ -428,6 +431,13 @@ export class Killstreaks {
                 if (N.t <= 0) this.detonate();
             } else {
                 N.boom += rawDt;
+                // (y, pasado el fogonazo, la ceniza que cae alrededor: copos que bajan despacio)
+                if (N.boom > 0.8 && Settings.art && Settings.artNuke) {
+                    for (N.ash = (N.ash || 0) + rawDt * 45; N.ash >= 1; N.ash--) {
+                        const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 14;
+                        sn.particles.spawn(sn.pos.x + Math.cos(a) * r, sn.pos.y + 4 + Math.random() * 6, sn.pos.z + Math.sin(a) * r, 0.4 + Math.random() * 0.3, -0.6, (Math.random() - 0.5) * 0.4, 0.05 + Math.random() * 0.04, 5, ASH[(Math.random() * ASH.length) | 0], 0.15, SHAPE.flake);
+                    }
+                }
                 sn.trauma = Math.max(sn.trauma, Math.max(0, 1 - N.boom / 3));
                 N.ball.forEach((m, i) => {
                     const grow = Math.min(1, N.boom / (0.5 + i * 0.15)), fade = Math.max(0, (N.boom - 1 - i * 0.2) / 1.6);

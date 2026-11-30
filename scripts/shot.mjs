@@ -24,6 +24,7 @@
 //   --out dir         carpeta de salida                                      [test-results/shots]
 //   --hq              a la resolución de verdad (340 líneas, no las 170 del modo prueba): para el arte
 //   --time hora       morning, day (mediodía), golden, night o dusk               [day]
+//   --fx              con partículas (el modo prueba las quita)
 //   --art on|off      todos los efectos de arte (DEBUG > ARTE) encendidos o apagados: el antes/después
 //
 // Ejemplos:
@@ -38,7 +39,7 @@ import { chromium } from '@playwright/test';
 const args = process.argv.slice(2), opt = { at: [] };
 for (let i = 0; i < args.length; i++) {
     const k = args[i].replace(/^--/, '');
-    const flag = ['map', 'merchant', 'regions', 'hq'].includes(k);
+    const flag = ['map', 'merchant', 'regions', 'hq', 'fx'].includes(k);
     const v = flag ? true : args[++i];
     if (k === 'at') opt.at.push(v);
     else if (k === 'fp') (opt.fp = opt.fp || []).push(v);
@@ -65,7 +66,7 @@ page.on('pageerror', (e) => { errors.push(e.message); console.error('pageerror:'
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 // (lo de ARTE se guarda en los ajustes: se pone antes de cargar el juego)
 if (opt.art) await page.addInitScript((on) => { try { const s = JSON.parse(localStorage.getItem('cofd.settings') || '{}'); s.art = on; localStorage.setItem('cofd.settings', JSON.stringify(s)); } catch {} }, opt.art !== 'off');
-await page.goto(`http://localhost:${PORT}/?test${opt.hq ? '&hq' : ''}`);
+await page.goto(`http://localhost:${PORT}/?test${opt.hq ? '&hq' : ''}${opt.fx ? '&fx' : ''}`);
 await page.waitForFunction(() => window.game && game.farm && game.farm.introT > 2.5, null, { timeout: 120000 });
 const wait = (ms = +(opt.wait || 2500)) => page.waitForTimeout(ms);
 

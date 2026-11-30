@@ -30,6 +30,11 @@ const GRADE = {
     golden: { sh: towards(PAL.violet, 0.12), hi: towards(PAL.gold, 0.15), sat: 1.18 },
     night: { sh: towards(PAL.nightDeep, 0.2), hi: ONE, sat: 0.9 },
 };
+// La lluvia radiactiva tras la nuclear (art bible §4.2): menos color, luces hacia el trigo seco y
+// sombras hacia la tierra
+const FALLOUT = { sh: towards(PAL.umber, 0.15), hi: towards(PAL.harvest, 0.2), sat: 0.7 };
+// La vista térmica del Predator: de lo frío a lo caliente
+const THERMAL = [PAL.nightDeep, PAL.violet, PAL.barn, PAL.orange, PAL.gold].map((h) => new THREE.Color(h));
 // Sombra de nube: un poco de azul del agua sobre lo que tapa
 const CLOUD_TINT = new THREE.Color(1, 1, 1).lerp(new THREE.Color(PAL.water), 0.3);
 
@@ -45,6 +50,8 @@ export class Atmosphere {
         AO.map.value = tex;
         AO.box.value.set(GX0, GZ0, GN * CELL, GN * CELL);
         this.sunSlope = new THREE.Vector2();
+        this.fallout = 0;
+        this.U.uThermalRamp.value = THERMAL;
     }
 
     on(flag) {
@@ -76,6 +83,16 @@ export class Atmosphere {
             U.uHiMul.value.copy(ONE);
             U.uSat.value = GRADE.noon.sat;
         }
+        // La lluvia radiactiva (entra y sale poco a poco) y la vista térmica
+        const fo = view.fallout && this.on('artNuke') ? 1 : 0;
+        this.fallout += (fo - this.fallout) * Math.min(1, (view.dt || 0.016) * 1.5);
+        if (this.fallout > 0.001) {
+            const f = this.fallout;
+            U.uShMul.value.lerp(FALLOUT.sh, f);
+            U.uHiMul.value.lerp(FALLOUT.hi, f);
+            U.uSat.value += (FALLOUT.sat - U.uSat.value) * f;
+        }
+        U.uThermal.value = view.thermal && this.on('artThermal') ? 1 : 0;
         // Perspectiva aérea (en el mapa; en primera persona ya está la niebla de la escena)
         const map = view.mode === 'map';
         U.uFogOn.value = map && this.on('artFog') ? 1 : 0;
