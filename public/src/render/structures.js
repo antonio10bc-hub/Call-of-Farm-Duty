@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VoxelModel } from './VoxelModel.js';
+import { PAL } from '../content/palette.js';
 
 // Edificios de la granja, todos con cubos y proporciones de verdad (sin caras ni muecas).
 // Medidas en casillas (1 casilla ≈ 1 metro y poco). El frente mira hacia +z.
@@ -104,7 +105,7 @@ export class Silo extends VoxelModel {
 export class House extends VoxelModel {
     constructor(outlineColor) {
         super(outlineColor);
-        const WALL = 0xfff0d8, ROOF = 0x3f6fb0, ROOF2 = 0x355f9a, WOOD = 0x8a5a34, GLASS = 0x9fdcff;
+        const WALL = PAL.cream, ROOF = PAL.water, ROOF2 = PAL.night, WOOD = PAL.soil, GLASS = 0x9fdcff;
         const W = 3.2, H = 1.9, D = 2.8;
         const b = (this.whole = new THREE.Group());
         this.root.add(b);
@@ -124,12 +125,12 @@ export class House extends VoxelModel {
         this.paint.door.push(this.part(b, 0.6, 1.1, 0.06, WOOD, -0.5, 0.75, D / 2 + 0.03));
         this.part(b, 0.06, 0.06, 0.04, 0xffe03a, -0.32, 0.75, D / 2 + 0.07, false);
         for (const x of [0.75]) {
-            this.paint.frames.push(this.part(b, 0.7, 0.6, 0.05, 0xffffff, x, 1.25, D / 2 + 0.03));
+            this.paint.frames.push(this.part(b, 0.7, 0.6, 0.05, PAL.white, x, 1.25, D / 2 + 0.03));
             this.part(b, 0.56, 0.46, 0.05, GLASS, x, 1.25, D / 2 + 0.05, false);
             this.part(b, 0.8, 0.12, 0.2, 0x7fbf4a, x, 0.9, D / 2 + 0.1, false); // jardinera
         }
         for (const z of [-0.6, 0.6]) {
-            this.paint.frames.push(this.part(b, 0.05, 0.6, 0.6, 0xffffff, W / 2 + 0.03, 1.25, z));
+            this.paint.frames.push(this.part(b, 0.05, 0.6, 0.6, PAL.white, W / 2 + 0.03, 1.25, z));
             this.part(b, 0.05, 0.46, 0.46, GLASS, W / 2 + 0.05, 1.25, z, false);
         }
         this.part(b, 1.2, 0.12, 0.7, WOOD, -0.5, 0.06, D / 2 + 0.35);

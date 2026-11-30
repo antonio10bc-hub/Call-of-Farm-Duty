@@ -1,4 +1,5 @@
 import { L } from '../core/I18n.js';
+import { PAL } from './palette.js';
 
 // Los ovnis pequeños del campo de tiro y la tienda para personalizar la casa y la parcela (la
 // lleva el mercader y se paga con monedas de oro; sale con la casa al máximo).
@@ -19,7 +20,7 @@ const C = (n) => (n ? { gold: n * 3 } : {});
 //   soon   aún sin construir (sale en la tienda con su precio y PRONTO)
 //   at     (PARCELA) su hueco fijo en la parcela de la casa: centro y giro en cuartos de vuelta.
 //          Se compra una vez y luego se pone o se quita
-//   color  el color (o par de colores) que pone; ico: color de la muestra si no lo hay
+//   color  el color (o par de colores) que pone, de la paleta (art bible, D1); ico: color de la muestra si no lo hay
 export const SHOP = [
     {
         id: 'house', name: L('HOUSE', 'CASA'),
@@ -27,43 +28,43 @@ export const SHOP = [
             {
                 id: 'roof', slot: 'roof', name: L('ROOF', 'TEJADO'),
                 items: [
-                    { id: 'roof-blue', name: L('BLUE', 'AZUL'), color: [0x3f6fb0, 0x355f9a], cost: C(0) },
-                    { id: 'roof-red', name: L('CLAY TILE', 'TEJA ROJA'), color: [0xb84a32, 0xa03e2a], cost: C(2) },
-                    { id: 'roof-moss', name: L('MOSS GREEN', 'VERDE MUSGO'), color: [0x4f7a3a, 0x44692f], cost: C(2) },
-                    { id: 'roof-slate', name: L('SLATE', 'PIZARRA'), color: [0x4a4a54, 0x3c3c46], cost: C(2) },
-                    { id: 'roof-straw', name: L('THATCH', 'PAJA'), color: [0xd8b45a, 0xc49e48], cost: C(2) },
-                    { id: 'roof-gold', name: L('GOLD', 'DORADO'), color: [0xffd23f, 0xe6a400], cost: C(12) },
+                    { id: 'roof-blue', name: L('BLUE', 'AZUL'), color: [PAL.water, PAL.night], cost: C(0) },
+                    { id: 'roof-red', name: L('CLAY TILE', 'TEJA ROJA'), color: [PAL.barn, PAL.soil], cost: C(2) },
+                    { id: 'roof-moss', name: L('MOSS GREEN', 'VERDE MUSGO'), color: [PAL.grassShade, PAL.leaf], cost: C(2) },
+                    { id: 'roof-slate', name: L('SLATE', 'PIZARRA'), color: [PAL.slate, PAL.gunmetal], cost: C(2) },
+                    { id: 'roof-straw', name: L('THATCH', 'PAJA'), color: [PAL.path, PAL.harvest], cost: C(2) },
+                    { id: 'roof-gold', name: L('GOLD', 'DORADO'), color: [PAL.gold, PAL.harvest], cost: C(12) },
                 ],
             },
             {
                 id: 'walls', slot: 'walls', name: L('WALLS', 'FACHADA'),
                 items: [
-                    { id: 'walls-cream', name: L('CREAM', 'CREMA'), color: 0xfff0d8, cost: C(0) },
-                    { id: 'walls-white', name: L('WHITE', 'BLANCO'), color: 0xffffff, cost: C(1) },
-                    { id: 'walls-yellow', name: L('YELLOW', 'AMARILLO'), color: 0xffe08a, cost: C(1) },
-                    { id: 'walls-pink', name: L('PINK', 'ROSA'), color: 0xffc4cc, cost: C(1) },
-                    { id: 'walls-sky', name: L('SKY BLUE', 'CELESTE'), color: 0xc4e6ff, cost: C(1) },
-                    { id: 'walls-mint', name: L('MINT', 'MENTA'), color: 0xc8f0d0, cost: C(1) },
-                    { id: 'walls-brick', name: L('BRICK', 'LADRILLO'), color: 0xb8583a, cost: C(4) },
+                    { id: 'walls-cream', name: L('CREAM', 'CREMA'), color: PAL.cream, cost: C(0) },
+                    { id: 'walls-white', name: L('WHITE', 'BLANCO'), color: PAL.white, cost: C(1) },
+                    { id: 'walls-yellow', name: L('YELLOW', 'AMARILLO'), color: PAL.harvest, cost: C(1) },
+                    { id: 'walls-pink', name: L('PINK', 'ROSA'), color: PAL.pink, cost: C(1) },
+                    { id: 'walls-sky', name: L('SKY BLUE', 'CELESTE'), color: PAL.horizon, cost: C(1) },
+                    { id: 'walls-mint', name: L('MINT', 'MENTA'), color: PAL.grassLight, cost: C(1) },
+                    { id: 'walls-brick', name: L('BRICK', 'LADRILLO'), color: PAL.coral, cost: C(4) },
                 ],
             },
             {
                 id: 'door', slot: 'door', name: L('DOOR', 'PUERTA'),
                 items: [
-                    { id: 'door-wood', name: L('WOOD', 'MADERA'), color: 0x8a5a34, cost: C(0) },
-                    { id: 'door-red', name: L('RED', 'ROJA'), color: 0xc8402e, cost: C(1) },
-                    { id: 'door-blue', name: L('BLUE', 'AZUL'), color: 0x3f6fb0, cost: C(1) },
-                    { id: 'door-green', name: L('GREEN', 'VERDE'), color: 0x4f8a3a, cost: C(1) },
-                    { id: 'door-black', name: L('BLACK', 'NEGRA'), color: 0x2e2e32, cost: C(1) },
+                    { id: 'door-wood', name: L('WOOD', 'MADERA'), color: PAL.soil, cost: C(0) },
+                    { id: 'door-red', name: L('RED', 'ROJA'), color: PAL.barn, cost: C(1) },
+                    { id: 'door-blue', name: L('BLUE', 'AZUL'), color: PAL.water, cost: C(1) },
+                    { id: 'door-green', name: L('GREEN', 'VERDE'), color: PAL.leaf, cost: C(1) },
+                    { id: 'door-black', name: L('BLACK', 'NEGRA'), color: PAL.gunmetal, cost: C(1) },
                 ],
             },
             {
                 id: 'frames', slot: 'frames', name: L('WINDOW FRAMES', 'MARCOS'),
                 items: [
-                    { id: 'frames-white', name: L('WHITE', 'BLANCOS'), color: 0xffffff, cost: C(0) },
-                    { id: 'frames-green', name: L('GREEN', 'VERDES'), color: 0x4f8a3a, cost: C(1) },
-                    { id: 'frames-red', name: L('RED', 'ROJOS'), color: 0xc8402e, cost: C(1) },
-                    { id: 'frames-blue', name: L('BLUE', 'AZULES'), color: 0x3f6fb0, cost: C(1) },
+                    { id: 'frames-white', name: L('WHITE', 'BLANCOS'), color: PAL.white, cost: C(0) },
+                    { id: 'frames-green', name: L('GREEN', 'VERDES'), color: PAL.leaf, cost: C(1) },
+                    { id: 'frames-red', name: L('RED', 'ROJOS'), color: PAL.barn, cost: C(1) },
+                    { id: 'frames-blue', name: L('BLUE', 'AZULES'), color: PAL.water, cost: C(1) },
                 ],
             },
             {
