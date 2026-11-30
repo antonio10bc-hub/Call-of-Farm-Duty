@@ -37,27 +37,5 @@ Comprobaciones antes de publicarlo:
 
 ## Aplicada a Call of Farm Duty
 
-El montaje está en `scripts/trailer/edit.mjs`. La música es la del juego (cambia de tema en cada corte, como al jugar) y los efectos son los que sonaron al grabar.
-
-| Tramo | Segundos | Plano | Texto |
-|---|---|---|---|
-| Gancho | 0-4,6 | La mira sobre el trigo: 3 disparos, colaterales y la granada de la racha | HARVEST YOUR CROPS / ...WITH A SNIPER RIFLE |
-| Bucle | 4,6-9,2 | El recinto del granero desde el mapa; la vista MAPA del valle | RUN YOUR FARM / 11 CROPS · 11 WAYS TO HARVEST THEM |
-| Variedad | 9,2-16,2 | Vacas sobre la ubre gigante; huevos al aire como platos; el rodeo a caballo | MILK! · SKEET! · RIDE! |
-| Amenaza | 16,2-20,8 | De noche: un alienígena abatido y el ovni ladrón, derribado | DEFEND THEM / ALIENS WANT YOUR CROPS |
-| Escalada | 20,8-27,7 | Misil Predator; el bombardero arrasando el campo | EARN KILLSTREAKS |
-| Clímax | 27,7-34,6 | La bomba nuclear: cuenta atrás de 5, «NUKE!», cosecha completa (silencio en el fogonazo) | El del juego |
-| El giro | 34,6-43 | El valle se aleja y suben las 8 islas flotantes | «THE WILDS!», del juego |
-| Logo | 43-46 | El cartel del título sobre las islas | PLAY FREE IN YOUR BROWSER |
-| Tarjeta | 46-49,5 | Cartel del título, llamada a la acción y la URL | call-of-farm-duty.vercel.app |
-
-## Cómo se rehace
-
-```sh
-node scripts/trailer/record.mjs                 # graba las escenas (scenes.mjs) en trailer-out/scenes
-FFMPEG=/ruta/a/ffmpeg node scripts/trailer/cut.mjs   # monta trailer-out/call-of-farm-duty-trailer.mp4
-```
-
-- `record.mjs` juega el juego de verdad con un reloj virtual (`clock.js`): cada fotograma es 1/30 s de juego exacto, aunque la captura sea más lenta, así que sale fluido. También apunta qué efecto suena en cada fotograma. Con `--only hook,nuke`, solo esas escenas.
-- `cut.mjs` necesita ffmpeg con drawtext/libx264 (no va en el proyecto, para no cargar el build de Vercel): `brew install ffmpeg`, o `npm i --no-save ffmpeg-static` y `FFMPEG=node_modules/ffmpeg-static/ffmpeg`.
-- Para cambiar el trailer, se tocan `scenes.mjs` (qué se graba) y `edit.mjs` (cortes y textos).
+- **v2** (la actual, 39,7 s a 60 fps, con planos grabados a propósito en el modo tráiler del juego): [trailer-v2.md](trailer-v2.md), con su tabla de planos, cómo se rehace y las [licencias](licencias.md) de la música.
+- La v1 (49,5 s, solo con la cámara del jugador) está en el historial de git.

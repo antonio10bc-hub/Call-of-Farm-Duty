@@ -54,6 +54,8 @@ for (const name of only) {
     });
     await page.goto(`http://localhost:${PORT}/?test&hq&fx&trailer`);
     await page.evaluate(() => window.__hookAudio());
+    // (el modo prueba limita a 30 fps: se graba a FPS)
+    await page.evaluate(async (fps) => { (await import('/src/config.js')).CONFIG.test.fps = fps; }, FPS);
 
     const dir = join(out, name);
     rmSync(dir, { recursive: true, force: true });

@@ -19,11 +19,12 @@ if (ON) {
     document.documentElement.classList.add('trailer');
     const css = document.createElement('style');
     css.textContent = `
-        html.trailer #btn-home, html.trailer #snipe-wheat, html.trailer #left-count, html.trailer #corners,
+        html.trailer #btn-home, html.trailer #snipe-wheat, html.trailer .left-badge, html.trailer #corners,
+        html.trailer #btn-prev, html.trailer #btn-next,
         html.trailer #snipe-hint, html.trailer #ammo, html.trailer #streak, html.trailer #alien-streak,
         html.trailer #btn-range, html.trailer #daytime, html.trailer #btn-debug, html.trailer #farm-ui,
         html.trailer #bubbles, html.trailer #duck-ui, html.trailer #btn-album, html.trailer #viewfinder,
-        html.trailer #welcome, html.trailer #panel { display: none !important; }
+        html.trailer #welcome, html.trailer #panel, html.trailer #btn-add-decor { display: none !important; }
         html.trailer-free #scope, html.trailer-free #reticle, html.trailer-free #optic,
         html.trailer-free #hitmarker, html.trailer-free #predator-hud { display: none !important; }
     `;
@@ -35,9 +36,10 @@ const look = new THREE.Vector3();
 
 // Dibuja con la cámara del tráiler (si hay) y deja la del juego como estaba
 export function trailerRender(draw, camera, rifle) {
+    if (!ON) return draw(); // (el juego normal: nada cambia)
     const c = typeof TRAILER.cam === 'function' ? TRAILER.cam() : TRAILER.cam;
     document.documentElement.classList.toggle('trailer-free', !!c);
-    if (!ON || (!c && TRAILER.shake <= 0)) return draw();
+    if (!c && TRAILER.shake <= 0) return draw();
     saved.p.copy(camera.position);
     saved.q.copy(camera.quaternion);
     saved.fov = camera.fov;
