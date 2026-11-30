@@ -160,7 +160,7 @@ export function rollDuck(ok = () => true, rnd = Math.random, has = null, force =
     return list[Math.floor(rnd() * list.length)];
 }
 
-// Los 10 circuitos de aros: cada uno en su sitio del valle (at: [u, v] del boceto, de 0 a 150), a
+// Los 14 circuitos de aros (10 por el valle y 4 entre las islas flotantes): cada uno en su sitio del valle (at: [u, v] del boceto, de 0 a 150), a
 // su altura sobre el suelo (h), con su forma (shape), su número de aros (n) y su tamaño (r).
 // Cada uno tiene su color; empieza al cruzar su aro de salida (brillante, justo antes del
 // primer aro y de cara a él) por el lado bueno.
@@ -175,7 +175,17 @@ export const CIRCUITS = [
     { id: 'c7', name: L('GOAT STAR', 'ESTRELLA DE LAS CABRAS'), at: [16, 138], h: 8, shape: 'star', n: 10, r: 14, color: 0xff6ae0 },
     { id: 'c8', name: L('WATERFALL DIVE', 'PICADO DE LA CASCADA'), at: [77, 8], h: 4, shape: 'dive', n: 9, r: 0, color: 0xf6f3ea },
     { id: 'c9', name: L('GRAND TOUR', 'GRAN VUELTA'), at: [90, 100], h: 10, shape: 'tour', n: 14, r: 0, color: 0xffd23f },
-].map((c, i) => ({ ...c, i }));
+    // Entre las islas flotantes (wild: solo con las Tierras Salvajes abiertas). pts: [u, v, altura
+    // extra] del boceto; h, alto: van por encima de todo lo de las islas
+    { id: 'c10', name: L('ISLAND HOP', 'SALTO DE ISLAS'), at: [150, 110], h: 24, shape: 'path', wild: true, color: 0xff8a3a,
+        pts: [[150, 110, 0], [180, 112, 2], [205, 115, 4], [232, 112, 6], [256, 95, 8], [258, 68, 8], [240, 48, 6], [215, 52, 4], [200, 72, 2], [205, 105, 0], [200, 150, 0], [195, 185, 0], [200, 210, 2], [218, 222, 4]] },
+    { id: 'c11', name: L('THE CROWN', 'LA CORONA'), at: [-50, -30], h: 50, shape: 'path', wild: true, color: 0x9fe4ff,
+        pts: [[-50, -30, 0], [-62, -55, 2], [-45, -78, 4], [-5, -92, 2], [35, -104, 0], [75, -112, -2], [112, -102, 0], [150, -84, 2], [188, -72, 4], [214, -56, 2], [232, -32, 0], [240, -5, -4]] },
+    { id: 'c12', name: L('VOLCANO SPIRAL', 'ESPIRAL DEL VOLCÁN'), at: [224.6, 78.5], h: 22, shape: 'path', wild: true, color: 0xff4a2e,
+        pts: Array.from({ length: 12 }, (_, k) => [224.6 + Math.cos(2.6 + k * 0.85) * 35, 78.5 + Math.sin(2.6 + k * 0.85) * 35, k * 3]) },
+    { id: 'c13', name: L('ARCHIPELAGO TOUR', 'VUELTA AL ARCHIPIÉLAGO'), at: [75, -58], h: 46, shape: 'path', wild: true, color: 0xc890ff,
+        pts: Array.from({ length: 16 }, (_, k) => [75 + Math.cos(-1.57 + k * 0.4) * 125, 67 + Math.sin(-1.57 + k * 0.4) * 125, (k % 3) * 2]) },
+].map((c, i) => ({ ...c, i, n: c.pts ? c.pts.length : c.n }));
 // Las medallas de un circuito: el tiempo que hay que bajar para cada una, en múltiplos de lo
 // que tarda (su recorrido entre la velocidad punta de un pato raro); se calcula en DuckPond
 export const MEDALS = [
@@ -200,6 +210,7 @@ export function circuitPath(c) {
             case 'slalom': out.push([u0 + (k % 2 ? 1 : -1) * c.r * 0.6, v0 - 30 + k * 6, 0]); break;
             case 'wave': out.push([u0 - 28 + k * 6, v0 + Math.sin(a) * c.r * 0.5, Math.sin(a * 2) * 4 + 4]); break;
             case 'eight': out.push([u0 + Math.sin(a) * c.r, v0 + Math.sin(a * 2) * c.r * 0.6, 0]); break;
+            case 'path': out.push(c.pts[k]); break;
             case 'spiral': out.push([u0 + Math.cos(a * 1.5) * c.r, v0 + 10 + Math.sin(a * 1.5) * c.r * 0.7, k * 2.2]); break;
             case 'zigzag': out.push([u0 + (k % 2 ? 10 : -10), v0 - 30 + k * 7, (k % 3) * 2]); break;
             case 'star': { const r = k % 2 ? c.r * 0.45 : c.r; out.push([u0 + 12 + Math.cos(a) * r, v0 - 4 + Math.sin(a) * r, 0]); break; }

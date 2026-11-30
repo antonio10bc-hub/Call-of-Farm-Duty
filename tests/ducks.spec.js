@@ -92,9 +92,9 @@ test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '
     expect(await shown()).toEqual([0, 1]);
     // El registro de los circuitos
     await page.keyboard.press('t');
-    await expect(page.locator('#duck-times .duck-time')).toHaveCount(10);
+    await expect(page.locator('#duck-times .duck-time')).toHaveCount(14); // (10 por el valle y 4 entre las islas)
     await tap('#duck-times-close');
-    // La colección: los 100, uno atrapado
+    // La colección: los 104, uno atrapado
     await page.keyboard.press('e');
     await expect(page.locator('#duck-grid > *')).toHaveCount(104);
     await expect(page.locator('#duck-book-sum')).toHaveText(/\/48 .*\/32 .*\/16 .*\/8$/); // (menos cuanto más rara: 6, 4, 2 y 1 por bioma)
@@ -224,7 +224,7 @@ test('patos: circuitos en orden, medallas, fantasma de la mejor vuelta, tiempos 
     // Al principio solo está abierto el primero; los demás, bloqueados en el registro
     expect(await page.evaluate(() => game.pond.starts.filter((s) => s.g.visible).map((s) => s.c.i))).toEqual([0]);
     await page.keyboard.press('t');
-    await expect(page.locator('#duck-times .duck-time.locked')).toHaveCount(9);
+    await expect(page.locator('#duck-times .duck-time.locked')).toHaveCount(13); // (los otros 9 del valle y los 4 de las islas)
     await tap('#duck-times-close');
     // Sin circuito, la flecha lleva al aro de salida del nuevo (mirando hacia otro lado)
     const start = await page.evaluate(() => { const a = game.pond.starts[0].at; return { c: { x: a.x, y: a.y, z: a.z }, n: { x: a.n.x, y: a.n.y, z: a.n.z } }; });
@@ -265,7 +265,7 @@ test('patos: circuitos en orden, medallas, fantasma de la mejor vuelta, tiempos 
     await page.keyboard.press('t');
     await expect(page.locator('#duck-times-sum')).toContainText('ORO 1');
     await expect(page.locator('#duck-times .duck-time').first().locator('.duck-pars .duck-medal')).toHaveCount(3);
-    await expect(page.locator('#duck-times .duck-time.locked')).toHaveCount(8);
+    await expect(page.locator('#duck-times .duck-time.locked')).toHaveCount(12); // (los otros 8 del valle y los 4 de las islas)
     await tap('#duck-times-close');
     expect(errors).toEqual([]);
 });
@@ -323,5 +323,40 @@ test('tierras salvajes: con las islas abiertas, el MAPA encuadra todo el mundo y
     await expect.poll(() => page.evaluate(() => Math.abs(game.rig.zoom - game.rig.zoomTarget) < 0.05)).toBe(true);
     const after = await fo();
     expect(Math.hypot(after[0] - mid[0], after[1] - mid[1])).toBeLessThan(3);
+    expect(errors).toEqual([]);
+});
+
+test('tierras salvajes: de noche se encienden sus luces y la aurora; piedras flotantes; circuitos entre islas; el cartel avisa de un legendario', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test');
+    await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
+    // Los circuitos de las islas: cerrados aunque estén hechos los 10 del valle, hasta que se abren las islas
+    const wildOpen = () => page.evaluate(() => { const C = game.pond.starts.map((s) => s.c); return C.filter((c) => c.wild).map((c) => game.pond.unlocked(c.i)); });
+    await page.evaluate(() => { for (let i = 0; i < 10; i++) game.state.ducks.best[`c${i}`] = 60; });
+    expect(await wildOpen()).toEqual([false, false, false, false]);
+    await page.evaluate(() => document.querySelector('#dbg-ducks-open').click());
+    expect(await wildOpen()).toEqual([true, false, false, false]); // (en orden: el primero)
+    // (y sus aros, por encima de todo lo de las islas: ninguno se mete en el suelo)
+    const low = await page.evaluate(async () => {
+        const W = await import('/src/world/Wilds.js'), out = [];
+        game.pond.starts.forEach((s) => { if (!s.c.wild) return; game.pond.rings[s.c.i].forEach((r, k) => { let g = -1e9; for (const [dx, dz] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) g = Math.max(g, W.wildGround(r.x + dx, r.z + dz) ?? -1e9); if (r.y - g < 4) out.push(`${s.c.id}#${k}: ${(r.y - g).toFixed(1)}`); }); });
+        return out;
+    });
+    expect(low).toEqual([]);
+    // De noche: las luces y la aurora, encendidas
+    await page.evaluate(() => { game.dayNight.force = 'night'; });
+    await expect.poll(() => page.evaluate(() => game.wilds.weather.children.filter((m) => m.visible && m.material && m.material.opacity > 0.2 && m.material.blending === 2).length)).toBeGreaterThanOrEqual(2);
+    expect(await page.evaluate(() => [game.wilds.stones.length > 8, game.wilds.isles.every((g) => g.children.length > 0)])).toEqual([true, true]);
+    // Un legendario en la selva: su cartel avisa
+    await page.evaluate(async () => {
+        const { BIOMES } = await import('/src/content/ducks.js'), jb = BIOMES.findIndex((b) => b.id === 'jungle');
+        game.state.ducks.wilds = true;
+        for (const w of [...game.pond.ducks]) game.pond.remove(w);
+        game.pond.spawnT = 1e9;
+        game.pond.spawn(game.DUCKS.find((d) => d.tier === 2 && d.biome === jb));
+        game.dayNight.force = 'day';
+        document.querySelector('#btn-map').click();
+    });
+    await expect(page.locator('#sign-island-jungle')).toHaveClass(/rare/);
     expect(errors).toEqual([]);
 });

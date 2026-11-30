@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { box, glow, CHIMNEYS } from '../render/materials.js';
 import { SHAPE } from '../render/Particles.js';
 import { PAL } from '../content/palette.js';
-import { groundAt, isWater } from './valley.js';
+import { groundAt, isWater, regionAt, OUT } from './valley.js';
 import { WIND } from '../render/foliage.js';
 
 // Arte, Pilar 3 (DEBUG > ARTE > 6 · MAPA > VIDA DEL VALLE): lo que se mueve por el valle sin que
@@ -42,15 +42,19 @@ export class Ambient {
         this.bugs = Array.from({ length: BUGS }, () => ({ home: null, ph: Math.random() * 6, blink: rand(1.5, 4) }));
         this.smokeT = 0;
         this.enabled = true;
+        // El suelo y dónde se puede posar la vida (main.js lo amplía a las islas flotantes): fuera
+        // del valle y de las islas no hay mariposas ni luciérnagas
+        this.ground = groundAt;
+        this.land = (x, z) => regionAt(x, z) !== OUT && !isWater(x, z);
     }
 
-    // Un sitio de hierba cerca del punto (no en el agua)
+    // Un sitio de hierba cerca del punto (no en el agua ni en el vacío); null: ninguno
     spot(fx, fz, r) {
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < 8; k++) {
             const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r, x = fx + Math.cos(a) * d, z = fz + Math.sin(a) * d;
-            if (!isWater(x, z)) return { x, z };
+            if (this.land(x, z)) return { x, z };
         }
-        return { x: fx, z: fz };
+        return null;
     }
 
     // focus: donde mira la cámara (en el mundo); night: lo de noche que es; dist: lo lejos que está
@@ -61,7 +65,7 @@ export class Ambient {
         // ---- Pájaros ----
         if (day && (this.flockT -= dt) <= 0 && !this.birds.length) {
             this.flockT = rand(18, 35);
-            const a = Math.random() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), n = 4 + ((Math.random() * 3) | 0), y = groundAt(focus.x, focus.z) + rand(10, 14);
+            const a = Math.random() * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), n = 4 + ((Math.random() * 3) | 0), y = this.ground(focus.x, focus.z) + rand(10, 14);
             for (let i = 0; i < n; i++) {
                 const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
                 // (en V: la que va delante y las demás detrás, a cada lado)
@@ -92,8 +96,9 @@ export class Ambient {
         let nf = 0;
         if (day) this.flies.forEach((f, i) => {
             if (!f.home || Math.hypot(f.home.x - focus.x, f.home.z - focus.z) > R * 1.3) f.home = this.spot(focus.x, focus.z, R);
+            if (!f.home) return;
             const t = time * f.sp + f.ph, x = f.home.x + Math.sin(t * 0.7) * 1.6 + Math.sin(t * 1.9) * 0.4, z = f.home.z + Math.cos(t * 0.5) * 1.4;
-            const y = groundAt(x, z) + 0.7 + Math.sin(t * 2.3) * 0.25, open = Math.floor(time * 12 + i) % 2 ? 0.9 : 0.15;
+            const y = this.ground(x, z) + 0.7 + Math.sin(t * 2.3) * 0.25, open = Math.floor(time * 12 + i) % 2 ? 0.9 : 0.15;
             for (const s of [-1, 1]) {
                 _d.position.set(x, y, z);
                 _d.rotation.set(0, t * 0.8, 0);
@@ -111,10 +116,11 @@ export class Ambient {
         let ng = 0;
         if (night > 0.5) this.bugs.forEach((g) => {
             if (!g.home || Math.hypot(g.home.x - focus.x, g.home.z - focus.z) > R * 1.3) g.home = this.spot(focus.x, focus.z, R);
+            if (!g.home) return;
             const t = time * 0.6 + g.ph, on = Math.sin(time * (6 / g.blink) + g.ph * 3) > 0.35;
             if (!on) return;
             const x = g.home.x + Math.sin(t) * 1.2, z = g.home.z + Math.cos(t * 0.8) * 1.2;
-            _d.position.set(x, groundAt(x, z) + 0.5 + Math.sin(t * 1.7) * 0.3, z);
+            _d.position.set(x, this.ground(x, z) + 0.5 + Math.sin(t * 1.7) * 0.3, z);
             _d.rotation.set(0, 0, 0);
             _d.scale.setScalar(1);
             _d.updateMatrix();

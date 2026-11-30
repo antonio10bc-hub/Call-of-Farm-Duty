@@ -264,6 +264,38 @@ export class Sfx {
             for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) this.tone('sine', f, f, 0.018, v * 0.35, pan, i * 0.28 + k * 0.03, { attack: 0.003 });
         } else if (kind === 'owl') {
             for (const [d, f] of [[0, 410], [0.45, 380], [0.75, 380]]) this.tone('sine', f, f * 0.92, 0.32, v * 1.2, pan, d, { attack: 0.08 });
+        } else if (kind === 'ice') {
+            // El glaciar: viento helado, agudo, y algún tintineo de hielo
+            this.noise(1.8 + Math.random(), v * 0.8, 900 + Math.random() * 500, pan, 0, { attack: 0.7 });
+            if (Math.random() < 0.5) for (let i = 0; i < 3; i++) this.bell(2600 + Math.random() * 1400, v * 0.25, pan, i * 0.13 + Math.random() * 0.05, 0.5);
+        } else if (kind === 'eagle') {
+            // Los picos: el grito de un águila, lejos
+            this.tone('sawtooth', 1900, 1250, 0.5, v * 0.3, pan, 0, { attack: 0.03 });
+            this.tone('sine', 1700, 1150, 0.45, v * 0.4, pan, 0.02, { attack: 0.03 });
+        } else if (kind === 'lava') {
+            // El volcán: un borboteo grave y burbujas que revientan
+            this.noise(0.9 + Math.random() * 0.6, v * 1.1, 120 + Math.random() * 80, pan, 0, { attack: 0.2 });
+            for (let i = 0; i < 2 + ((Math.random() * 3) | 0); i++) this.thud(v * 0.9, pan, 0.15 + Math.random() * 0.8, 70 + Math.random() * 60, 0.14);
+        } else if (kind === 'sand') {
+            // El desierto: viento seco que arrastra arena (siseo)
+            this.noise(1.4 + Math.random(), v * 0.75, 2400 + Math.random() * 1200, pan, 0, { attack: 0.5 });
+        } else if (kind === 'waves') {
+            // La isla tropical: una ola que rompe y se retira
+            this.noise(2.2, v * 1.2, 500 + Math.random() * 200, pan, 0, { attack: 0.9 });
+            this.noise(1.2, v * 0.5, 1800, pan, 1.1, { attack: 0.1 });
+        } else if (kind === 'frog') {
+            // El pantano: ranas, dos o tres croares
+            const f = 140 + Math.random() * 90;
+            for (let i = 0; i < 2 + ((Math.random() * 2) | 0); i++) this.tone('square', f, f * 0.8, 0.12, v * 0.35, pan, i * 0.22, { attack: 0.01 });
+        } else if (kind === 'jungle') {
+            // La selva: un pájaro exótico que sube y baja (y a veces le contesta otro)
+            const f = 900 + Math.random() * 700;
+            for (let i = 0; i < 3; i++) this.tone('sine', f * (1 + i * 0.25), f * (1.6 - i * 0.2), 0.12, v * 0.7, pan, i * 0.14);
+            if (Math.random() < 0.4) this.tone('triangle', 420, 300, 0.25, v * 0.5, -pan, 0.6);
+        } else if (kind === 'chime') {
+            // El bosque de setas: campanitas mágicas, en arpegio
+            const base = [880, 1100, 1320, 1760][(Math.random() * 4) | 0];
+            for (let i = 0; i < 3; i++) this.bell(base * (1 + i * 0.25), v * 0.3, pan, i * 0.16, 0.9);
         } else if (['moo', 'cluck', 'bleat', 'oink', 'baa', 'buzz', 'quackSoft'].includes(kind)) {
             const rate = this.rate;
             this.rate = 1;

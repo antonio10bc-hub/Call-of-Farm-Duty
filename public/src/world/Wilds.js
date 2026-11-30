@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel } from '../render/VoxelModel.js';
 import { box, toon } from '../render/materials.js';
 import { L } from '../core/I18n.js';
-import { toUV, toXZ, quant, STEP, hash, sm, G, GN, cellX, cellZ, VW, VH } from './valley.js';
+import { toUV, toXZ, quant, STEP, hash, sm, G, GN, cellX, cellZ, cellIndex, VW, VH } from './valley.js';
 import { buildIslandProps } from './wildProps.js';
 
 // Las Tierras Salvajes: islas flotantes alrededor del valle (que es otra isla, en su mar de nubes),
@@ -175,6 +175,35 @@ const CLIFF = {
     shrooms: { soil: 0x7a4f2a, rock: [0x8a7a6a, 0x7a6a5a, 0x9a8a7a] },
 };
 
+// Lo que cuelga de la panza de cada isla: raíces (o carámbanos, lianas...) por el borde y
+// estalactitas (o goterones de lava, cristales...) por debajo
+const UNDER = {
+    glacier: { root: 0xcfeaf8, drip: [0xbfe2f4, 0xdff2fc, 0x9fd4ff] },
+    peaks: { root: 0x6a4524, drip: [0xc87a4a, 0xa85a34, 0xd89a5a] },
+    volcano: { root: 0x2a2226, drip: [0x3a3034, 0xe8602e, 0xff9a2e] },
+    desert: { root: 0x8a5a34, drip: [0xc0643a, 0xd07a48, 0xb05a34] },
+    coast: { root: 0x6a4524, drip: [0x9a948a, 0x8a857c, 0xa8a398] },
+    swamp: { root: 0x4a6a2a, drip: [0x5a5a48, 0x4a4a3a, 0x6a8a3a] },
+    jungle: { root: 0x3a8a3a, drip: [0x7a6a54, 0x6a5a44, 0x2e8a3a] },
+    shrooms: { root: 0x6a4524, drip: [0x8a7a6a, 0xc890ff, 0x9a5ae8] },
+    valley: { root: 0x6a4524, drip: [0x8a7a6a, 0x7a6a5a, 0x9a8a7a] },
+};
+// (cuelga del punto (x, bot, z) de la celda k: raíz si es borde, estalactita si no; o nada)
+function hanging(L, k, x, z, bot, edge, U) {
+    const h = hash(k, 7, 91);
+    if (edge && h < 0.18) {
+        const len = 1.5 + hash(k, 8, 91) * 4.5;
+        L.push([x, bot - len / 2, z, len, U.root, 0.22]);
+        if (hash(k, 9, 91) < 0.5) L.push([x + 0.3, bot - len * 0.35, z - 0.2, len * 0.6, U.root, 0.16]);
+    } else if (!edge && h < 0.06) {
+        let y = bot;
+        for (const [w, hh] of [[1.5, 1.6], [0.95, 1.6], [0.45, 1.3 + hash(k, 10, 91) * 2]]) {
+            L.push([x, y - hh / 2, z, hh, U.drip[Math.floor(hash(k, 11, 91) * 3)], w]);
+            y -= hh;
+        }
+    }
+}
+
 // ---------- La rejilla (celdas de 2 m, alineadas con las del valle) ----------
 export const WC = 2, WX0 = -340, WN = 340;
 const N = WN * WN;
@@ -267,6 +296,7 @@ export class Wilds extends VoxelModel {
             // (la losa de arriba; el agua, con su fondo justo debajo)
             const s = surf(k);
             L.push([x, s - STEP / 2, z, STEP, col[k]]);
+            hanging(L, k, x, z, bot[k], edge, UNDER[I.id]);
             // (lo de debajo: hasta lo bajo de al lado, o hasta su panza si es borde o la panza asoma)
             let low = s - STEP;
             for (const q of nb) low = Math.min(low, out(q) ? bot[k] : Math.max(bot[k], surf(q) - STEP));
@@ -288,9 +318,9 @@ export class Wilds extends VoxelModel {
         this.count = 0;
         this.isles = cols.map((list) => {
             const g = new THREE.Group(), mesh = new THREE.InstancedMesh(box(1, 1, 1), mat, list.length);
-            list.forEach(([x, y, z, h, cc], i) => {
+            list.forEach(([x, y, z, h, cc, w = WC], i) => {
                 o.position.set(x, y, z);
-                o.scale.set(WC, h, WC);
+                o.scale.set(w, h, w);
                 o.updateMatrix();
                 mesh.setMatrixAt(i, o.matrix);
                 mesh.setColorAt(i, c.setHex(cc));
@@ -304,6 +334,7 @@ export class Wilds extends VoxelModel {
         this.weather = new THREE.Group();
         this.root.add(this.weather);
         this.buildValley(falls);
+        this.buildStones();
         this.buildFalls(falls);
         this.props = buildIslandProps(this, D, this.isles, this.weather);
         this.buildCover();
@@ -324,6 +355,9 @@ export class Wilds extends VoxelModel {
             const t = Math.min(1, Math.pow(Math.abs(u - cu) / hw, 4) + Math.pow(Math.abs(v - cv) / hh, 4)) ** 0.25;
             const bot = quant(-(7 + fbm(u * 0.2, v * 0.2, 13) * 3 + 58 * Math.pow(1 - t, 0.7) + fbm(u * 0.3, v * 0.3, 17) * 10 * (1 - t)));
             const top = G.water[k] ? G.h[k] + 0.3 : G.h[k];
+            const hang = [];
+            hanging(hang, k, x, z, bot, edge, UNDER.valley);
+            for (const [hx, hy, hz, hh, hc, hw] of hang) list.push([hx, hy, hz, hw, hh, hc]);
             if (!edge) { list.push([x, (-0.9 + bot) / 2, z, 2, -0.9 - bot, STRATA[0]]); continue; }
             const y0 = top - 0.5, soil = y0 - 1.2;
             list.push([x, (y0 + soil) / 2, z, 2.06, y0 - soil, SOIL]);
@@ -340,6 +374,37 @@ export class Wilds extends VoxelModel {
         });
         m.frustumCulled = false;
         g.add(m);
+        this.root.add(g);
+    }
+
+    // ---------- Las piedras flotantes: del borde del valle a cada isla ----------
+    // Islotes diminutos en fila (hierba arriba, tierra y roca en punta debajo), del color del valle al
+    // de la isla, que hacen un arco y se mecen: el archipiélago se lee unido
+    buildStones() {
+        const g = (this.stonesG = new THREE.Group()), VB = { u0: -14, u1: VW + 14, v0: -32, v1: VH + 12 };
+        const TOP = { glacier: 0xf2f5fa, peaks: 0x9ab85a, volcano: 0x463a3a, desert: 0xe8c47e, coast: 0xf4e2b0, swamp: 0x4a6a3a, jungle: 0x2e8a3a, shrooms: 0xd8a040 };
+        const VALLEY_TOP = 0x6cc04a, cl = (x, a, b) => Math.max(a, Math.min(b, x));
+        this.stones = [];
+        for (const I of WILD_BIOMES) {
+            const pv = [cl(I.at[0], VB.u0, VB.u1), cl(I.at[1], VB.v0, VB.v1)];
+            const a = Math.atan2(pv[1] - I.at[1], pv[0] - I.at[0]), r = edgeR(I, a) * 0.96, pi = [I.at[0] + Math.cos(a) * r, I.at[1] + Math.sin(a) * r];
+            const [vx, vz] = toXZ(pv[0], pv[1]), kv = cellIndex(vx, vz), hv = kv >= 0 && G.inside[kv] ? G.h[kv] : 0;
+            const d = Math.hypot(pi[0] - pv[0], pi[1] - pv[1]), n = Math.max(2, Math.floor(d / 9));
+            for (let j = 0; j < n; j++) {
+                const t = (j + 0.5) / n, u = pv[0] + (pi[0] - pv[0]) * t + (hash(I.i, j, 71) - 0.5) * 4, v = pv[1] + (pi[1] - pv[1]) * t + (hash(I.i, j, 72) - 0.5) * 4;
+                const [x, z] = toXZ(u, v), y = hv + (I.E - hv) * t + Math.sin(t * Math.PI) * 3 - 0.5, w = 2.6 + hash(I.i, j, 73) * 1.6;
+                const sg = new THREE.Group();
+                sg.position.set(x, y, z);
+                sg.rotation.y = hash(I.i, j, 74) * 6;
+                const top = mixHex(VALLEY_TOP, TOP[I.id], t), C = CLIFF[I.id];
+                this.part(sg, w, 0.5, w * 0.9, top, 0, 0, 0);
+                this.part(sg, w * 0.9, 0.8, w * 0.8, C.soil, 0, -0.65, 0);
+                this.part(sg, w * 0.6, 1, w * 0.55, C.rock[0], 0.1, -1.55, 0);
+                this.part(sg, w * 0.3, 1, w * 0.28, C.rock[1], -0.05, -2.5, 0.05);
+                g.add(sg);
+                this.stones.push({ g: sg, y, ph: hash(I.i, j, 75) * 6 });
+            }
+        }
         this.root.add(g);
     }
 
@@ -368,7 +433,7 @@ export class Wilds extends VoxelModel {
         this.show(true);
         this.rise = WILD_BIOMES.map(() => -1); // (lo que lleva subido cada isla: -1, aún no empieza)
         for (const g of this.isles) { g.position.y = SINK; g.visible = false; }
-        this.fallMesh.visible = this.weather.visible = false;
+        this.fallMesh.visible = this.weather.visible = this.stonesG.visible = false;
         this.cover.mesh.visible = true;
         this.layoutCover();
     }
@@ -378,7 +443,7 @@ export class Wilds extends VoxelModel {
     endReveal() {
         this.rise = null;
         for (const g of this.isles) { g.position.y = 0; g.visible = true; }
-        this.fallMesh.visible = this.weather.visible = true;
+        this.fallMesh.visible = this.weather.visible = this.stonesG.visible = true;
         this.cover.mesh.visible = false;
     }
     layoutCover() {
@@ -421,7 +486,7 @@ export class Wilds extends VoxelModel {
         });
     }
 
-    update(dt, time) {
+    update(dt, time, night = 0) {
         if (!this.root.visible || !this.falls) return;
         if (this.rise) {
             this.layoutCover();
@@ -440,7 +505,8 @@ export class Wilds extends VoxelModel {
             }
         });
         m.instanceMatrix.needsUpdate = true;
-        if (this.props && this.props.update) this.props.update(dt, time);
+        for (const S of this.stones) S.g.position.y = S.y + Math.sin(time * 0.7 + S.ph) * 0.35; // (se mecen)
+        if (this.props && this.props.update) this.props.update(dt, time, night);
     }
 
     // Dónde se baja en la isla i (al tocarla en el mapa): suelo llano cerca de su centro, sin nada

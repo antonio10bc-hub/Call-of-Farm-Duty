@@ -17,7 +17,7 @@ for (let i = 0; i < args.length; i++) opt[args[i].replace(/^--/, '')] = args[++i
 const out = opt.out || 'trailer-out/scenes';
 const [W, H] = (opt.size || '1280x720').split('x').map(Number);
 const only = opt.only ? opt.only.split(',') : Object.keys(SCENES);
-const FPS = 30;
+const FPS = +(opt.fps || 60);
 
 const PORT = 3400 + Math.floor(Math.random() * 400);
 const server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT }, stdio: 'ignore' });
@@ -43,8 +43,16 @@ for (const name of only) {
     page.on('pageerror', (e) => console.error(`[${name}] pageerror:`, e.message));
     await page.addInitScript(clock);
     // En inglés (el idioma elegido se guarda aparte de los ajustes)
-    await page.addInitScript(() => { try { localStorage.setItem('cofd.lang', 'en'); } catch {} });
-    await page.goto(`http://localhost:${PORT}/?test&hq&fx`);
+    await page.addInitScript(() => {
+        try {
+            localStorage.setItem('cofd.lang', 'en');
+            // (sin la vista térmica del misil: en un tráiler no se entiende)
+            const s = JSON.parse(localStorage.getItem('cofd.settings') || '{}');
+            s.artThermal = false;
+            localStorage.setItem('cofd.settings', JSON.stringify(s));
+        } catch {}
+    });
+    await page.goto(`http://localhost:${PORT}/?test&hq&fx&trailer`);
     await page.evaluate(() => window.__hookAudio());
 
     const dir = join(out, name);
@@ -79,10 +87,15 @@ for (const name of only) {
         // marca el fotograma actual (p. ej. «disparo») para el montaje
         mark: (label) => { (markers[label] = markers[label] || []).push(n); },
         get frame() { return n; },
+        fps: FPS,
         eval: (fn, arg) => page.evaluate(fn, arg),
     };
     await rec.until(() => window.game && game.farm && game.farm.introT > 2.5, 120, false);
-    await page.addStyleTag({ content: '#dbg-btn, #btn-debug, .debug-btn { display: none !important; }' });
+    // Cada explosión sacude la cámara del tráiler
+    await page.evaluate(() => {
+        const sn = game.sniper, blast = sn.blast.bind(sn);
+        sn.blast = (...a) => { window.trailer.shake = Math.max(window.trailer.shake, 0.18); return blast(...a); };
+    });
     try {
         await scene(rec);
     } catch (e) {

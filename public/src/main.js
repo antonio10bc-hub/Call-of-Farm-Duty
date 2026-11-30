@@ -40,6 +40,7 @@ import { Sky } from './render/Sky.js';
 import { Atmosphere } from './render/Atmosphere.js';
 import { updateWind } from './render/foliage.js';
 import { Ambient } from './world/Ambient.js';
+import { TRAILER, trailerRender } from './game/Trailer.js';
 
 const $ = (id) => document.getElementById(id);
 const INK = THEME.outline;
@@ -1156,7 +1157,7 @@ const SOON_LANDS = FARM.lands.filter((l) => l.soon).map((l) => {
 // primera persona se cazan patos con el lazo (100 distintos, de raro a mítico, que salen de
 // sus escondites y vuelven a ellos); el primero que se atrapa obliga a aprender a volar; con
 // cualquiera, MONTAR: se vuela (y se anda) por todo el valle, y los aros de salida (uno por
-// circuito, de su color) empiezan los 10 circuitos de aros.
+// circuito, de su color) empiezan los circuitos de aros (10 por el valle y 4 entre las islas).
 const pond = new DuckPond(INK);
 // Las Tierras Salvajes: las islas flotantes de alrededor del valle (se abren con el prado de los patos)
 const wilds = new Wilds(farmScene);
@@ -1187,6 +1188,9 @@ function openWildsWorld() {
     pond.addWildSpots(wilds.props.spots.map((s) => ({ ...s, duckB: DUCK_B[s.b] })));
     const ground = (x, z) => wildGround(x, z) ?? groundAt(x, z), walk = (x, z) => inPond(x, z) || wildLand(x, z);
     Object.assign(RIDE_WORLD, { ground, walk, roam: (x, z) => regionAt(x, z) !== OUT || wildLand(x, z), bound: { u0: -175, u1: 370, v0: -185, v1: 345 } });
+    // (la vida del valle, también por las islas y a su altura)
+    ambient.ground = ground;
+    ambient.land = (x, z) => (regionAt(x, z) !== OUT && !isWater(x, z)) || wildLand(x, z);
     Object.assign(PW, { ground, walk, biome: (x, z) => {
         // (los de la isla en la que se está; desde el valle, los de la más cercana)
         let i = wildAt(x, z);
@@ -1196,6 +1200,8 @@ function openWildsWorld() {
 }
 function closeWildsWorld() {
     wildsWorld = false;
+    ambient.ground = groundAt;
+    ambient.land = (x, z) => regionAt(x, z) !== OUT && !isWater(x, z);
     Object.assign(RIDE_WORLD, RIDE_VALLEY);
     Object.assign(PW, PW_VALLEY);
 }
@@ -1207,9 +1213,15 @@ const SE_LAND = SOON_LANDS.find((l) => l.id === 'se');
 // el ente baja a ella
 const DUCK_B_OF = (I) => BIOMES.findIndex((b) => b.id === I.duck);
 // (su texto: cuántas especies de su bioma se tienen y su nombre)
+// y, si en ella ha salido un legendario o un mítico, el aviso (el cartel bota, de su color)
 function islandSign(S) {
-    const mine = DUCKS.filter((d) => d.biome === S.b), html = `<span class="q">${mine.filter((d) => state.ducks.caught[d.id]).length}/${mine.length}</span><span>${S.I.name}</span>`;
+    let rare = -1;
+    for (const w of pond.ducks) if (w.def.tier >= 2 && w.def.tier > rare && wildAt(w.x, w.z) === S.I.i) rare = w.def.tier;
+    const mine = DUCKS.filter((d) => d.biome === S.b), tag = rare === 3 ? L(' · MYTHIC!', ' · ¡MÍTICO!') : rare === 2 ? L(' · LEGENDARY!', ' · ¡LEGENDARIO!') : '';
+    const html = `<span class="q">${mine.filter((d) => state.ducks.caught[d.id]).length}/${mine.length}</span><span>${S.I.name}${tag}</span>`;
     if (S.html !== html) S.sign.innerHTML = S.html = html;
+    S.sign.classList.toggle('rare', rare === 2);
+    S.sign.classList.toggle('mythic', rare === 3);
 }
 const ISLAND_SIGNS = WILD_BIOMES.map((I) => {
     const [x, z] = FARM.valley.toXZ(I.at[0], I.at[1]);
@@ -1227,7 +1239,8 @@ const ease = (k) => k * k * (3 - 2 * k);
 const SPOT_FX = { bush: [0x3d8a34, 0x6cc04a, 0xe8402e], tree: [0x4fae4a, 0xff9ac0, 0xffffff], cave: [0x9a948a, 0xd9c8a8], pond: [0xffffff, 0x9fdcff, 0x4aa8e0], puff: [0xffffff, 0xf6f3ea] };
 pond.onFx = (kind, x, y, z) => farmParticles.burst(x, y, z, 12, SPOT_FX[kind] || SPOT_FX.puff, { speed: 2, up: 2.4, size: 0.12, ttl: 0.5 });
 // Los circuitos se abren en orden: cada uno, al acabar el anterior
-const circuitOpen = (i) => i === 0 || !!state.ducks.best[CIRCUITS[i - 1].id];
+// (los de las islas, además, solo con las Tierras Salvajes abiertas)
+const circuitOpen = (i) => (i === 0 || !!state.ducks.best[CIRCUITS[i - 1].id]) && (!CIRCUITS[i].wild || !!state.ducks.wilds);
 pond.unlocked = circuitOpen;
 // Al salir un pato: más fácil una especie que aún no se tiene, y la suerte garantizada
 pond.has = (id) => !!state.ducks.caught[id];
@@ -1790,7 +1803,7 @@ function duckEvents(evs) {
             if (rec) sfx.play('achievement');
             if (got >= 0 && (was < 0 || got < was)) medal(L(`${RUN_MEDALS[got].name} MEDAL!`, `¡MEDALLA DE ${RUN_MEDALS[got].name}!`), 'reward');
             // (el primero acabado abre el siguiente)
-            if (!best && CIRCUITS[e.c.i + 1]) {
+            if (!best && CIRCUITS[e.c.i + 1] && circuitOpen(e.c.i + 1)) {
                 medal(`${L('NEW CIRCUIT', 'NUEVO CIRCUITO')}: ${CIRCUITS[e.c.i + 1].name}`, 'reward');
                 pond.showStarts();
             }
@@ -1855,7 +1868,7 @@ function renderDuckTimes() {
     const got = RUN_MEDALS.map((m, k) => CIRCUITS.filter((c) => medalOf(D.best[c.id], pond.par[c.i]) === k).length);
     $('duck-times-sum').textContent = RUN_MEDALS.map((m, k) => `${m.name} ${got[k]}`).join(' · ');
     setHtml($('duck-times-list'), CIRCUITS.map((c) => {
-        if (!circuitOpen(c.i)) return `<div class="duck-time locked"><b>${c.i + 1}. ???</b><span class="best">${ico('lock')}</span><small>${L('FINISH', 'ACABA')} ${CIRCUITS[c.i - 1].name} ${L('TO OPEN IT', 'PARA ABRIRLO')}</small></div>`;
+        if (!circuitOpen(c.i)) return `<div class="duck-time locked"><b>${c.i + 1}. ???</b><span class="best">${ico('lock')}</span><small>${c.wild && !state.ducks.wilds ? L('BEYOND THE CLOUDS...', 'MÁS ALLÁ DE LAS NUBES...') : `${L('FINISH', 'ACABA')} ${CIRCUITS[c.i - 1].name} ${L('TO OPEN IT', 'PARA ABRIRLO')}`}</small></div>`;
         const best = D.best[c.id], m = medalOf(best, pond.par[c.i]);
         return `<div class="duck-time"${m >= 0 ? ` style="--m:${RUN_MEDALS[m].color}"` : ''}><b>${c.i + 1}. ${c.name}</b><span class="best">${m >= 0 ? `<i class="duck-medal-ico"></i>` : ''}${best ? fmtTime(best) : '--:--'}</span>`
             + `<span>${c.n} ${L('RINGS', 'AROS')} · ${L('RUNS', 'INTENTOS')} ${D.tries[c.id] || 0}${D.ghosts[c.id] ? ` · ${L('GHOST', 'FANTASMA')}` : ''}</span><span></span>`
@@ -2040,10 +2053,25 @@ let ambT = 0;
 const FIELD_VOICE = { milk: 'moo', egg: 'cluck', wool: 'baa', truffle: 'oink', pumpkin: 'bleat', honey: 'buzz', fish: 'water', sunflower: 'water' };
 // Ambiente del mapa, alrededor de la cámara: viento en lo alto, agua cerca del río y del lago,
 // pájaros de día (grillos y algún búho de noche) y los animales de las granjas cercanas
+const ISLAND_SOUND = { glacier: ['ice', 0.6], peaks: ['wind', 0.6, 'eagle', 0.12], volcano: ['lava', 0.7], desert: ['sand', 0.55], coast: ['waves', 0.55], swamp: ['frog', 0.7], jungle: ['jungle', 0.6], shrooms: ['chime', 0.45] };
+function islandAmbient(x, z, night) {
+    let best = null, bd = 1e9;
+    for (const I of WILD_BIOMES) {
+        const [cx, cz] = FARM.valley.toXZ(I.at[0], I.at[1]), d = Math.hypot(cx - x, cz - z) - I.R;
+        if (d < bd) { bd = d; best = { I, cx }; }
+    }
+    if (!best || bd > 50) return;
+    const S = ISLAND_SOUND[best.I.id], vol = Math.max(0.2, 1 - Math.max(0, bd) / 50), pan = Math.max(-0.8, Math.min(0.8, (best.cx - x) / 30));
+    if (Math.random() < S[1]) sfx.ambient(S[0], vol, pan);
+    if (S[2] && Math.random() < S[3]) sfx.ambient(S[2], vol, pan);
+    if (night && best.I.id !== 'volcano' && Math.random() < 0.3) sfx.ambient(best.I.id === 'swamp' ? 'frog' : 'cricket', vol * 0.7, pan);
+}
 function updateAmbient(dt) {
     if ((ambT -= dt) > 0) return;
     ambT = 0.5 + Math.random() * 0.8;
-    const x = rig.fx, z = rig.fz, r = regionAt(x, z), merchant = PLACES.find((P) => P.id === 'merchant'), night = dayNight.night;
+    const x = ride.mode ? ride.x : rig.fx, z = ride.mode ? ride.z : rig.fz, r = regionAt(x, z), merchant = PLACES.find((P) => P.id === 'merchant'), night = dayNight.night;
+    // Sobre una isla flotante (o cerca): su sonido, más fuerte cuanto más cerca
+    if (wildsWorld && r === OUT) return islandAmbient(x, z, night);
     let water = false;
     for (let k = 0; k < 8 && !water; k++) water = isWater(x + Math.cos(k) * 9, z + Math.sin(k) * 9);
     const pan = (Math.random() - 0.5) * 1.2;
@@ -4806,7 +4834,8 @@ function frame(now) {
     requestAnimationFrame(frame);
     // En modo prueba, como mucho a CONFIG.test.fps (el tiempo de juego sigue al real)
     if (CONFIG.test && now - last < 1000 / CONFIG.test.fps - 1) return;
-    const dt = Math.min(CONFIG.sim.maxFrame, (now - last) / 1000);
+    // (en el modo tráiler, ?trailer, el juego puede ir más lento: game/Trailer.js)
+    const dt = Math.min(CONFIG.sim.maxFrame, (now - last) / 1000) * TRAILER.speed;
     last = now;
     time += dt;
     applyNight(dt);
@@ -4883,7 +4912,7 @@ function frame(now) {
         if (welcomeFrom && farm.introT > 2.6) showWelcome();
         updateAmbient(dt);
         pond.update(dt, time, ride.mode === 'lasso' ? ride : null, ride.mode ? rig.camera.position : null);
-        wilds.update(dt, time);
+        wilds.update(dt, time, farm.nightK || 0);
         // (el viento al volar: más cuanto más rápido)
         sfx.wind(ride.mode === 'ride' && ride.air && !duckMenuOpen() ? (ride.spd - 5) / 30 : 0);
         if (!duckCine) pond.updateCloud(dt);
@@ -4905,7 +4934,7 @@ function frame(now) {
         updateBarnFx(dt);
         shopClouds();
         placeBubbles();
-        renderer.render(farmScene, rig.camera, dt);
+        trailerRender(() => renderer.render(farmScene, rig.camera, dt), rig.camera);
         if (albumShot) takeAlbumShot(); // (justo después de dibujar: el lienzo aún tiene la imagen)
     }
     if (mode === 'snipe' || mode === 'toFarm') {
@@ -4938,7 +4967,7 @@ function frame(now) {
             renderer.flash(INK, Math.min(1, modeT / 0.35));
             if (modeT > 0.4) enterFarm();
         }
-        if (mode !== 'farm') renderer.render(sniper.scene, sniper.camera, dt);
+        if (mode !== 'farm') trailerRender(() => renderer.render(sniper.scene, sniper.camera, dt), sniper.camera, sniper.rifle.root);
     }
 }
 const progressNow = {}; // (lo que lleva crecido cada campo: se rellena cada fotograma)

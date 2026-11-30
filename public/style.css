@@ -2471,6 +2471,10 @@ button:focus-visible, summary:focus-visible {
 #bubbles .field-sign.secret > span.q:not(.ico):not(.pips) { display: block; position: static; transform: none; padding: 0; background: none; border: 0; box-shadow: none; font-size: 24px; line-height: 1; color: var(--yellow); }
 #bubbles .field-sign.secret > span:not(.q):not(.ico):not(.pips) { display: block; } /* (por encima de las reglas de las burbujas) */
 #bubbles .field-sign.secret.island > span.q:not(.ico):not(.pips) { font-size: 11px; letter-spacing: -1px; } /* (las islas: sus especies, 0/13) */
+/* (en la isla ha salido un legendario o un mítico: el cartel bota, de oro o de rojo) */
+#bubbles .field-sign.island.rare { --sign: #ffd23f; animation: readyHop .8s steps(2) infinite; }
+#bubbles .field-sign.island.mythic { --sign: #e8402e; animation: readyHop .6s steps(2) infinite; }
+#bubbles .field-sign.island.rare > span.q:not(.ico):not(.pips), #bubbles .field-sign.island.mythic > span.q:not(.ico):not(.pips) { color: #fff3d6; }
 .field-sign.secret.pop { animation: secretPop .6s steps(6); }
 @keyframes secretPop { 0% { transform: translate(-50%, calc(-100% - 46px)) scale(.2); } 60% { transform: translate(-50%, calc(-100% - 46px)) scale(1.5); } 100% { transform: translate(-50%, calc(-100% - 46px)) scale(1); } }
 body.ducking .farm-ui, body.ducking .bubbles, body.ducking .album-btn, body.ducking .daytime { visibility: hidden; }
