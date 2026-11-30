@@ -11,7 +11,8 @@
     "build": "node scripts/build.mjs",
     "shot": "node scripts/shot.mjs",
     "perf": "node scripts/perf.mjs",
-    "sim": "node scripts/economy-sim.mjs"
+    "sim": "node scripts/economy-sim.mjs",
+    "art:ab": "node scripts/art-ab.mjs"
   },
   "license": "ISC",
   "type": "commonjs",
