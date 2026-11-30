@@ -36,6 +36,7 @@ import { L, applyHtmlTexts, switchLang } from './core/I18n.js';
 import { clamp } from './core/math.js';
 import { Sky } from './render/Sky.js';
 import { Atmosphere } from './render/Atmosphere.js';
+import { updateWind } from './render/foliage.js';
 
 const $ = (id) => document.getElementById(id);
 const INK = THEME.outline;
@@ -136,6 +137,9 @@ function updateAtmosphere(dt) {
     const B = document.body.classList;
     atmo.update(kSmooth, dSmooth, gSmooth, mSmooth, { mode: view, dist: rig.dist * rig.zoom, horizon: farmSky.horizon, sun: farmLights.sun, clouds: farm.clouds, shadows: farm.shadows, fallout: view === 'snipe' && B.contains('fallout'), thermal: view === 'snipe' && B.contains('predator'), dt });
     if (view === 'map') farmScene.background.copy(renderer.uniforms.uFogOn.value ? farmSky.horizon : mapSky);
+    // El viento del valle, el agua y lo maduro (Pilar 2)
+    updateWind(dt, Settings.art && Settings.artWind, Settings.art && Settings.artWater);
+    farm.ripeOn = Settings.art && Settings.artRipe;
 }
 // Reloj del día en la interfaz: sol o luna y lo que falta para que cambie
 function updateClock() {
@@ -4069,6 +4073,10 @@ function refreshSnipeDbg() {
         row.classList.toggle('off', (row.classList.contains('feel-sub') && !Settings.feel) || (row.classList.contains('fx-sub') && !Settings.fxPlus) || (row.classList.contains('art-sub') && !Settings.art)); // (con su grupo apagado, no cuentan)
     }
     syncArtUi();
+    // (las manchas de la hierba y los caminos van pintados en el suelo: se repinta si cambian)
+    const ground = Settings.art && Settings.artGround;
+    if (refreshSnipeDbg.ground !== undefined && refreshSnipeDbg.ground !== ground) farm.buildFloor();
+    refreshSnipeDbg.ground = ground;
     $('dbg-ammo-inf').textContent = Settings.infAmmo ? L('YES', 'SÍ') : L('NO', 'NO');
     $('dbg-ammo-inf').classList.toggle('set', Settings.infAmmo);
     $('dbg-well-free').textContent = Settings.freeWish ? L('YES', 'SÍ') : L('NO', 'NO');

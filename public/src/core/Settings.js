@@ -35,7 +35,9 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     artShapes: true, artImpact: true, artScope: true, artSway: true, artNuke: true, artThermal: true, artFly: true,
     // Y los de los animales (Pilar 4): vida (reposos, squash & stretch, rabo con retraso y sobresalto),
     // patos por rareza (contorno, destellos y pose al atraparlos) y aviso de los alienígenas
-    artLife: true, artRarity: true, artTelegraph: true };
+    artLife: true, artRarity: true, artTelegraph: true,
+    // Y los del suelo y el agua (Pilar 2): manchas de hierba y caminos gastados, viento, madurez y agua
+    artGround: true, artWind: true, artRipe: true, artWater: true };
 
 export const Settings = {
     ...DEFAULTS,

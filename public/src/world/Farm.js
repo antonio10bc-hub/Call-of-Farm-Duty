@@ -2,6 +2,23 @@ import * as THREE from 'three';
 import { box, toon, outline, OUTLINE, bakeRigid, glow } from '../render/materials.js';
 import { ContactShadows } from '../render/ContactShadows.js';
 import { animalLife, startle } from '../render/animalLife.js';
+import { vegetation } from '../render/foliage.js';
+import { Settings } from '../core/Settings.js';
+import { PAL } from '../content/palette.js';
+// Ruido de baja frecuencia (manchas de hierba de unas 10 casillas): suave entre los puntos de una rejilla
+const vnoise = (x, z) => {
+    const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, s = (t) => t * t * (3 - 2 * t);
+    const a = hash(xi, zi, 31), b = hash(xi + 1, zi, 31), c = hash(xi, zi + 1, 31), d = hash(xi + 1, zi + 1, 31);
+    return (a + (b - a) * s(fx)) * (1 - s(fz)) + (c + (d - c) * s(fx)) * s(fz);
+};
+const _m1 = new THREE.Color(), _m2 = new THREE.Color();
+const mixHex = (a, b, k) => _m1.setHex(a).lerp(_m2.setHex(b), k).getHex();
+// La hierba a manchas (también la del valle, fuera de las parcelas: Scenery)
+export function grassPatch(x, z, col) {
+    if (!(Settings.art && Settings.artGround)) return col;
+    const n = vnoise(x / 11, z / 11) * 0.7 + vnoise(x / 4.5 + 40, z / 4.5) * 0.3;
+    return n < 0.36 ? mixHex(col, PAL.grassShade, 0.4) : n > 0.66 ? mixHex(col, PAL.grassLight, 0.3) : col;
+}
 import { buildScenery, updateScenery, onPathWorld } from './Scenery.js';
 import { G, GN, cellX, cellZ, hash, regionAt, groundAt } from './valley.js';
 import { easeOutBack } from '../core/math.js';
@@ -511,7 +528,7 @@ export class Farm {
                 : CROPS[this.fields[k.field].crop].mud ? MUD[mod(c * 3 + r * 5, 3)] : CROPS[this.fields[k.field].crop].pasture || CROPS[this.fields[k.field].crop].meadow ? PASTURE[mod(c * 3 + r * 5, 3)]
                 // (el trigo grande, sobre rastrojo de paja: se lee lleno con menos tallos)
                 : this.fields[k.field].crop === 'wheat' && this.fields[k.field].level >= 2 ? STRAW[(r & 1) + 2 * mod(c * 3 + r, 2)] : theme.soil[r & 1]) // (el prado, de hierba)
-            : k && k.path ? theme.path[mod(c * 7 + r * 3, 2)]
+            : k && k.path ? this.pathTile(t, theme.path[mod(c * 7 + r * 3, 2)])
             // La pista: asfalto con la raya del centro a trozos
             : k && k.strip ? (this.stripLine(t) && mod(c, 3) !== 0 ? 0xe8e4d8 : ASPHALT[mod(c + r, 2)])
             // El hormigón (la de la nuclear, con su borde de franjas amarillas y negras)
@@ -528,11 +545,23 @@ export class Farm {
             : k && k.mound ? (t.h >= (this.wellTopH || 0) - 0.01
                 ? MOUND_TOP[mod(Math.floor(Math.sin(c * 0.6) * 1.5 + Math.sin(r * 0.5 + c * 0.2) * 1.5) + mod(c * 7 + r * 3, 2), MOUND_TOP.length)]
                 : MOUND[mod(Math.floor(Math.sin(c * 0.45) * 2 + Math.sin(r * 0.37 + c * 0.13) * 2) + mod(c * 3 + r * 5, 3), MOUND.length)])
-            : k && k.yard ? YARD[mod(c + r, 2)] : theme.grass[mod(c * 5 + r * 3 + mod(c * r, 3), 3)];
+            : k && k.yard ? YARD[mod(c + r, 2)] : this.grassTile(t, theme.grass[mod(c * 5 + r * 3 + mod(c * r, 3), 3)]);
         _c.setHex(col).offsetHSL(0, 0, (hash(c, r, 5) - 0.5) * theme.grassJitter); // (fijo por casilla: al rehacer el suelo no cambia de tono)
         // (su color de verdad se guarda: si es de una parcela sin comprar, se ve en sombra)
         t.col = [_c.r, _c.g, _c.b];
         mesh.setColorAt(i, this.shadeColor(t.col, t.land, t.c + 0.5, t.r + 0.5));
+    }
+
+    // Arte, Pilar 2 (DEBUG > ARTE > MANCHAS Y CAMINOS): la hierba a manchas grandes (oscuras y claras, a
+    // tres tonos, de la paleta) y los caminos con el borde gastado (a ratos medio hierba)
+    grassTile(t, col) {
+        return grassPatch(t.wx, t.wz, col);
+    }
+
+    pathTile(t, col) {
+        if (!(Settings.art && Settings.artGround) || t.s === 2) return col;
+        const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const n = this.kindAt(t.c + a, t.r + b); return !n || !n.path; });
+        return edge && hash(Math.floor(t.wx * 2), Math.floor(t.wz * 2), 17) < 0.45 ? mixHex(col, this.theme.grass[0], 0.5) : col;
     }
 
     // ¿Está en el borde de su plataforma de hormigón? (las casillas de sus coordenadas de siempre)
@@ -873,11 +902,11 @@ export class Farm {
         });
         if (pines.length) {
             this.addHulled(0x6a4424, pt, 0.4);
-            const pm = this.addHulled(0xffffff, pl, 0.45);
+            const pm = this.addLeafy(0xffffff, pl, 0.45, 0.6);
             pl.forEach((p, i) => pm.setColorAt(i, _c.setHex([0x2f6f3a, 0x377a40, 0x3f8646][p.k]).offsetHSL(0, 0, (Math.random() - 0.5) * 0.05)));
         }
         this.addHulled(0x7a4f2a, trunks, 0.4);
-        const lm = this.addHulled(0xffffff, leaves, 0.45);
+        const lm = this.addLeafy(0xffffff, leaves, 0.45);
         leaves.forEach((p, i) => lm.setColorAt(i, _c.setHex(this.theme.leaves[(p.k + i) % 3]).offsetHSL(0, 0, (Math.random() - 0.5) * 0.06)));
         // Matorral: matas bajas y anchas de hojas oscuras
         const bm = this.addHulled(0xffffff, bush, 0.35);
@@ -1099,7 +1128,11 @@ export class Farm {
             m.dispose();
         }
         const count = v.plants.length;
-        if (!v.mats) v.mats = [toon(0xffffff), toon(0xffffff), toon(0xffffff), toon(0xffffff)];
+        // (con su madurez: maduro, bota y se le enciende el borde; y el viento, de poco, porque son bajas)
+        if (!v.mats) {
+            v.ripeU = { value: 0 };
+            v.mats = [0, 1, 2, 3].map(() => vegetation(toon(0xffffff), { wind: 2, ripe: v.ripeU }));
+        }
         if (wheat) {
             // Tallos y espigas. Las espigas no cambian de color: maduras doradas, con dos tonos
             v.meshes = [this.dynamic(v, new THREE.InstancedMesh(box(1, 1, 1), v.mats[0], count)), this.dynamic(v, new THREE.InstancedMesh(box(1, 1, 1), v.mats[1], count))];
@@ -1379,7 +1412,7 @@ export class Farm {
     buildTrees() {
         const { trunks, leaves } = treeParts(this.groves, true);
         this.shadows.trackInstances(this.addHulled(0x7a4f2a, trunks, 0.4), 2.6, SHADOW_GROUND);
-        const lm = this.addHulled(0xffffff, leaves, 0.45);
+        const lm = this.addLeafy(0xffffff, leaves, 0.45);
         leaves.forEach((p, i) => lm.setColorAt(i, _c.setHex(this.theme.leaves[(p.k + i) % 3]).offsetHSL(0, 0, (Math.random() - 0.5) * 0.06)));
     }
 
@@ -1396,7 +1429,7 @@ export class Farm {
             else if (p < 0.215) rocks.push({ x, y: 0.1, z, sx: 0.4, sy: 0.22, sz: 0.3, ry: Math.random() });
         }
         const n0 = this.animated.length;
-        const tm = this.addHulled(0xffffff, tufts, 0.2);
+        const tm = this.addLeafy(0xffffff, tufts, 0.2, 2.5);
         tufts.forEach((_, i) => tm.setColorAt(i, _c.setHex(this.theme.leaves[i % 3])));
         const fm = new THREE.InstancedMesh(box(1, 1, 1), toon(0xffffff), Math.max(1, flowers.length));
         flowers.forEach((_, i) => fm.setColorAt(i, _c.setHex(this.theme.flowers[i % this.theme.flowers.length])));
@@ -1489,6 +1522,14 @@ export class Farm {
     world(x, y, z, out = new THREE.Vector3()) {
         const w = toWorld(x, z, y);
         return out.set(w.x, w.y, w.z);
+    }
+
+    // Lo que mueve el viento (copas, matas): su color y su contorno, con el mismo vaivén
+    addLeafy(color, pts, delay = 0, wind = 1) {
+        const mesh = this.addHulled(color, pts, delay), hull = this.animated[this.animated.length - 1].mesh;
+        vegetation(mesh.material, { wind });
+        vegetation(hull.material, { wind });
+        return mesh;
     }
 
     addHulled(color, pts, delay = 0, still = false) {
@@ -1649,6 +1690,7 @@ export class Farm {
         }
         for (const v of this.views) {
             if (v.locked) continue;
+            if (v.ripeU) v.ripeU.value += ((this.ripeOn && !v.herd && (progress[v.id] || 0) >= 1 ? 1 : 0) - v.ripeU.value) * Math.min(1, dt * 3);
             if (v.drop) this.updateDrop(v, dt);
             else if (v.turret) this.updateTurrets(v, dt, (progress[v.id] || 0) >= 1, !!(this.turretEmpty && this.turretEmpty(v.id)));
             if (!step && !v.fresh) continue;

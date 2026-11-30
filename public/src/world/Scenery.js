@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { box, toon, glow } from '../render/materials.js';
+import { water as waterFx } from '../render/foliage.js';
+import { grassPatch } from './Farm.js';
 import { PLACES, gateWorld, floorPlace } from '../content/farm.js';
 import { G, REGIONS, GN, CELL, cellIndex, cellX, cellZ, MOUNT, SLOPE, RIVER_PATHS, BRIDGES, toXZ, hash, regionAt, groundAt, VW, VH } from './valley.js';
 
@@ -145,7 +147,7 @@ export function buildScenery(farm) {
             if (b === 0 && [[s, 0], [-s, 0], [0, s], [0, -s]].some(([dx, dz]) => regionAt(x + dx, z + dz) === -2)) c = 0xd9c48a;
             if ((b === 1 || b === 2) && hash(k, 5, 1) < 0.06) rocks.push({ x: x + (hash(k, 1, 2) - 0.5) * s * 0.5, y: top + 0.3, z: z + (hash(k, 2, 2) - 0.5) * s * 0.5, sx: 1.4, sy: 0.6, sz: 1.1, ry: hash(k, 3, 3) * 3, c: b === 1 ? 0x8a7a6a : 0x9a9aa6 });
         } else {
-            c = theme.grass[Math.floor(hash(k, 9, 4) * 3)];
+            c = grassPatch(x, z, theme.grass[Math.floor(hash(k, 9, 4) * 3)]);
         }
         // La tierra del escalón (bajo el suelo de una parcela, justo hasta él)
         const capTop = FLOOR[k] ? top - 0.3 : top - 0.4;
@@ -163,8 +165,8 @@ export function buildScenery(farm) {
     }
     colored(caps, 0.4, false, true);
     colored(soil, 0.4, false, true);
-    colored(water, 0.6, false, true);
-    const hm = farm.addHulled(0xffffff, W(hedge), 0.7);
+    waterFx(colored(water, 0.6, false, true).material);
+    const hm = farm.addLeafy(0xffffff, W(hedge), 0.7, 0.8);
     hedge.forEach((_, i) => hm.setColorAt(i, new THREE.Color(theme.leaves[i % 3])));
     colored(rocks, 0.8);
 

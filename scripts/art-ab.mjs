@@ -26,6 +26,9 @@ SETS.predator = ['VFX · Predator térmico', SN('sn.ks.startPredator()', 1800), 
 SETS.susto = ['ANIMALES · sobresalto con un disparo cerca', ['--unlock', 'milk', '--level', '3', '--at', 'vacas:-15,-15', '--zoom', '0.7', '--wait', '220', '--eval', "(async () => { await new Promise((r) => setTimeout(r, 2500)); const { startle } = await import('/src/render/animalLife.js'); for (const s of game.farm.fields.milk.plants) startle(s.cow, 1); return 1; })()"], ['vacas']];
 SETS.aviso = ['ANIMALES · aviso de un alienígena (sombra del ovni y haz)', SN('sn.walkers.next = 0; setTimeout(() => { const T = sn.walkers.tele; if (T) sn.lookAt(T.x, 0.5, T.z); }, 250)', 1250), ['snipe-wheat']];
 SETS.pato = ['ANIMALES · presentación de un pato mítico', ['--wait', '500', '--eval', "(async () => { const { DUCKS } = await import('/src/content/ducks.js'); game.duckReveal(DUCKS.find((d) => d.tier === 3), true); return 1; })()"], ['shot']];
+// Suelo y agua
+SETS.suelo = ['SUELO · manchas de hierba, caminos, agua y viento', ['--at', 'lago:60,-60', '--at', 'camino:45,5', '--zoom', '1.3'], ['lago', 'camino']];
+SETS.maduro = ['SUELO · el trigo maduro pide que lo cosechen', ['--unlock', 'wheat', '--level', '2', '--at', 'trigo:105,15', '--zoom', '0.8', '--wait', '1500', '--eval', "document.querySelector('#btn-ripen').click(); 1"], ['trigo']];
 SETS.panel = ['UI · panel de un campo', ['--unlock', 'milk', '--level', '2', '--at', 'panel:15,15', '--wait', '1500', '--eval', "game.select({field: 'wheat'}); 1"], ['panel']];
 
 const only = (process.argv[2] || '').split(',').filter(Boolean);
