@@ -2536,10 +2536,18 @@ body.ducking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 
 .duck-fav.on { background: var(--yellow); color: var(--ink); text-shadow: none; }
 .duck-cell.fav::after { content: ''; position: absolute; top: 3px; left: 4px; width: 7px; height: 7px; background: var(--yellow); border: 2px solid var(--ink); }
 /* (la cresta y el penacho del dibujo; los que no se tienen, en silueta de tinta) */
-.duck-pic .c { left: 23px; top: -2px; width: 4px; height: 4px; background: var(--w); border-width: 1px; }
+/* Lo de su bioma: bufanda (nieve), cuernos (picos), cresta de fuego (lava), orejas (desierto),
+   flor (pradera) y flotador (playa) */
+.duck-pic .a { border-width: 1px; }
+.duck-pic .a.snow { left: 18px; top: 13px; width: 12px; height: 3px; background: var(--a); }
+.duck-pic .a.peaks { left: 20px; top: -2px; width: 3px; height: 4px; background: #e0d4b8; box-shadow: 6px 0 0 -1px #e0d4b8; }
+.duck-pic .a.lava { left: 23px; top: -5px; width: 4px; height: 6px; background: #ffb02e; border-color: #e8502e; }
+.duck-pic .a.desert { left: 21px; top: -6px; width: 3px; height: 7px; background: var(--h); box-shadow: 6px 0 0 0 var(--h); }
+.duck-pic .a.flowers { left: 24px; top: -4px; width: 4px; height: 4px; background: #ffd23f; border: 2px solid var(--a); }
+.duck-pic .a.beach { left: 0; top: 18px; width: 28px; height: 4px; background: repeating-linear-gradient(90deg, #e8402e 0 5px, #f6f3ea 5px 10px); }
 .duck-pic .p { left: 0; top: 4px; width: 4px; height: 8px; background: #ffd23f; border-width: 1px; }
 .duck-cell.none { cursor: pointer; }
-.duck-cell.none .duck-pic i { background: #6a5a48; border-color: #4a3a2a; }
+.duck-cell.none .duck-pic i { background: #6a5a48; border-color: #4a3a2a; box-shadow: none; }
 
 
 /* ===================================================================================

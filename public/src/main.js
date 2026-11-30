@@ -24,7 +24,7 @@ import { Sniper } from './game/Sniper.js';
 import { DuckRide, RUN_IDLE, GHOST_HZ } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor } from './world/DuckPond.js';
 import { entityModel } from './game/Prologue.js';
-import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME } from './content/ducks.js';
+import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME, BIOMES } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
 import { Prologue } from './game/Prologue.js';
 import { Scope } from './ui/Scope.js';
@@ -1587,7 +1587,9 @@ function duckEvents(evs) {
 let duckSel = null;
 // (su dibujo: cuerpo, ala, cabeza, pico y, según la especie, cresta y penacho; los que no se tienen,
 // en silueta)
-const duckPic = (d) => `<span class="duck-pic" style="--b:${hex(d.body)};--h:${hex(d.head)};--k:${hex(d.beak)};--w:${hex(d.wing)}"><i class="b"></i><i class="w"></i><i class="h"></i><i class="k"></i>${d.crest ? '<i class="c"></i>' : ''}${d.plume ? '<i class="p"></i>' : ''}</span>`;
+// (con lo que distingue a su bioma: bufanda, cuernos, cresta de fuego, orejas, flor o flotador; y
+// los míticos, su penacho)
+const duckPic = (d) => `<span class="duck-pic" style="--b:${hex(d.body)};--h:${hex(d.head)};--k:${hex(d.beak)};--w:${hex(d.wing)};--a:${hex(d.acc)}"><i class="b"></i><i class="w"></i><i class="h"></i><i class="k"></i><i class="a ${BIOMES[d.biome].id}"></i>${d.glow ? '<i class="p"></i>' : ''}</span>`;
 // Cómo vuela, en barras (contra el mejor de los 100 en cada cosa)
 const STAT_MAX = { speed: Math.max(...DUCKS.map((d) => d.speed)), turn: Math.max(...DUCKS.map((d) => d.turn)), climb: Math.max(...DUCKS.map((d) => d.climb)) };
 const duckStats = (d) => `<div class="duck-stats">${[['speed', L('SPEED', 'VELOCIDAD')], ['turn', L('TURN', 'GIRO')], ['climb', L('CLIMB', 'SUBIDA')]].map(([k, n]) => `<span>${n}</span><i style="--v:${Math.round((d[k] / STAT_MAX[k]) * 100)}%"></i>`).join('')}</div>`;
@@ -1599,13 +1601,13 @@ function renderDuckBook() {
     let html;
     if (d && C[d.id]) {
         const fav = D.fav.includes(d.id);
-        html = `${duckPic(d)}<div><b style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.name}</b><br>${d.rarity.name} · ${sizeName(d.size)} · x${C[d.id]}${duckStats(d)}</div>`
+        html = `${duckPic(d)}<div><b style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.name}</b><br>${d.rarity.name} · ${BIOMES[d.biome].name} · ${sizeName(d.size)} · x${C[d.id]}${duckStats(d)}</div>`
             + `<div class="duck-acts"><button class="btn duck-fav${fav ? ' on' : ''}" id="duck-fav">${fav ? L('IN THE POND', 'EN EL ESTANQUE') : L('TO THE POND', 'AL ESTANQUE')}</button>`
             + (ride.mode ? `<button class="btn" id="duck-mount">${L('RIDE', 'MONTAR')}</button>` : '') + '</div>';
     } else if (d) {
         // (uno que falta: su especie, su rareza y lo raro que es que salga)
         const chance = (RARITY[d.tier].w / RARITY.reduce((a, r) => a + r.w, 0) / TIER_DUCKS[d.tier].length) * 100;
-        html = `${duckPic(d)}<div><b>#${d.n + 1} · ???</b><br>${KIND_NAME(d)} · <span style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.rarity.name}</span><br>${L('CHANCE PER DUCK', 'PROBABILIDAD POR PATO')} ~${chance < 0.1 ? chance.toFixed(2) : chance.toFixed(1)}%${d.rarity.hp > 1 ? `<br>${L(`NEEDS ${d.rarity.hp} LASSOS`, `HACEN FALTA ${d.rarity.hp} LAZOS`)}` : ''}</div>`;
+        html = `${duckPic(d)}<div><b>#${d.n + 1} · ???</b><br>${KIND_NAME(d)} · ${BIOMES[d.biome].name} · <span style="color:${d.rarity.color};text-shadow:1px 1px 0 #2a1a0e">${d.rarity.name}</span><br>${L('CHANCE PER DUCK', 'PROBABILIDAD POR PATO')} ~${chance < 0.1 ? chance.toFixed(2) : chance.toFixed(1)}%${d.rarity.hp > 1 ? `<br>${L(`NEEDS ${d.rarity.hp} LASSOS`, `HACEN FALTA ${d.rarity.hp} LAZOS`)}` : ''}</div>`;
     } else {
         // (la suerte garantizada: cuánto falta)
         html = `<div>${L('CATCH DUCKS WITH THE LASSO IN THE EAST MEADOW. PICK ONE TO RIDE IT.', 'ATRAPA PATOS CON EL LAZO EN EL PRADO DEL ESTE. ELIGE UNO PARA MONTARLO.')}<br>`

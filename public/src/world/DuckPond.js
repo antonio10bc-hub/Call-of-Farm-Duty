@@ -7,8 +7,8 @@ import { PAL } from '../content/palette.js';
 // granero con un segundo contorno de oro
 const RARITY_INK = [PAL.water, PAL.violet, PAL.gold, PAL.barn];
 const SPARKLE = [0, 1, 3, 5]; // (destellos por segundo de cada rareza)
-import { REGIONS, G, GN, cellX, cellZ, regionAt, groundAt, isWater, toXZ, VW } from './valley.js';
-import { CIRCUITS, RARITY, MEDALS, circuitPath, rollDuck } from '../content/ducks.js';
+import { REGIONS, G, GN, cellX, cellZ, cellIndex, regionAt, groundAt, isWater, toXZ, VW } from './valley.js';
+import { CIRCUITS, RARITY, MEDALS, BIOMES, TIER_DUCKS, circuitPath, rollDuck } from '../content/ducks.js';
 
 // El prado de los patos (la margen este, la parcela de PRONTO), en coordenadas del mundo.
 // Hasta la bomba es un terreno abandonado; después, un prado idílico: estanques, hierba verde con
@@ -17,6 +17,10 @@ import { CIRCUITS, RARITY, MEDALS, circuitPath, rollDuck } from '../content/duck
 // los aros de salida de los circuitos (de su color, orientados) y sus aros (unidos en orden por
 // una estela de puntos), el lazo y el pato que se monta.
 const K = VW / 150; // (la escala del boceto del valle)
+const mixHex = (a, b, k) => {
+    const c = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
+    return (c(16) << 16) | (c(8) << 8) | c(0);
+};
 const WHITE = 0xf6f3ea, ORANGE = 0xf08a1e, INK = 0x2a1a0e, GOLD = 0xffd23f;
 const FLOCK = { body: WHITE, head: WHITE, wing: 0xd8d4c8, beak: ORANGE, size: 1 };
 const MAX = 12; // patos de especie en el prado a la vez (y, por rareza, su cap)
@@ -38,6 +42,28 @@ const nearest = (x, z, ok = () => true) => CELLS.filter((k) => ok(cellX(k), cell
 const k0 = nearest(CX, CZ);
 export const POND_AT = { x: cellX(k0), z: cellZ(k0) }; // (el centro del prado)
 
+// ---------- Los biomas: el prado partido en zonas de clima (como en un juego de bichos) ----------
+// Cada celda, del bioma de la semilla más cercana (en el boceto de pantalla, u y v; en el orden de
+// BIOMES): nieve y picos al fondo (junto a la montaña), luego lava, desierto, pradera de flores y,
+// delante, junto al río, la playa. Las fronteras son bruscas: el prado no da para más
+const BIO_SEEDS = { snow: [164, 118], peaks: [200, 120], lava: [194, 145], desert: [192, 164], flowers: [190, 182], beach: [192, 196] };
+const BIO = new Int8Array(GN * GN).fill(-1);
+for (const k of CELLS) {
+    let bd = 1e9;
+    for (const B of BIOMES) {
+        const [u, v] = BIO_SEEDS[B.id], d = (G.u[k] - u) ** 2 + (G.v[k] - v) ** 2;
+        if (d < bd) { bd = d; BIO[k] = B.i; }
+    }
+}
+// El bioma en un punto del mundo (índice en BIOMES, o -1: fuera del prado)
+export const biomeAt = (x, z) => {
+    const k = cellIndex(x, z);
+    return k < 0 ? -1 : BIO[k];
+};
+const BX = Object.fromEntries(BIOMES.map((b) => [b.id, b.i])); // (BX.snow, BX.lava...: su índice)
+const BCELLS = BIOMES.map((b) => CELLS.filter((k) => BIO[k] === b.i));
+const BCENTER = BCELLS.map((ks) => ({ x: ks.reduce((s, k) => s + cellX(k), 0) / ks.length, z: ks.reduce((s, k) => s + cellZ(k), 0) / ks.length }));
+
 // ---------- El prado limpio: dónde va cada cosa (siempre igual: con su semilla) ----------
 const seeded = (a) => () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -45,48 +71,92 @@ const seeded = (a) => () => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+// Por bioma: su estanque (agua, hielo, oasis, laguna, lava...), una cueva (iglú, cueva, volcán,
+// pirámide, tronco hueco o cabaña), árboles en los que posarse (pinos nevados, agujas de roca,
+// árboles quemados, cactus, árboles en flor o palmeras), matas en las que esconderse (ventisqueros,
+// pedruscos, montones de ceniza, matojos secos, matas de flores o hierba de duna) y adornos. La
+// pradera de flores, además, el estanque grande (el de exhibición: MEADOW.ponds[0])
 export const MEADOW = (() => {
-    const rnd = seeded(4242), pick = () => CELLS[(rnd() * CELLS.length) | 0];
+    const rnd = seeded(4242);
     const all = [], far = (x, z, m) => all.every((o) => Math.hypot(o.x - x, o.z - z) > o.room + m);
-    const ring = (x, z, r) => Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 0.52) * r, z + Math.sin(i * 0.52) * r]).every(([a, b]) => inZone(a, b));
-    // n cosas, a room de lo ya puesto (y lo suyo: room), donde ok(x, z)
-    const place = (n, room, ok, make) => {
-        const out = [];
-        for (let tries = 0; out.length < n && tries < 4000; tries++) {
-            const k = pick(), x = cellX(k) + (rnd() - 0.5) * 1.6, z = cellZ(k) + (rnd() - 0.5) * 1.6;
+    const inB = (b) => (x, z) => inZone(x, z) && biomeAt(x, z) === b;
+    const ring = (b, x, z, r) => Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 0.52) * r, z + Math.sin(i * 0.52) * r]).every(([a, c]) => inB(b)(a, c));
+    // n cosas del bioma b, a room de lo ya puesto (y lo suyo: room), donde ok(x, z)
+    const place = (b, n, room, ok, make) => {
+        const out = [], ks = BCELLS[b];
+        for (let tries = 0; out.length < n && tries < 3000; tries++) {
+            const k = ks[(rnd() * ks.length) | 0], x = cellX(k) + (rnd() - 0.5) * 1.6, z = cellZ(k) + (rnd() - 0.5) * 1.6;
             if (!ok(x, z) || !far(x, z, room)) continue;
-            const o = { x, z, ...make(x, z) };
+            const o = { x, z, b, ...make(x, z) };
             o.room = o.room ?? room;
             out.push(o);
             all.push(o);
         }
         return out;
     };
-    // Estanques (de mayor a menor), lejos del borde
-    const ponds = [6, 4.6, 3.6].flatMap((r) => place(1, r + 8, (x, z) => ring(x, z, r + 3), () => ({ r, room: r + 2.5 })));
-    // Cuevas: contra el borde (algún lado, a 7 de distancia, ya no es prado), mirando hacia dentro
-    const edge = (x, z) => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => !inZone(x + Math.cos(i * 0.785) * 7, z + Math.sin(i * 0.785) * 7)) && ring(x, z, 3);
-    const caves = place(3, 16, edge, (x, z) => ({ ry: Math.atan2(CX - x, CZ - z), room: 4 }));
-    const trees = place(9, 4.5, (x, z) => ring(x, z, 2.5), () => ({ s: 0.9 + rnd() * 0.35, room: 2.6 }));
-    const bushes = place(18, 2.4, (x, z) => ring(x, z, 1.5), () => ({ s: 1.2 + rnd() * 0.6, berry: [0xe8402e, 0x4a6ae0, 0xffffff][(rnd() * 3) | 0], room: 1.4 }));
+    // Un estanque de radio r (si no cabe, uno más pequeño)
+    const pond = (b, r, min = 2.2) => {
+        for (; r >= min; r -= 0.4) {
+            const p = place(b, 1, 3, (x, z) => ring(b, x, z, r + 2.2), () => ({ r, room: r + 2 }));
+            if (p.length) return p[0];
+        }
+        return null;
+    };
+    const show = pond(BX.flowers, 5);
+    const ponds = [show, ...BIOMES.map((bi) => pond(bi.i, bi.id === 'beach' ? 4.2 : 3.2))].filter(Boolean);
+    const caves = [], trees = [], bushes = [], deco = [];
+    for (const bi of BIOMES) {
+        const b = bi.i, C = BCENTER[b];
+        caves.push(...place(b, 1, 3, (x, z) => ring(b, x, z, 3.2), (x, z) => ({ ry: Math.atan2(C.x - x, C.z - z), room: 3.6 })));
+        trees.push(...place(b, 3, 2.6, (x, z) => ring(b, x, z, 2), () => ({ s: 0.85 + rnd() * 0.35, room: 2 })));
+        bushes.push(...place(b, 4, 1.8, (x, z) => ring(b, x, z, 1.3), () => ({ s: 1 + rnd() * 0.5, v: rnd(), room: 1.2 })));
+        deco.push(...place(b, 7, 1.4, (x, z) => ring(b, x, z, 1), () => ({ s: 0.7 + rnd() * 0.6, v: rnd(), k: (rnd() * 3) | 0, room: 0.9 })));
+    }
     const ke = nearest(CX, CZ, (x, z) => far(x, z, 2.5));
-    return { ponds, caves, trees, bushes, all, entry: { x: cellX(ke), z: cellZ(ke) } };
+    return { ponds, caves, trees, bushes, deco, all, entry: { x: cellX(ke), z: cellZ(ke) } };
 })();
 export const inWater = (x, z) => MEADOW.ponds.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
 // Se puede pisar: el prado, sin el agua de sus estanques
 export const inPond = (x, z) => inZone(x, z) && !inWater(x, z);
+
+// El suelo de cada bioma (a manchas grandes, como la hierba del valle) y el de sus estanques:
+// agua y orilla
+const GROUND = {
+    snow: [0xf2f5fa, 0xe4ebf4, 0xd6e0ee, 0xfbfcff],
+    peaks: [0x9a948a, 0x8a857c, 0xa8a398, 0x7c776f],
+    lava: [0x3a3034, 0x2e282c, 0x463a3a, 0x342a2c],
+    desert: [0xe8c47e, 0xdeb46c, 0xf0d292, 0xd4a862],
+    flowers: [0x6cc04a, 0x78cc52, 0x62b444, 0x86d45a],
+    beach: [0xf4e2b0, 0xecd69c, 0xf8eccc, 0xe8d090],
+};
+const POOL = {
+    snow: { w: [0x5aa8d8, 0x6ab8e4], rim: [0xd8eef8, 0xc4e2f4] },
+    peaks: { w: [0x2e6a9a, 0x3a78a8], rim: [0x6a665e, 0x7a766e] },
+    lava: { w: [0xf08a1e, 0xffa02e], rim: [0x6a2a1e, 0x1e1a1e] },
+    desert: { w: [0x2ec4b0, 0x3ad0c0], rim: [0x8ab84a, 0x9ac85a] },
+    flowers: { w: [0x3a9ad8, 0x4aa8e0], rim: [0x4f9e3c, 0x5aae3c] },
+    beach: { w: [0x2ec4d0, 0x4ad8e0], rim: [0xf6f3ea, 0xe4f4f6] },
+};
 // El color del suelo limpio (o null: fuera del prado)
-const GRASS = [0x6cc04a, 0x78cc52, 0x62b444, 0x86d45a], WATER = [0x3a9ad8, 0x4aa8e0], SAND = [0xe8d49a, 0xf0dca8];
 export function lushColor(x, z) {
     if (regionAt(x, z) !== SE) return null;
-    const c = Math.floor(x), r = Math.floor(z);
+    const id = BIOMES[Math.max(0, biomeAt(x, z))].id, c = Math.floor(x), r = Math.floor(z), h = ((c * 7 + r * 3) % 3) * 0.4;
     for (const p of MEADOW.ponds) {
-        const d = Math.hypot(x - p.x, z - p.z);
-        if (d < p.r) return WATER[(c + r) & 1];
-        if (d < p.r + 1.6) return SAND[(c + r) & 1];
+        const d = Math.hypot(x - p.x, z - p.z), P = POOL[BIOMES[p.b].id];
+        if (d < p.r) {
+            if (P === POOL.lava && Math.sin(x * 1.7 + z) + Math.sin(z * 1.3 - x * 0.5) > 1.3) return 0xffd23f; // (la lava, con vetas más claras)
+            if (P === POOL.beach && d < p.r * 0.5) return 0x1ea8c8; // (la laguna, más honda en medio)
+            return P.w[(c + r) & 1];
+        }
+        if (d < p.r + 1.6) return P.rim[(c + r) & 1];
+        if (P === POOL.beach && d < p.r + 2.6) return 0xe8d4a0; // (la arena mojada)
     }
-    const n = Math.sin(x * 0.21) + Math.sin(z * 0.17 + x * 0.05) + ((c * 7 + r * 3) % 3) * 0.4;
-    return GRASS[Math.abs(Math.floor(n * 1.3)) % GRASS.length];
+    const G4 = GROUND[id];
+    if (id === 'desert') return G4[Math.abs(Math.floor(Math.sin(x * 0.45 + Math.sin(z * 0.2) * 1.5) * 2 + h)) % 4]; // (rizos de duna)
+    if (id === 'lava' && Math.abs(Math.sin(x * 0.16 + Math.sin(z * 0.19) * 2.4)) < 0.16) return (c + r) & 1 ? 0xe8502e : 0xff7a2e; // (grietas al rojo)
+    if (id === 'peaks' && Math.sin(x * 0.4) + Math.sin(z * 0.37 + x * 0.1) > 1.5) return 0x7a9a4a; // (musgo)
+    const n = Math.sin(x * 0.21) + Math.sin(z * 0.17 + x * 0.05) + h;
+    return G4[Math.abs(Math.floor(n * 1.3)) % 4];
 }
 
 // Los aros de un circuito en el mundo: { x, y, z } (por encima del suelo de alrededor)
@@ -210,9 +280,6 @@ export class DuckPond extends VoxelModel {
         this.part(head, 0.26, 0.26, 0.24, def.head, 0, 0, 0);
         this.part(head, 0.16, 0.07, 0.12, def.beak, 0.19, -0.02, 0, false);
         for (const z of [-1, 1]) this.part(head, 0.04, 0.05, 0.03, INK, 0.07, 0.05, z * 0.12, false);
-        if (def.ring) this.part(body, 0.2, 0.05, 0.27, WHITE, 0.26, 0.27, 0, false);
-        if (def.crest) for (let i = 0; i < 3; i++) this.part(head, 0.06, 0.1 + i * 0.04, 0.06, def.wing, -0.02 - i * 0.06, 0.16 + i * 0.02, 0, false);
-        if (def.plume) for (const [z, h] of [[-0.06, 0.3], [0, 0.4], [0.06, 0.3]]) this.part(body, 0.06, h, 0.05, GOLD, -0.44, 0.3 + h / 2, z, false);
         body.add(head);
         const wings = [-1, 1].map((side) => {
             const w = new THREE.Group();
@@ -221,6 +288,7 @@ export class DuckPond extends VoxelModel {
             body.add(w);
             return { w, side };
         });
+        for (const p of def.parts || []) this.dress(p, def, body, head, wings);
         if (def.glow) {
             const aura = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.65), this.glowMat(GOLD, 0.22));
             aura.position.set(0, 0.25, 0);
@@ -229,6 +297,143 @@ export class DuckPond extends VoxelModel {
         g.scale.setScalar(s);
         if (Settings.art && Settings.artRarity && RARITY_INK[def.tier] !== undefined) this.rarityInk(g, def.tier); // (los de la cinemática no tienen rareza)
         return { g, body, head, wings };
+    }
+
+    // Lo que lleva cada especie de su bioma (en las medidas del pato: cuerpo de 0,62 × 0,32 × 0,4,
+    // cabeza de 0,26 a (0,26, 0,42); mira hacia +x). Lo que brilla (lava, hielo, runas, alas de
+    // hada) va sin contorno y con material que no se apaga de noche
+    dress(p, def, body, head, wings) {
+        const P = (g, w, h, d, c, x, y, z, o = true) => this.part(g, w, h, d, c, x, y, z, o);
+        const acc = def.acc, dark = mixHex(def.body, INK, 0.35), side = [-1, 1];
+        switch (p) {
+            case 'scarf': // (bufanda: la vuelta al cuello y la punta colgando)
+                P(body, 0.24, 0.08, 0.31, acc, 0.24, 0.3, 0);
+                P(body, 0.07, 0.2, 0.06, acc, 0.16, 0.2, 0.18);
+                P(body, 0.07, 0.04, 0.065, WHITE, 0.16, 0.12, 0.18, false);
+                break;
+            case 'ruff': // (pechera de plumón y mejillas)
+                P(body, 0.14, 0.18, 0.34, WHITE, 0.3, 0.12, 0);
+                for (const z of side) P(head, 0.1, 0.08, 0.04, WHITE, 0.02, -0.07, z * 0.13, false);
+                break;
+            case 'ice': // (cresta de cristales de hielo)
+                [[0, 0.24, 0.07], [-0.07, 0.2, 0.06], [0.05, 0.15, 0.05]].forEach(([x, h, w], i) => {
+                    const m = P(head, w, h, w, this.glowMat(acc, 0.9), x - 0.02, 0.13 + h / 2, (i - 1) * 0.05, false);
+                    m.rotation.z = (i - 1) * -0.3;
+                });
+                break;
+            case 'fur': // (el yeti: mechones de pelo por todo el cuerpo)
+                for (const z of side) for (const x of [-0.2, 0, 0.2]) P(body, 0.14, 0.12, 0.05, mixHex(def.body, 0xffffff, 0.3), x, 0.08 + Math.abs(x) * 0.2, z * 0.22, false);
+                for (const x of [-0.18, 0.02]) P(body, 0.16, 0.06, 0.3, mixHex(def.body, 0x9fd4ff, 0.25), x, 0.31, 0, false);
+                P(head, 0.3, 0.08, 0.28, mixHex(def.body, 0xffffff, 0.3), -0.01, 0.15, 0);
+                break;
+            case 'plates': // (placas de roca en el lomo, más oscuras)
+                for (const [x, w] of [[-0.18, 0.16], [0, 0.18], [0.16, 0.12]]) P(body, w, 0.07, 0.32, dark, x, 0.31, 0);
+                break;
+            case 'horns': // (cuernos de cabra montés, hacia atrás)
+                for (const z of side) {
+                    P(head, 0.06, 0.12, 0.06, acc, -0.02, 0.18, z * 0.09);
+                    P(head, 0.12, 0.06, 0.06, acc, -0.1, 0.24, z * 0.1);
+                    P(head, 0.05, 0.08, 0.05, acc, -0.16, 0.19, z * 0.1, false);
+                }
+                break;
+            case 'moss': // (musgo en el lomo, con una florecilla)
+                P(body, 0.24, 0.05, 0.22, 0x6a9a3a, -0.06, 0.37, 0, false);
+                P(body, 0.05, 0.05, 0.05, 0xffd23f, -0.02, 0.41, 0.04, false);
+                break;
+            case 'golem': // (el gólem: rocas en los hombros y runas que brillan)
+                for (const z of side) P(body, 0.22, 0.2, 0.16, dark, 0.04, 0.28, z * 0.22);
+                P(body, 0.5, 0.035, 0.41, this.glowMat(acc, 0.9), -0.02, 0.06, 0, false);
+                P(body, 0.035, 0.2, 0.41, this.glowMat(acc, 0.9), -0.12, 0.14, 0, false);
+                for (const z of side) P(head, 0.045, 0.05, 0.03, this.glowMat(acc, 1), 0.075, 0.05, z * 0.125, false);
+                break;
+            case 'cracks': // (grietas al rojo por el cuerpo y las alas)
+                P(body, 0.035, 0.26, 0.41, this.glowMat(acc, 0.95), 0.12, 0.12, 0, false);
+                P(body, 0.035, 0.18, 0.41, this.glowMat(acc, 0.95), -0.14, 0.1, 0, false);
+                P(body, 0.4, 0.035, 0.41, this.glowMat(acc, 0.95), -0.02, 0.02, 0, false);
+                for (const { w, side: z } of wings) P(w, 0.3, 0.02, 0.03, this.glowMat(acc, 0.95), -0.04, 0.045, z * 0.18, false);
+                break;
+            case 'flame': // (cresta de fuego: naranja abajo, amarilla arriba)
+                P(head, 0.1, 0.14, 0.08, this.glowMat(0xff7a2e, 0.95), -0.03, 0.2, 0, false);
+                P(head, 0.07, 0.12, 0.06, this.glowMat(0xffb02e, 0.95), -0.06, 0.3, 0, false);
+                P(head, 0.04, 0.08, 0.04, this.glowMat(0xffe07a, 0.95), -0.04, 0.38, 0, false);
+                break;
+            case 'embers': // (brasas que flotan sobre el lomo)
+                for (const [x, y, z] of [[-0.2, 0.46, 0.08], [0.04, 0.52, -0.06], [-0.08, 0.6, 0]]) P(body, 0.05, 0.05, 0.05, this.glowMat(acc, 0.9), x, y, z, false);
+                break;
+            case 'phoenix': // (el fénix: cola de llamas y puntas de las alas de oro)
+                for (const [z, h, c] of [[-0.07, 0.32, 0xff7a2e], [0, 0.46, 0xffb02e], [0.07, 0.32, 0xff7a2e]]) P(body, 0.08, h, 0.06, this.glowMat(c, 0.95), -0.44, 0.24 + h / 2, z, false);
+                for (const { w, side: z } of wings) P(w, 0.14, 0.09, 0.27, this.glowMat(acc, 0.95), -0.24, 0, z * 0.13, false);
+                break;
+            case 'spots': // (manchas de camuflaje de arena)
+                for (const [x, y] of [[-0.18, 0.18], [0.02, 0.06], [0.16, 0.2], [-0.06, 0.24]]) P(body, 0.08, 0.06, 0.405, dark, x, y, 0, false);
+                break;
+            case 'ears': // (orejas grandes de fénec, con lo de dentro rosa)
+                for (const z of side) {
+                    P(head, 0.06, 0.24, 0.1, def.head, -0.04, 0.24, z * 0.08);
+                    P(head, 0.02, 0.16, 0.06, acc, -0.005, 0.24, z * 0.08, false);
+                }
+                break;
+            case 'shades': // (gafas de sol)
+                P(head, 0.08, 0.07, 0.275, INK, 0.08, 0.05, 0, false);
+                for (const z of side) P(head, 0.03, 0.02, 0.02, WHITE, 0.1, 0.07, z * 0.139, false);
+                break;
+            case 'nemes': // (la esfinge: tocado a rayas de oro y azul)
+                P(head, 0.3, 0.08, 0.3, GOLD, -0.02, 0.14, 0);
+                for (const z of side) {
+                    P(head, 0.14, 0.28, 0.04, GOLD, -0.04, -0.06, z * 0.15);
+                    for (const y of [0.02, -0.1]) P(head, 0.145, 0.04, 0.045, acc, -0.04, y, z * 0.15, false);
+                }
+                P(head, 0.04, 0.1, 0.04, acc, 0.12, 0.2, 0, false);
+                break;
+            case 'flower': { // (una flor en la cabeza: pétalos y su botón)
+                const c = def.parts.includes('fairy') ? 0xffffff : mixHex(acc, 0xffffff, 0.2);
+                for (const [x, z] of [[0.06, 0], [-0.06, 0], [0, 0.06], [0, -0.06]]) P(head, 0.07, 0.04, 0.07, c, x - 0.02, 0.15, z + 0.05, false);
+                P(head, 0.06, 0.06, 0.06, 0xffd23f, -0.02, 0.17, 0.05, false);
+                break;
+            }
+            case 'leaves': // (corona de hojas)
+                for (const z of [-0.1, 0, 0.1]) P(head, 0.1, 0.04, 0.06, 0x5aae3c, -0.08, 0.15, z, false);
+                for (const z of side) P(body, 0.22, 0.04, 0.08, 0x4f9e3c, -0.24, 0.3, z * 0.1, false);
+                break;
+            case 'bee': // (rayas de abejorro y antenas)
+                for (const x of [-0.16, 0.06]) P(body, 0.08, 0.33, 0.41, acc, x, 0.12, 0, false);
+                for (const z of side) {
+                    P(head, 0.03, 0.14, 0.03, acc, 0.02, 0.2, z * 0.06, false);
+                    P(head, 0.05, 0.05, 0.05, acc, 0.03, 0.28, z * 0.06, false);
+                }
+                break;
+            case 'fairy': // (alas de mariposa que brillan: baten con las suyas)
+                for (const { w, side: z } of wings) {
+                    P(w, 0.3, 0.02, 0.36, this.glowMat(acc, 0.55), -0.08, 0.04, z * 0.36, false);
+                    P(w, 0.18, 0.02, 0.22, this.glowMat(0xc8a0f0, 0.55), -0.28, 0.04, z * 0.26, false);
+                }
+                break;
+            case 'float': { // (flotador a rayas, por la cintura)
+                const c = mixHex(def.acc, 0xc8402e, 0.6);
+                for (let i = 0; i < 10; i++) {
+                    const a = (i / 10) * Math.PI * 2;
+                    P(body, 0.16, 0.12, 0.16, i % 2 ? WHITE : c, Math.cos(a) * 0.38, 0.04, Math.sin(a) * 0.3, false);
+                }
+                break;
+            }
+            case 'coconut': // (medio coco por sombrero)
+                P(head, 0.3, 0.1, 0.3, 0x6a4524, -0.01, 0.17, 0);
+                P(head, 0.31, 0.03, 0.31, 0xfff3d6, -0.01, 0.11, 0, false);
+                P(head, 0.05, 0.12, 0.05, 0x4fae4a, -0.01, 0.28, 0, false);
+                break;
+            case 'coral': // (ramas de coral)
+                for (const [x, z, h] of [[0, 0, 0.26], [-0.08, 0.06, 0.18], [-0.06, -0.07, 0.2]]) {
+                    P(head, 0.05, h, 0.05, acc, x - 0.02, 0.13 + h / 2, z, false);
+                    P(head, 0.08, 0.04, 0.04, acc, x + 0.01, 0.13 + h * 0.7, z, false);
+                }
+                break;
+            case 'fin': // (el tiburón: la aleta en el lomo y la de la cola)
+                P(body, 0.22, 0.2, 0.06, acc, -0.06, 0.4, 0);
+                P(body, 0.12, 0.14, 0.06, acc, -0.12, 0.56, 0);
+                P(body, 0.06, 0.1, 0.06, acc, -0.16, 0.66, 0, false);
+                P(body, 0.08, 0.2, 0.05, acc, -0.46, 0.34, 0);
+                break;
+        }
     }
 
     // El contorno, del color de su rareza (cambia el color, no el grosor); el mítico, además, con un
@@ -429,67 +634,238 @@ export class DuckPond extends VoxelModel {
         }
     }
 
-    // ---------- El prado limpio ----------
+    // ---------- El prado limpio: cada bioma con su decorado ----------
     buildMeadow() {
         if (this.meadow) return;
-        const M = (this.meadow = new THREE.Group()), P = (...a) => this.part(M, ...a);
-        const at = (x, z) => groundAt(x, z);
-        // Árboles grandes de copa ancha, con flores (en su copa se posan patos)
-        for (const t of MEADOW.trees) {
-            const s = t.s, y = at(t.x, t.z), gT = new THREE.Group();
-            gT.position.set(t.x, y, t.z);
-            gT.rotation.y = t.x;
-            this.part(gT, 0.7 * s, 3.2 * s, 0.7 * s, 0x7a4f2a, 0, 1.6 * s, 0);
-            this.part(gT, 4.2 * s, 1.8 * s, 4.2 * s, 0x4fae4a, 0, 3.8 * s, 0);
-            this.part(gT, 3.2 * s, 1.4 * s, 3.2 * s, 0x5cbc52, 0.2 * s, 5.2 * s, -0.2 * s);
-            this.part(gT, 1.8 * s, 0.9 * s, 1.8 * s, 0x6cc85a, 0, 6.2 * s, 0);
-            for (let i = 0; i < 6; i++) this.part(gT, 0.3, 0.3, 0.3, i % 2 ? 0xff9ac0 : 0xffffff, Math.cos(i) * 2 * s, 4.75 * s, Math.sin(i) * 2 * s, false);
-            M.add(gT);
-            t.top = y + 6.65 * s;
-        }
-        // Matas redondas con bayas (de ellas asoma la cabeza de un pato escondido)
-        for (const b of MEADOW.bushes) {
-            const s = b.s, y = at(b.x, b.z);
-            P(1.6 * s, 1.1 * s, 1.4 * s, 0x3d8a34, b.x, y + 0.55 * s, b.z);
-            P(1.1 * s, 0.7 * s, 1.2 * s, 0x4f9e3c, b.x + 0.3 * s, y + 1.2 * s, b.z - 0.1 * s);
-            for (let i = 0; i < 4; i++) P(0.16, 0.16, 0.16, b.berry, b.x + Math.cos(i * 1.6) * 0.8 * s, y + 0.8 * s, b.z + Math.sin(i * 1.6) * 0.72 * s, false);
-            b.top = y + 1.1 * s;
-        }
-        // Cuevas: un montón de roca con su boca oscura (los patos se asoman a ella)
-        for (const c of MEADOW.caves) {
+        const M = (this.meadow = new THREE.Group());
+        const at = (x, z) => groundAt(x, z), id = (o) => BIOMES[o.b].id;
+        const grp = (x, z, ry = 0) => {
             const g = new THREE.Group();
-            g.position.set(c.x, at(c.x, c.z), c.z);
-            g.rotation.y = c.ry;
-            this.part(g, 5.4, 2.6, 4.2, 0x9a948a, 0, 1.3, -0.6);
-            this.part(g, 4, 1.8, 3.4, 0xa8a49c, 0.3, 3.4, -0.8);
-            this.part(g, 2.2, 1.2, 2.2, 0xb8b2a8, -0.2, 4.8, -0.9);
-            this.part(g, 1.6, 0.6, 1.4, 0x7a9a4a, 1.2, 4.4, -1.4); // (musgo)
-            this.part(g, 2, 1.8, 0.3, 0x1a120a, 0, 0.9, 1.46, false); // (la boca)
+            g.position.set(x, at(x, z), z);
+            g.rotation.y = ry;
             M.add(g);
+            return g;
+        };
+        const glow = (c, o = 0.95) => this.glowMat(c, o);
+        // Árboles (en su copa se posan patos): top, la altura de la copa
+        for (const t of MEADOW.trees) {
+            const s = t.s, g = grp(t.x, t.z, t.x), P = (...a) => this.part(g, ...a);
+            switch (id(t)) {
+                case 'snow': // (pino nevado)
+                    P(0.6 * s, 1.4 * s, 0.6 * s, 0x6a4524, 0, 0.7 * s, 0);
+                    [[3.2, 1.6], [2.4, 2.9], [1.5, 4.1]].forEach(([w, y]) => {
+                        P(w * s, 1.2 * s, w * s, 0x2e6a3a, 0, y * s, 0);
+                        P(w * 0.8 * s, 0.35 * s, w * 0.8 * s, 0xf6f8fc, 0, (y + 0.7) * s, 0);
+                    });
+                    t.top = g.position.y + 4.95 * s;
+                    break;
+                case 'peaks': // (pico de roca alto, a escalones, con nieve en la punta)
+                    [[3, 2.4, 0x7c776f, 0, 0], [2.4, 2.4, 0x8a857c, 0.2, -0.1], [1.8, 2.2, 0x9a948a, 0.1, 0.1], [1.2, 1.8, 0xa8a398, 0.25, 0]].reduce((y, [w, h, col, x, z]) => (P(w * s, h * s, w * s, col, x * s, (y + h / 2) * s, z * s), y + h), 0);
+                    P(1.25 * s, 0.5 * s, 1.25 * s, 0xf2f5fa, 0.25 * s, 8.8 * s, 0);
+                    P(0.7 * s, 0.5 * s, 0.7 * s, 0xf6f8fc, 0.25 * s, 9.3 * s, 0);
+                    P(1.2 * s, 0.3 * s, 0.8 * s, 0x7a9a4a, -0.9 * s, 2.5 * s, 0.6 * s, false);
+                    t.top = g.position.y + 9.55 * s;
+                    break;
+                case 'lava': // (árbol quemado, con brasas en las ramas)
+                    P(0.6 * s, 3.6 * s, 0.6 * s, 0x2a2226, 0, 1.8 * s, 0);
+                    P(1.8 * s, 0.4 * s, 0.4 * s, 0x2a2226, 0.6 * s, 3 * s, 0);
+                    P(0.4 * s, 1.2 * s, 0.4 * s, 0x2a2226, 1.3 * s, 3.6 * s, 0);
+                    P(0.4 * s, 0.4 * s, 1.6 * s, 0x2a2226, 0, 2.4 * s, -0.6 * s);
+                    for (const [x, y, z] of [[1.3, 4.25, 0], [0, 3.65, 0], [0, 2.4, -1.35]]) P(0.22, 0.22, 0.22, glow(0xff7a2e), x * s, y * s, z * s, false);
+                    t.top = g.position.y + 3.65 * s;
+                    break;
+                case 'desert': // (cactus de brazos)
+                    P(0.9 * s, 4 * s, 0.9 * s, 0x4a8a3a, 0, 2 * s, 0);
+                    P(1 * s, 0.6 * s, 0.6 * s, 0x4a8a3a, 0.9 * s, 1.8 * s, 0);
+                    P(0.6 * s, 1.4 * s, 0.6 * s, 0x4a8a3a, 1.2 * s, 2.6 * s, 0);
+                    P(0.6 * s, 0.6 * s, 0.9 * s, 0x4a8a3a, 0, 2.4 * s, -0.8 * s);
+                    P(0.6 * s, 1 * s, 0.6 * s, 0x4a8a3a, 0, 3 * s, -1.1 * s);
+                    P(0.3, 0.3, 0.3, 0xff9ac0, 1.2 * s, 3.4 * s, 0, false);
+                    t.top = g.position.y + 4 * s;
+                    break;
+                case 'beach': // (palmera inclinada, con cocos)
+                    for (let i = 0; i < 5; i++) P(0.55 * s, 1 * s, 0.55 * s, i % 2 ? 0x9a6a3a : 0x8a5a34, i * 0.28 * s, (0.5 + i) * s, 0);
+                    for (const [x, z] of [[1.8, 0], [-1, 0], [0.4, 1.6], [0.4, -1.6]]) P(Math.abs(x) > 0.5 ? 2.4 * s : 0.8 * s, 0.25 * s, Math.abs(z) > 0.5 ? 2.4 * s : 0.8 * s, 0x3d9a34, (1.12 + x * 0.6) * s, 5.1 * s, z * 0.6 * s);
+                    P(1.2 * s, 0.4 * s, 1.2 * s, 0x4fae4a, 1.12 * s, 5.3 * s, 0);
+                    for (const z of [-0.3, 0.3]) P(0.35, 0.35, 0.35, 0x6a4524, 1.12 * s, 4.7 * s, z * s, false);
+                    t.top = g.position.y + 5.5 * s;
+                    break;
+                default: // (la pradera: árbol en flor)
+                    P(0.7 * s, 3.2 * s, 0.7 * s, 0x7a4f2a, 0, 1.6 * s, 0);
+                    P(4 * s, 1.8 * s, 4 * s, 0xf6a8c8, 0, 3.8 * s, 0);
+                    P(3 * s, 1.4 * s, 3 * s, 0xffc0d8, 0.2 * s, 5.2 * s, -0.2 * s);
+                    P(1.7 * s, 0.9 * s, 1.7 * s, 0xffd8e8, 0, 6.2 * s, 0);
+                    for (let i = 0; i < 6; i++) P(0.3, 0.3, 0.3, i % 2 ? 0xffffff : 0xff7aa8, Math.cos(i) * 2 * s, 4.75 * s, Math.sin(i) * 2 * s, false);
+                    t.top = g.position.y + 6.65 * s;
+            }
+        }
+        // Matas (de ellas asoma la cabeza de un pato escondido): top, lo alto de la mata
+        for (const o of MEADOW.bushes) {
+            const s = o.s, g = grp(o.x, o.z, o.v * 6), P = (...a) => this.part(g, ...a);
+            switch (id(o)) {
+                case 'snow': // (ventisquero)
+                    P(1.8 * s, 0.8 * s, 1.5 * s, 0xf2f5fa, 0, 0.4 * s, 0);
+                    P(1.1 * s, 0.6 * s, 1.1 * s, 0xe0e8f2, 0.2 * s, 1 * s, 0);
+                    o.top = g.position.y + 1.1 * s;
+                    break;
+                case 'peaks': // (pedruscos)
+                    P(1.6 * s, 0.9 * s, 1.4 * s, 0x8a857c, 0, 0.45 * s, 0);
+                    P(1 * s, 0.7 * s, 0.9 * s, 0x9e988e, 0.3 * s, 1.1 * s, -0.1 * s);
+                    o.top = g.position.y + 1.1 * s;
+                    break;
+                case 'lava': // (montón de ceniza que humea por dentro)
+                    P(1.7 * s, 0.8 * s, 1.5 * s, 0x4a3c3c, 0, 0.4 * s, 0);
+                    P(1 * s, 0.6 * s, 1 * s, 0x5a4a4a, 0.2 * s, 1 * s, 0);
+                    P(0.3, 0.12, 0.6, glow(0xff7a2e), 0.86 * s, 0.4 * s, 0, false);
+                    o.top = g.position.y + 1.1 * s;
+                    break;
+                case 'desert': // (matojo seco)
+                    P(1.5 * s, 0.9 * s, 1.4 * s, 0xa0784a, 0, 0.45 * s, 0);
+                    P(1 * s, 0.6 * s, 1 * s, 0xb88a54, 0.2 * s, 1 * s, 0);
+                    for (let i = 0; i < 4; i++) P(0.08, 0.5 * s, 0.08, 0x7a5a34, Math.cos(i * 1.6) * 0.7 * s, 0.9 * s, Math.sin(i * 1.6) * 0.6 * s, false);
+                    o.top = g.position.y + 1.1 * s;
+                    break;
+                case 'beach': // (hierba de duna)
+                    P(1.5 * s, 0.7 * s, 1.4 * s, 0x9ab85a, 0, 0.35 * s, 0);
+                    for (let i = 0; i < 6; i++) P(0.1, (0.9 + (i % 3) * 0.3) * s, 0.1, i % 2 ? 0xb8c870 : 0x8aa84a, Math.cos(i) * 0.6 * s, 0.9 * s, Math.sin(i) * 0.5 * s, false);
+                    o.top = g.position.y + 1.1 * s;
+                    break;
+                default: { // (mata de flores)
+                    const c = [0xff7aa8, 0xffd23f, 0xc8a0f0, 0xffffff][(o.v * 4) | 0];
+                    P(1.6 * s, 1.1 * s, 1.4 * s, 0x3d8a34, 0, 0.55 * s, 0);
+                    P(1.1 * s, 0.7 * s, 1.2 * s, 0x4f9e3c, 0.3 * s, 1.2 * s, -0.1 * s);
+                    for (let i = 0; i < 6; i++) P(0.22, 0.22, 0.22, c, Math.cos(i * 1.1) * 0.8 * s, (0.7 + (i % 2) * 0.6) * s, Math.sin(i * 1.1) * 0.72 * s, false);
+                    o.top = g.position.y + 1.1 * s;
+                }
+            }
+        }
+        // Cuevas (los patos se asoman a su boca): iglú, cueva, volcán, pirámide, tronco hueco y
+        // cabaña de playa
+        for (const c of MEADOW.caves) {
+            const g = grp(c.x, c.z, c.ry), P = (...a) => this.part(g, ...a);
+            let mouth = 1.9;
+            switch (id(c)) {
+                case 'snow': // (iglú: cúpula a escalones y su túnel)
+                    [[4.4, 0.9], [3.8, 0.9], [3, 0.8], [1.8, 0.6]].reduce((y, [w, h]) => (P(w, h, w, 0xf2f5fa, 0, y + h / 2, -0.4), y + h), 0);
+                    P(1.6, 1.4, 1.6, 0xe4ebf4, 0, 0.7, 1.9);
+                    P(1, 1, 0.2, 0x1e2a3a, 0, 0.55, 2.72, false);
+                    mouth = 3;
+                    break;
+                case 'lava': // (volcán: cono de roca negra con lava arriba y su boca)
+                    [[5.4, 1.2, 0x34282a], [4.2, 1.2, 0x3a3034], [3, 1.2, 0x463a3a], [2.2, 0.8, 0x3a3034]].reduce((y, [w, h, col]) => (P(w, h, w, col, 0, y + h / 2, -0.6), y + h), 0);
+                    P(1.5, 0.2, 1.5, glow(0xff8a2e), 0, 4.42, -0.6, false);
+                    P(0.9, 0.22, 0.9, glow(0xffd23f), 0, 4.5, -0.6, false);
+                    P(0.4, 2.6, 0.24, glow(0xff7a2e), 1.2, 2.2, 1.55, false); // (un reguero de lava por la ladera)
+                    P(1.8, 1.6, 0.3, 0x1a120a, 0, 0.8, 2.12, false);
+                    c.crater = { x: c.x - Math.sin(c.ry) * 0.6, y: at(c.x, c.z) + 4.5, z: c.z - Math.cos(c.ry) * 0.6 };
+                    mouth = 2.5;
+                    break;
+                case 'desert': // (pirámide de arenisca con su puerta)
+                    [[5.6, 0xd8b070], [4.4, 0xe0bc7c], [3.2, 0xd8b070], [2, 0xe0bc7c], [0.9, 0xe8c888]].forEach(([w, col], i) => P(w, 0.95, w, col, 0, 0.475 + i * 0.95, -0.4));
+                    P(1.4, 1.7, 0.3, 0x1a120a, 0, 0.85, 2.42, false);
+                    P(1.8, 0.3, 0.4, 0xc8a060, 0, 1.85, 2.42);
+                    mouth = 2.7;
+                    break;
+                case 'flowers': // (tronco hueco tumbado, con setas y flores)
+                    P(4.6, 2.2, 2.2, 0x7a4f2a, 0, 1.1, -0.4);
+                    P(0.3, 1.7, 1.7, 0x1a120a, 2.31, 1.1, -0.4, false);
+                    P(4.2, 0.3, 1.8, 0x5aae3c, 0, 2.35, -0.4);
+                    for (const [x, col] of [[-1.2, 0xe8402e], [0.6, 0xffd23f]]) { P(0.16, 0.4, 0.16, 0xfff3d6, x, 2.7, -0.2, false); P(0.6, 0.25, 0.6, col, x, 3, -0.2); }
+                    g.rotation.y = c.ry - Math.PI / 2; // (la boca, en un extremo: mirando hacia dentro)
+                    mouth = 2.6;
+                    break;
+                case 'beach': // (cabaña de playa con tejado de paja)
+                    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.2], [1.6, 1.2]]) P(0.3, 2.6, 0.3, 0x9a6a3a, x, 1.3, z - 0.2);
+                    P(3.4, 2, 0.2, 0xd8b077, 0, 1, -1.8);
+                    for (const x of [-1.7, 1.7]) P(0.2, 2, 2.8, 0xd8b077, x, 1, -0.4);
+                    P(4.2, 0.5, 3.8, 0xe8c45a, 0, 2.85, -0.3);
+                    P(3, 0.5, 2.6, 0xd8b04a, 0, 3.3, -0.3);
+                    P(2.4, 0.1, 1.2, 0xf07a5a, 0, 0.06, 2.2, false); // (la toalla)
+                    mouth = 1.5;
+                    break;
+                default: // (picos: la cueva de siempre, de roca con musgo)
+                    P(5.4, 2.6, 4.2, 0x9a948a, 0, 1.3, -0.6);
+                    P(4, 1.8, 3.4, 0xa8a49c, 0.3, 3.4, -0.8);
+                    P(2.2, 1.2, 2.2, 0xb8b2a8, -0.2, 4.8, -0.9);
+                    P(1.6, 0.6, 1.4, 0x7a9a4a, 1.2, 4.4, -1.4);
+                    P(2, 1.8, 0.3, 0x1a120a, 0, 0.9, 1.46, false);
+            }
             const f = { x: Math.sin(c.ry), z: Math.cos(c.ry) };
-            c.mouth = { x: c.x + f.x * 1.9, z: c.z + f.z * 1.9, ry: Math.atan2(-f.z, f.x) };
+            c.mouth = { x: c.x + f.x * mouth, z: c.z + f.z * mouth, ry: Math.atan2(-f.z, f.x) };
         }
-        // Estanques: nenúfares (alguno con flor) y juncos en la orilla
+        // Estanques: lo de su bioma en el agua y en la orilla
+        this.lavaPools = [];
         for (const p of MEADOW.ponds) {
-            const y = at(p.x, p.z);
-            for (let i = 0; i < Math.round(p.r * 1.2); i++) {
-                const a = i * 2.4, d = p.r * (0.3 + ((i * 37) % 10) / 16);
-                P(0.7, 0.06, 0.7, 0x3a8a3a, p.x + Math.cos(a) * d, y + 0.02, p.z + Math.sin(a) * d, false);
-                if (i % 3 === 0) P(0.18, 0.12, 0.18, 0xff9ac0, p.x + Math.cos(a) * d, y + 0.1, p.z + Math.sin(a) * d, false);
-            }
-            for (let i = 0; i < 10; i++) {
-                const a = i * 0.9 + p.r, d = p.r + 0.3;
-                P(0.1, 0.9 + (i % 3) * 0.3, 0.1, 0x5a8a3a, p.x + Math.cos(a) * d, y + 0.5, p.z + Math.sin(a) * d, false);
-            }
+            const y = at(p.x, p.z), P = (...a) => this.part(M, ...a), b = id(p);
             p.y = y + 0.05;
+            const around = (n, d, fn) => { for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + p.r; fn(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, i); } };
+            if (b === 'snow') { // (placas de hielo flotando y carámbanos en la orilla)
+                around(4, p.r * 0.55, (x, z, i) => P(0.9 + (i % 2) * 0.5, 0.1, 0.8, 0xeaf6fc, x, y + 0.04, z));
+                around(6, p.r + 0.9, (x, z, i) => P(0.3, 0.6 + (i % 3) * 0.3, 0.3, 0xbfeaff, x, y + 0.3, z));
+            } else if (b === 'lava') { // (rocas de costra y burbujas que revientan)
+                around(7, p.r + 0.6, (x, z, i) => P(0.6 + (i % 3) * 0.2, 0.4, 0.6, 0x2a2226, x, y + 0.2, z));
+                this.lavaPools.push(p);
+            } else if (b === 'peaks') { // (piedras en la orilla)
+                around(6, p.r + 0.7, (x, z, i) => P(0.7 + (i % 2) * 0.4, 0.5 + (i % 3) * 0.2, 0.7, i % 2 ? 0x8a857c : 0x6a665e, x, y + 0.25, z));
+            } else if (b === 'desert') { // (el oasis: juncos y una palmera pequeña)
+                around(8, p.r + 0.4, (x, z, i) => P(0.1, 0.9 + (i % 3) * 0.3, 0.1, 0x5a8a3a, x, y + 0.5, z, false));
+            } else if (b === 'beach') { // (estrellas de mar, conchas y una sombrilla)
+                around(5, p.r + 1.4, (x, z, i) => (i % 2 ? P(0.3, 0.12, 0.3, 0xfff0e0, x, y + 0.06, z) : (P(0.6, 0.08, 0.16, 0xf07a5a, x, y + 0.04, z, false), P(0.16, 0.08, 0.6, 0xf07a5a, x, y + 0.04, z, false))));
+                const ux = p.x + Math.cos(p.r) * (p.r + 2.6), uz = p.z + Math.sin(p.r) * (p.r + 2.6);
+                P(0.14, 2.6, 0.14, 0xf6f3ea, ux, y + 1.3, uz);
+                [[2.6, 0xe8402e], [1.8, 0xf6f3ea], [1, 0xe8402e]].forEach(([w, col], i) => P(w, 0.22, w, col, ux, y + 2.5 + i * 0.2, uz));
+            } else { // (la pradera: nenúfares, alguno con flor, y juncos)
+                for (let i = 0; i < Math.round(p.r * 1.2); i++) {
+                    const a = i * 2.4, d = p.r * (0.3 + ((i * 37) % 10) / 16);
+                    P(0.7, 0.06, 0.7, 0x3a8a3a, p.x + Math.cos(a) * d, y + 0.02, p.z + Math.sin(a) * d, false);
+                    if (i % 3 === 0) P(0.18, 0.12, 0.18, 0xff9ac0, p.x + Math.cos(a) * d, y + 0.1, p.z + Math.sin(a) * d, false);
+                }
+                around(10, p.r + 0.3, (x, z, i) => P(0.1, 0.9 + (i % 3) * 0.3, 0.1, 0x5a8a3a, x, y + 0.5, z, false));
+            }
         }
-        // Flores (a manchas de un color) y matas de hierba: en dos mallas, muchas y baratas
+        // Adornos sueltos de cada bioma
+        for (const o of MEADOW.deco) {
+            const s = o.s, g = grp(o.x, o.z, o.v * 6), P = (...a) => this.part(g, ...a);
+            switch (id(o)) {
+                case 'snow':
+                    if (o.k === 0) for (const [x, h, r] of [[0, 1.4, 0], [0.3, 0.9, 0.4], [-0.3, 1, -0.3]]) { const m = P(0.3 * s, h * s, 0.3 * s, glow(0xbfeaff, 0.85), x * s, h * s * 0.5, 0, false); m.rotation.z = r; } // (cristales de hielo)
+                    else P(1.2 * s, 0.5 * s, 1 * s, 0xf6f8fc, 0, 0.25 * s, 0); // (montoncito de nieve)
+                    break;
+                case 'peaks':
+                    if (o.k === 0) [[1.4, 1.8, 0x7c776f], [1, 1.8, 0x8a857c], [0.6, 1.4, 0x9a948a]].reduce((y, [w, h, col]) => (P(w * s, h * s, w * s, col, 0, (y + h / 2) * s, 0), y + h), 0); // (aguja de roca)
+                    else if (o.k === 1) { P(0.9 * s, 0.7 * s, 0.8 * s, 0x8a857c, 0, 0.35 * s, 0); P(0.6 * s, 0.5 * s, 0.5 * s, 0x9a948a, 0.05, 0.95 * s, 0); P(0.4 * s, 0.4 * s, 0.4 * s, 0xa8a398, 0, 1.4 * s, 0); } // (un hito de piedras)
+                    else { P(1.6 * s, 1.2 * s, 1.3 * s, 0x6a665e, 0, 0.6 * s, 0); P(0.5 * s, 0.25 * s, 0.5 * s, 0xb8e8ff, 0.3 * s, 1.3 * s, 0, false); } // (roca con un cristal)
+                    break;
+                case 'lava':
+                    if (o.k === 0) for (const [x, h] of [[0, 1.6], [0.4, 1], [-0.35, 1.2]]) P(0.35 * s, h * s, 0.35 * s, 0x2a1e3a, x * s, h * s * 0.5, 0); // (agujas de obsidiana)
+                    else { P(1 * s, 0.4 * s, 0.9 * s, 0x2a2226, 0, 0.2 * s, 0); P(0.4 * s, 0.1, 0.4 * s, glow(0xff8a2e), 0, 0.42 * s, 0, false); } // (respiradero)
+                    break;
+                case 'desert':
+                    if (o.k === 0) { P(0.5 * s, 1.4 * s, 0.5 * s, 0x4a8a3a, 0, 0.7 * s, 0); P(0.35 * s, 0.6 * s, 0.35 * s, 0x4a8a3a, 0.42 * s, 0.9 * s, 0); } // (cactus pequeño)
+                    else if (o.k === 1) for (let i = 0; i < 4; i++) P(0.12, 0.12, 0.7 * s, 0xf6f3ea, (i - 1.5) * 0.25, 0.15 + Math.sin(i) * 0.1, 0, false); // (costillas al sol)
+                    else P(1 * s, 0.6 * s, 0.8 * s, 0xc0643a, 0, 0.3 * s, 0); // (roca roja)
+                    break;
+                case 'beach':
+                    if (o.k === 0) { const m = P(0.5, 2.4 * s, 0.14, [0xf07a5a, 0x4ad8f0, 0xffe04a][(o.v * 3) | 0], 0, 1 * s, 0); m.rotation.z = 0.15; } // (tabla de surf clavada)
+                    else if (o.k === 1) { P(1.2 * s, 0.5 * s, 1.2 * s, 0xe8d090, 0, 0.25 * s, 0); P(0.6 * s, 0.6 * s, 0.6 * s, 0xf0dca8, 0, 0.8 * s, 0); P(0.2, 0.3, 0.2, 0xe8402e, 0, 1.25 * s, 0, false); } // (castillo de arena)
+                    else P(0.4, 0.1, 0.3, 0xffd8e8, 0, 0.05, 0); // (concha)
+                    break;
+                default: // (la pradera: una colmena o una seta)
+                    if (o.k === 0) { P(0.14, 1.4, 0.14, 0x7a4f2a, 0, 0.7, 0); P(0.7, 0.8, 0.7, 0xe8b830, 0, 1.6, 0); P(0.5, 0.2, 0.5, 0xffd23f, 0, 2.1, 0); }
+                    else { P(0.2, 0.5 * s, 0.2, 0xfff3d6, 0, 0.25 * s, 0); P(0.7 * s, 0.3 * s, 0.7 * s, 0xe8402e, 0, 0.6 * s, 0); }
+            }
+        }
+        // La pradera: flores (a manchas de un color) y matas de hierba, en dos mallas (muchas y
+        // baratas); el resto: matojos de su color, pocos
         const flowers = [], tufts = [], FC = [0xffffff, 0xffd23f, 0xff9ac0, 0xc8a0f0, 0xff6a5a, 0x9fd4ff];
-        const rnd = seeded(99), clear = (x, z) => inPond(x, z) && MEADOW.all.every((o) => Math.hypot(o.x - x, o.z - z) > (o.r ? o.r + 1.8 : 1.6));
-        for (let i = 0; i < 1200 && flowers.length < 520; i++) {
+        const TUFT = { flowers: [0x4a9a34, 0x5aae3c, 0x3d8a2c], snow: [0xdfe8f2, 0xeef3f8, 0xd0dcea], peaks: [0x6a8a3a, 0x7a9a4a, 0x5a7a34], lava: [0x2a2226, 0x3a3034, 0x5a4a4a], desert: [0xb89a5a, 0xc8a868, 0xa8884a], beach: [0x9ab85a, 0xb8c870, 0x8aa84a] };
+        const rnd = seeded(99), clear = (x, z) => inPond(x, z) && MEADOW.all.every((o) => Math.hypot(o.x - x, o.z - z) > (o.r ? o.r + 1.8 : (o.room || 1) + 0.6));
+        for (let i = 0; i < 6000 && flowers.length < 420; i++) {
             const k = CELLS[(rnd() * CELLS.length) | 0], x = cellX(k) + (rnd() - 0.5) * 2, z = cellZ(k) + (rnd() - 0.5) * 2;
             if (!clear(x, z)) continue;
-            if (rnd() < 0.3) tufts.push([x, at(x, z), z]);
+            const b = BIOMES[biomeAt(x, z)].id;
+            if (b !== 'flowers') { if (b !== 'snow' && rnd() < 0.12) tufts.push([x, at(x, z), z, b]); continue; }
+            if (rnd() < 0.25) tufts.push([x, at(x, z), z, b]);
             else flowers.push([x, at(x, z), z, FC[Math.abs(Math.floor(Math.sin(x * 0.15) * 3 + Math.cos(z * 0.13) * 3)) % FC.length]]);
         }
         const d = new THREE.Object3D(), c = new THREE.Color();
@@ -501,20 +877,66 @@ export class DuckPond extends VoxelModel {
             fm.setMatrixAt(i * 2 + 1, d.matrix); fm.setColorAt(i * 2 + 1, c.setHex(col));
         });
         const tm = new THREE.InstancedMesh(box(1, 1, 1), this.own(toon(0xffffff)), Math.max(1, tufts.length));
-        tufts.forEach(([x, y, z], i) => {
+        tufts.forEach(([x, y, z, b], i) => {
             d.position.set(x, y + 0.18, z); d.scale.set(0.4, 0.36, 0.4); d.rotation.set(0, x * 3, 0); d.updateMatrix();
-            tm.setMatrixAt(i, d.matrix); tm.setColorAt(i, c.setHex([0x4a9a34, 0x5aae3c, 0x3d8a2c][i % 3]));
+            tm.setMatrixAt(i, d.matrix); tm.setColorAt(i, c.setHex(TUFT[b][i % 3]));
         });
         this.root.add(M);
         this.bake([M]);
         M.add(fm, tm);
-        // Los escondites (cap: cuántos patos caben)
+        this.buildWeather(M);
+        // Los escondites (cap: cuántos patos caben; b: su bioma)
         this.spots = [
-            ...MEADOW.bushes.map((b) => ({ kind: 'bush', o: b, cap: 1, n: 0 })),
-            ...MEADOW.trees.map((t) => ({ kind: 'tree', o: t, cap: 2, n: 0 })),
-            ...MEADOW.caves.map((c) => ({ kind: 'cave', o: c, cap: 2, n: 0 })),
-            ...MEADOW.ponds.slice(1).map((p) => ({ kind: 'pond', o: p, cap: 3, n: 0 })), // (el grande es el de exhibición)
+            ...MEADOW.bushes.map((o) => ({ kind: 'bush', o, b: o.b, cap: 1, n: 0 })),
+            ...MEADOW.trees.map((o) => ({ kind: 'tree', o, b: o.b, cap: 2, n: 0 })),
+            ...MEADOW.caves.map((o) => ({ kind: 'cave', o, b: o.b, cap: 2, n: 0 })),
+            ...MEADOW.ponds.slice(1).map((o) => ({ kind: 'pond', o, b: o.b, cap: 3, n: 0 })), // (el grande es el de exhibición)
         ];
+    }
+
+    // El clima de cada bioma, en movimiento: copos que caen en la nieve, chispas que suben del
+    // volcán y burbujas que revientan en la lava (pocas piezas en una malla cada cosa)
+    buildWeather(M) {
+        const ks = BCELLS[BX.snow], flakes = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(0xffffff, 0.9), 70);
+        flakes.frustumCulled = false;
+        this.flakes = { mesh: flakes, p: Array.from({ length: 70 }, (_, i) => { const k = ks[(i * 7919) % ks.length]; return [cellX(k) + Math.random() * 2, Math.random() * 12, cellZ(k) + Math.random() * 2, Math.random() * 6]; }) };
+        const vents = [...MEADOW.caves.filter((c) => c.crater).map((c) => ({ ...c.crater, r: 0.6 })), ...(this.lavaPools || []).map((p) => ({ x: p.x, y: p.y, z: p.z, r: p.r * 0.7 }))];
+        const sparks = new THREE.InstancedMesh(box(1, 1, 1), this.glowMat(0xffa02e, 0.95), 40);
+        sparks.frustumCulled = false;
+        this.sparks = { mesh: sparks, vents, p: Array.from({ length: 40 }, () => [0, 0, 0, Math.random() * 3, 0, 0]) };
+        M.add(flakes, sparks);
+    }
+
+    updateWeather(dt, time) {
+        if (!this.flakes) return;
+        const d = this.flakes.mesh, o = _o3;
+        this.flakes.p.forEach((p, i) => {
+            p[1] -= dt * 1.4;
+            if (p[1] < groundAt(p[0], p[2])) p[1] += 12;
+            o.position.set(p[0] + Math.sin(time * 0.8 + p[3]) * 0.5, p[1], p[2] + Math.cos(time * 0.6 + p[3]) * 0.4);
+            o.scale.setScalar(0.13);
+            o.rotation.set(0, 0, 0);
+            o.updateMatrix();
+            d.setMatrixAt(i, o.matrix);
+        });
+        d.instanceMatrix.needsUpdate = true;
+        const S = this.sparks;
+        if (!S.vents.length) return;
+        S.p.forEach((p, i) => {
+            p[3] -= dt;
+            if (p[3] <= 0) { // (nace en un cráter o en una laguna de lava)
+                const v = S.vents[(Math.random() * S.vents.length) | 0], a = Math.random() * 6.283, r = Math.random() * v.r;
+                p[0] = v.x + Math.cos(a) * r; p[1] = v.y + 0.1; p[2] = v.z + Math.sin(a) * r;
+                p[3] = 1 + Math.random() * 1.6; p[4] = p[3]; p[5] = (Math.random() - 0.5) * 0.6;
+            }
+            p[1] += dt * (0.8 + p[5] + 0.6);
+            p[0] += Math.sin(time * 3 + i) * dt * 0.3;
+            o.position.set(p[0], p[1], p[2]);
+            o.scale.setScalar(0.18 * Math.min(1, p[3] / p[4] * 2));
+            o.updateMatrix();
+            S.mesh.setMatrixAt(i, o.matrix);
+        });
+        S.mesh.instanceMatrix.needsUpdate = true;
     }
 
     freeSpot() {
@@ -557,7 +979,16 @@ export class DuckPond extends VoxelModel {
         def = def || rollDuck((t) => count(t) < RARITY[t].cap, Math.random, this.has, this.force());
         const free = (this.spots || []).filter((s) => s.n < s.cap);
         if (!def || !free.length || this.ducks.length >= MAX) return null;
-        const spot = free[(Math.random() * free.length) | 0], m = this.model(def), w = this.walker(def, m, 0, 0);
+        // (sale en un escondite de su bioma; si está lleno, sale otro de la misma rareza de un bioma
+        // con sitio)
+        let mine = free.filter((s) => s.b === def.biome);
+        if (!mine.length) {
+            const alt = TIER_DUCKS[def.tier].filter((d) => free.some((s) => s.b === d.biome));
+            if (!alt.length) return null;
+            def = alt[(Math.random() * alt.length) | 0];
+            mine = free.filter((s) => s.b === def.biome);
+        }
+        const spot = mine[(Math.random() * mine.length) | 0], m = this.model(def), w = this.walker(def, m, 0, 0);
         spot.n++;
         w.spot = spot;
         w.state = { bush: 'hide', cave: 'hide', tree: 'perch', pond: 'swim' }[spot.kind];
@@ -634,6 +1065,7 @@ export class DuckPond extends VoxelModel {
         for (const w of [...this.ducks]) this.tick(w, dt, time, player);
         for (const w of this.flock) this.walk(w, dt, null);
         this.updateFx(dt);
+        if (this.meadow) this.updateWeather(dt, time);
     }
 
     // Un pato de especie según su estado: escondido, posado, nadando, saltando, fuera o volviendo
@@ -682,8 +1114,8 @@ export class DuckPond extends VoxelModel {
         }
         w.life -= dt;
         if (w.state === 'out' && w.life <= 0 && near > scare) {
-            // A esconderse: al escondite libre más cercano (mata o cueva); al llegar, desaparece
-            const s = this.spots.filter((s) => (s.kind === 'bush' || s.kind === 'cave') && s.n < s.cap).sort((a, b) => Math.hypot(a.o.x - w.x, a.o.z - w.z) - Math.hypot(b.o.x - w.x, b.o.z - w.z))[0];
+            // A esconderse: al escondite libre más cercano de su bioma (mata o cueva); al llegar, desaparece
+            const s = this.spots.filter((s) => (s.kind === 'bush' || s.kind === 'cave') && s.n < s.cap && s.b === w.def.biome).sort((a, b) => Math.hypot(a.o.x - w.x, a.o.z - w.z) - Math.hypot(b.o.x - w.x, b.o.z - w.z))[0];
             if (s) { w.state = 'leave'; w.home = s.kind === 'cave' ? s.o.mouth : s.o; w.tx = w.home.x; w.tz = w.home.z; } else w.life = 10;
         }
         if (w.state === 'leave' && near < scare) w.state = 'out';
@@ -767,8 +1199,10 @@ export class DuckPond extends VoxelModel {
             if (inPond(nx, nz)) { w.x = nx; w.z = nz; } else { w.tx = w.x; w.tz = w.z; w.wait = 0; }
             w.ry = Math.atan2(-dz, dx);
         } else if ((w.wait -= dt) <= 0) {
-            const to = { x: w.x + (Math.random() - 0.5) * 10, z: w.z + (Math.random() - 0.5) * 10 };
-            if (inPond(to.x, to.z)) { w.tx = to.x; w.tz = to.z; }
+            // (los de especie pasean por su bioma; si se han salido, vuelven hacia él)
+            let to = { x: w.x + (Math.random() - 0.5) * 10, z: w.z + (Math.random() - 0.5) * 10 };
+            if (w.def && biomeAt(w.x, w.z) !== w.def.biome) to = { x: w.x + (BCENTER[w.def.biome].x - w.x) * 0.5, z: w.z + (BCENTER[w.def.biome].z - w.z) * 0.5 };
+            if (inPond(to.x, to.z) && (!w.def || biomeAt(to.x, to.z) === w.def.biome || biomeAt(w.x, w.z) !== w.def.biome)) { w.tx = to.x; w.tz = to.z; }
             w.wait = 1 + Math.random() * 4;
         }
         const ground = groundAt(w.x, w.z), moving = d > 0.3;
@@ -940,7 +1374,7 @@ export class DuckPond extends VoxelModel {
         if (this.bomb) this.bomb.g.removeFromParent();
         if (this.cloud) this.cloud.g.removeFromParent();
         if (this.meadow) this.meadow.removeFromParent();
-        Object.assign(this, { ducks: [], flock: [], flight: null, bomb: null, cloud: null, meadow: null, spots: null, open: false });
+        Object.assign(this, { ducks: [], flock: [], flight: null, bomb: null, cloud: null, meadow: null, spots: null, flakes: null, sparks: null, lavaPools: [], open: false });
         this.showStarts();
         this.loop.visible = this.rope.visible = false;
         for (const d of lifeDucks) { d.gone = false; d.g.visible = true; }
@@ -962,4 +1396,5 @@ export class DuckPond extends VoxelModel {
         this.rider = null;
     }
 }
+const _o3 = new THREE.Object3D();
 const FIRE = new THREE.Color(0xfff6b0), MID = new THREE.Color(0xff8a2e), SMOKE = new THREE.Color(0x8a7a70), SMOKE2 = new THREE.Color(0x6a5a50);
