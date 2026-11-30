@@ -30,9 +30,9 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     // acierto en oro, jerarquía del HUD y texturas de papel y madera
     artMotion: true, artButtons: true, artTween: true, artGold: true, artHud: true, artTexture: true, artScroll: true,
     // Y los de los efectos (Pilar 5): formas dibujadas en las partículas, impacto por capas, mira (viñeta,
-    // aberración en el borde y destello), inercia y recarga del arma, cámara del remate, la bomba
+    // aberración en el borde y destello), inercia y recarga del arma, la bomba
     // nuclear (ceniza y color), la vista térmica del Predator y lo recogido volando en arco
-    artShapes: true, artImpact: true, artScope: true, artSway: true, artKillcam: true, artNuke: true, artThermal: true, artFly: true };
+    artShapes: true, artImpact: true, artScope: true, artSway: true, artNuke: true, artThermal: true, artFly: true };
 
 export const Settings = {
     ...DEFAULTS,

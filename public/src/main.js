@@ -237,10 +237,6 @@ const sniper = new Sniper(THEME, {
         }
     },
     // Misil Predator: la interfaz del francotirador se cambia por la del misil
-    // La cámara del remate: sin la interfaz ni la mira, con su cartel
-    onKillcam(on) {
-        document.body.classList.toggle('killcam', on);
-    },
     onPredator(on) {
         document.body.classList.toggle('predator', on);
     },

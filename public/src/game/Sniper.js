@@ -341,10 +341,6 @@ export class Sniper {
     }
 
     leave() {
-        if (this.killcam) {
-            this.killcam = null;
-            if (this.hooks.onKillcam) this.hooks.onKillcam(false);
-        }
         this.box.reset();
         this.dropT = this.swapT = 0;
         if (this.special) {
@@ -387,7 +383,7 @@ export class Sniper {
 
     // Salta a la torre vecina (dir: +1 / -1). La mira sigue puesta si lo estaba.
     goCorner(dir) {
-        if (this.move || this.ending >= 0 || this.unlocking || this.lockCorners || this.ks.predator || this.riding) return;
+        if (this.ks.locked || this.move || this.ending >= 0 || this.unlocking || this.lockCorners || this.ks.predator || this.riding) return;
         const n = this.stations.length;
         const to = (this.corner + dir + n) % n;
         this.move = { from: this.pos.clone(), to: this.eyeOf(to), t: 0, idx: to };
@@ -396,7 +392,7 @@ export class Sniper {
 
     // Salta a la torre vecina que queda a la izquierda (side -1) o a la derecha (+1) de la vista
     goSide(side) {
-        if (this.move || this.ending >= 0 || this.unlocking || this.lockCorners || this.ks.predator || this.riding) return;
+        if (this.ks.locked || this.move || this.ending >= 0 || this.unlocking || this.lockCorners || this.ks.predator || this.riding) return;
         const n = this.stations.length;
         const rx = Math.cos(this.lookYaw), rz = -Math.sin(this.lookYaw); // derecha de la vista
         const along = (d) => {
@@ -425,6 +421,7 @@ export class Sniper {
 
     // Girar la vista. rate: radianes por píxel (o por unidad de stick); con la mira, más fino
     look(dx, dy, rate) {
+        if (this.ks.locked) return; // (con la nuclear, la vista la lleva la bomba)
         if (this.ks.predator) return this.ks.steer(dx, dy, rate); // guiando el misil
         const k = rate * (this.fov / S.fov) * (1 - this.adsK * (1 - S.adsSlow));
         this.lookYaw -= dx * k;
@@ -443,6 +440,7 @@ export class Sniper {
     setAds(on) {
         this.pending = false;
         if (this.ks.predator) return on && this.ks.boost(); // el gatillo acelera el misil
+        if (on && this.ks.locked) return;
         if (on === this.scoped || (on && this.ending >= 0)) return;
         this.scoped = on;
         this.autoShots = 0;
@@ -496,52 +494,16 @@ export class Sniper {
     // Recargar (solo, al vaciar el cargador; o a mano con R). La célula alienígena no recarga: se
     // regenera sola
     reload() {
-        if (this.special || this.stats.regen || this.reloadT > 0 || this.ammo >= this.stats.size || this.unlocking) return false;
+        if (this.ks.locked || this.special || this.stats.regen || this.reloadT > 0 || this.ammo >= this.stats.size || this.unlocking) return false;
         this.reloadT = this.stats.reload;
         this.hooks.sfx.play('reload');
         this.rifle.reload(this.stats.reload);
         return true;
     }
 
-    // ---------- Cámara del remate (DEBUG > ARTE > CÁMARA DEL REMATE) ----------
-    // En un colateral de 3 o más y en el último blanco: la cámara sale detrás de la bala, a cámara
-    // lenta, hasta lo último que atraviesa; luego vuelve a la torre. Sin ella en las pruebas
-    startKillcam(from, to) {
-        if (!Settings.art || !Settings.artKillcam || this.killcam || this.quiet || (CONFIG.test && !CONFIG.fx)) return;
-        const dir = to.clone().sub(from), len = dir.length();
-        if (len < 4) return;
-        dir.divideScalar(len);
-        this.killcam = { t: 0, T: Math.min(1.1, 0.5 + len * 0.02), from: from.clone(), to: to.clone(), dir };
-        this.slowmo = Math.max(this.slowmo, this.killcam.T + 0.2);
-        if (this.hooks.onKillcam) this.hooks.onKillcam(true);
-    }
-
-    updateKillcam(rawDt) {
-        const K = this.killcam;
-        if (!K) return;
-        K.t += rawDt;
-        const k = Math.min(1, K.t / K.T), e = 1 - (1 - k) ** 2;
-        // (la bala, un poco por delante de la cámara; la cámara, detrás, algo por encima y de lado)
-        const b = _o.copy(K.from).lerp(K.to, Math.min(1, e * 1.05));
-        this.camera.position.copy(b).addScaledVector(K.dir, -1.6).add(_v.set(-K.dir.z * 0.35, 0.35, K.dir.x * 0.35));
-        this.camera.lookAt(K.to);
-        this.camera.fov = 50;
-        this.camera.updateProjectionMatrix();
-        this.tracer.visible = true;
-        this.tracer.position.copy(K.from).lerp(b, 0.5);
-        this.tracer.lookAt(b);
-        this.tracer.scale.set(0.03, 0.03, Math.max(0.01, K.from.distanceTo(b)));
-        this.rifle.root.visible = false;
-        if (k >= 1 && K.t > K.T + 0.25) {
-            this.killcam = null;
-            this.tracer.visible = false;
-            if (this.hooks.onKillcam) this.hooks.onKillcam(false);
-        }
-    }
-
     fire() {
         if (this.ks.predator) return this.ks.boost(), false;
-        if (this.killcam) return false; // (mientras se ve el remate, no se dispara)
+        if (this.ks.locked) return false;
         if (!this.canFire) {
             this.hooks.sfx.play('scopeOut');
             return false;
@@ -686,7 +648,6 @@ export class Sniper {
             // Colateral: varias de una bala
             if (hits.length > 1 && this.hooks.onMedal) this.hooks.onMedal({ collateral: hits.length });
             this.harvest(hits.map((h) => h.sheaf));
-            if (hits.length >= 3 || (this.field.remaining === 0 && !this.practice)) this.startKillcam(origin, end);
         } else if (solid >= 0) {
             this.hitStop = S.hitStop;
             this.trauma = Math.min(1, this.trauma + 0.15);
@@ -1076,7 +1037,6 @@ export class Sniper {
         // (con el visor de francotirador el arma se oculta al llegar al ojo; con el punto rojo, el
         // ACOG, sin mirilla o con un arma de la caja, se mira a través de ella)
         this.rifle.root.visible = (this.adsK < 0.85 || !this.tube) && !this.ks.predator && !this.hideRifle;
-        this.updateKillcam(rawDt);
         if (this.ks.predator) {
             this.ks.aimCamera(this.camera);
             this.fov = this.camera.fov;

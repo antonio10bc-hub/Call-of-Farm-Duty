@@ -41,7 +41,7 @@ export class Scope {
         const d = img.data;
         // Tinta fuera, anillo de madera y un brillo arriba a la izquierda dentro de la lente
         // (con DEBUG > ARTE > MIRA: viñeta de lente con trama en el último quinto del cristal, el
-        // borde partido en rojo y azul como una lente barata, y un destello de cristal en diagonal;
+        // borde partido en rojo y azul como una lente barata;
         // el centro, donde se apunta, queda limpio)
         const fx = Settings.art && Settings.artScope;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -53,7 +53,6 @@ export class Scope {
             else if (r > R - 1) c = [42, 26, 14, 255];
             else if (fx && r > R - 3) c = dx < -R * 0.3 ? [255, 90, 90, 110] : dx > R * 0.3 ? [90, 160, 255, 110] : [42, 26, 14, 90];
             else if (fx && r > R * 0.8 && (r - R * 0.8) / (R * 0.2) * 0.5 * 16 > BAYER[(x & 3) + (y & 3) * 4]) c = [42, 26, 14, 255];
-            else if (fx && Math.abs(dx + dy + R * 0.55) < 1.5 && dx < -R * 0.12 && dx > -R * 0.42) c = [255, 243, 214, 120];
             else if (r > R - 4 && dx + dy < -R * 0.9) c = [255, 255, 255, 70];
             if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3]; }
         }

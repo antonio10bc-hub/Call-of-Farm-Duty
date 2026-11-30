@@ -22,7 +22,6 @@ SETS.impacto = ['VFX · impacto por capas (de cerca, con la mira)', SN("const t 
 SETS.mira = ['VFX · mira: viñeta, filo y destello', SN('sn.setAds(true)', 1500), ['snipe-wheat']];
 SETS.nuclear = ['VFX · lluvia radiactiva', SN('sn.ks.startNuke()', 7600), ['snipe-wheat']];
 SETS.predator = ['VFX · Predator térmico', SN('sn.ks.startPredator()', 1800), ['snipe-wheat']];
-SETS.remate = ['VFX · cámara del remate', SN("const t = sn.field.targets.filter((s) => s.alive).pop(); sn.startKillcam(sn.pos.clone(), new sn.pos.constructor(t.x, 0.6, t.z))", 700), ['snipe-wheat']];
 SETS.panel = ['UI · panel de un campo', ['--unlock', 'milk', '--level', '2', '--at', 'panel:15,15', '--wait', '1500', '--eval', "game.select({field: 'wheat'}); 1"], ['panel']];
 
 const only = (process.argv[2] || '').split(',').filter(Boolean);

@@ -54,6 +54,12 @@ export class Killstreaks {
         return !!this.predator || (!!this.nuke && this.nuke.boom < 0);
     }
 
+    // Con la bomba nuclear (de la cuenta atrás hasta salir del campo) el jugador no maneja nada: la
+    // vista la lleva la bomba
+    get locked() {
+        return !!this.nuke;
+    }
+
     // Con la bomba nuclear en cuenta atrás el campo no se da por terminado aunque se vacíe
     get holdsEnd() {
         return !!this.nuke && this.nuke.boom < 0;
@@ -238,6 +244,7 @@ export class Killstreaks {
     startNuke() {
         if (this.nuke) return;
         const sn = this.sn, f = sn.field, ink = this.ink;
+        if (sn.scoped) sn.setAds(false); // (se baja el arma: la vista sigue a la bomba)
         const bomb = new THREE.Group();
         const BODY = 0x6a7a5a, DARK = 0x3a4a32;
         hulled(bomb, ink, 1.6, 3.2, 1.6, BODY);                    // cuerpo
