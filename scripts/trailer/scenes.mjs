@@ -84,10 +84,10 @@ SCENES.hook = Object.assign(async (rec) => {
 // La granja desde arriba: el valle entero, de un lado a otro, con todo en marcha
 SCENES.map = Object.assign(async (rec) => {
     await lateGame(rec, { wheat: 5, tomato: 4, milk: 4, wool: 4, egg: 3, truffle: 3, fish: 3, honey: 3, pumpkin: 3, sunflower: 3 });
-    await rec.eval(() => (game.dayNight.force = 'day'));
-    await rec.eval(() => { game.rig.focus(-15, -15); game.rig.zoomTarget = 1.5; });
-    await rec.skip(3);
-    await pan(rec, [-15, -15, 1.5], [105, 30, 1.9], 7);
+    await rec.eval(() => (game.dayNight.force = 'golden'));
+    await rec.eval(() => { game.rig.focus(0, 5); game.rig.zoomTarget = 2.6; });
+    await rec.skip(4);
+    await pan(rec, [0, 5, 2.6], [70, 30, 2.9], 6);
 }, { theme: 'farm' });
 
 // La vista MAPA: todo el valle de un vistazo, flotando en su mar de nubes
@@ -97,18 +97,6 @@ SCENES.overview = Object.assign(async (rec) => {
     await rec.skip(2);
     await rec.eval(() => document.querySelector('#btn-map').click());
     await rec.take(5);
-}, { theme: 'farm' });
-
-// La torreta: el campo al máximo, la mejora extra y baja en paracaídas
-SCENES.turret = Object.assign(async (rec) => {
-    await lateGame(rec, { wheat: 4 });
-    await rec.eval(() => (game.dayNight.force = 'day'));
-    await rec.eval(() => { const r = game.farm.fields.wheat.rect; game.rig.focus(r.cx, r.cz); game.rig.zoomTarget = 1.25; });
-    await rec.skip(3);
-    await rec.take(0.5);
-    await rec.eval(() => { game.state.wheat = 999; game.upgradeField('wheat'); game.select(null); });
-    rec.mark('upgrade');
-    await rec.take(7);
 }, { theme: 'farm' });
 
 // Las vacas: botan sobre su ubre gigante; un tiro a la ubre y es un cubo de leche
@@ -175,9 +163,10 @@ SCENES.aliens = Object.assign(async (rec) => {
     await rec.take(0.6);
     await rec.eval(() => { const F = game.sniper.flyers, f = F.spawn(true); f.dist = f.len / 2; f.low = 0.99; });
     await rec.until(() => game.sniper.flyers.list[0] && game.sniper.flyers.list[0].mode === 'beam', 6, false);
-    await rec.eval(() => { const f = game.sniper.flyers.list[0]; game.sniper.lookAt(f.x, f.y, f.z); });
-    await rec.take(1.4);
-    await aimShoot(rec, '(() => { const f = game.sniper.flyers.list[0]; return f && { x: f.x, y: f.y, z: f.z }; })()', { settle: 0.1 });
+    const UFO = '(() => { const f = game.sniper.flyers.list[0]; if (!f) return null; const p = f.model.root.getWorldPosition(game.sniper.camera.position.clone()); return { x: p.x, y: p.y + 0.3, z: p.z }; })()';
+    await rec.eval(`(() => { const p = ${UFO}; if (p) game.sniper.lookAt(p.x, p.y * 0.55, p.z); })()`);
+    await rec.take(1.6);
+    await aimShoot(rec, UFO, { settle: 0.1 });
     await rec.take(1.5);
 }, { theme: 'wheat' });
 
@@ -207,7 +196,7 @@ SCENES.bomber = Object.assign(async (rec) => {
     await rec.until(() => game.sniper.ks.bombs.length > 0, 8);
     // la vista, hacia donde caen las bombas
     for (let i = 0; i < 150 && (await rec.eval(() => !!game.sniper.ks.plane)); i++) {
-        await rec.eval(() => { const b = game.sniper.ks.bombs[game.sniper.ks.bombs.length - 1], p = game.sniper.ks.plane; const t = b || p; if (t) game.sniper.lookAt(t.x, Math.max(0, (t.y || 0) * 0.3), t.z); });
+        await rec.eval(() => { const p = game.sniper.ks.plane; if (p) { const v = p.model.getWorldPosition(game.sniper.camera.position.clone()); game.sniper.lookAt(v.x, v.y * 0.4, v.z); } });
         await rec.take(1 / 30);
     }
     await rec.take(1);
@@ -232,8 +221,8 @@ SCENES.nuke = Object.assign(async (rec) => {
 SCENES.wilds = Object.assign(async (rec) => {
     await lateGame(rec, { wheat: 5, tomato: 4, milk: 4, wool: 4, egg: 3, truffle: 3, fish: 3, honey: 3, pumpkin: 3, sunflower: 3 });
     await rec.eval(() => (game.dayNight.force = 'golden'));
-    await rec.eval(() => { document.querySelector('#dbg-ducks-open').click(); game.state.ducks.wilds = false; game.showWilds(false); });
     await rec.skip(2);
-    await rec.eval(() => game.startWildsCine());
-    await rec.take(14);
+    await rec.eval(() => { document.querySelector('#dbg-ducks-open').click(); game.state.ducks.wilds = false; game.showWilds(false); });
+    await rec.until(() => !!game.wildsCine, 5, false);
+    await rec.take(16);
 }, { theme: 'farm' });

@@ -16,7 +16,7 @@ import { buildIslandProps } from './wildProps.js';
 // que llegan al borde caen en cascada al mar de nubes.
 //
 // Al abrirse, el valle también es una isla flotante: el mar de nubes baja (SEA_Y) y el valle recibe
-// su acantilado a estratos, su panza colgando, sus cascadas y sus nubecillas, como las demás.
+// su acantilado a estratos, su panza colgando y sus cascadas, como las demás.
 export const SEA_Y = -70; // (el mar de nubes, con las islas abiertas; antes, a ras del valle)
 const SINK = -120; // (de dónde suben las islas en la revelación: bajo el mar de nubes)
 const FALL_TO = -48; // (hasta dónde caen las cascadas: se deshacen antes del mar)
@@ -312,8 +312,7 @@ export class Wilds extends VoxelModel {
     // ---------- El valle, isla flotante ----------
     // Su acantilado: en cada celda del borde, una funda de estratos un pelo más ancha que su columna
     // (tapa su lado de siempre) desde justo bajo su suelo hasta su panza; dentro, la panza de roca,
-    // más honda en medio (con picos). Sus cascadas: donde el río llega al borde. Y sus nubecillas
-    // debajo del borde, como las de las islas
+    // más honda en medio (con picos). Sus cascadas: donde el río llega al borde
     buildValley(falls) {
         const g = (this.valley = new THREE.Group()), list = [], inside = (k) => k >= 0 && k < GN * GN && G.inside[k] === 1;
         const cu = VW / 2, cv = VH / 2 - 10, hw = VW / 2 + 16, hh = VH / 2 + 34;
@@ -341,23 +340,7 @@ export class Wilds extends VoxelModel {
         });
         m.frustumCulled = false;
         g.add(m);
-        // (sus nubecillas: bajo el borde, alrededor)
-        const C = new THREE.Group();
-        for (let j = 0, n = 0; j < 4; j++) {
-            for (let t = 0; t < 1; t += 0.12, n++) {
-                const [u, v] = [[-10 + t * (VW + 20), -28], [VW + 10, -28 + t * (VH + 36)], [VW + 10 - t * (VW + 20), VH + 8], [-10, VH + 8 - t * (VH + 36)]][j];
-                const [x, z] = toXZ(u, v), w = 9 + hash(n, 1, 61) * 8, y = -12 - hash(n, 2, 61) * 8, gg = new THREE.Group();
-                gg.position.set(x, y, z);
-                gg.rotation.y = hash(n, 3, 61) * 6;
-                this.part(gg, w, 1.4, w * 0.7, 0xc4d2e6, 0, 0, 0, false);
-                this.part(gg, w * 0.6, w * 0.35, w * 0.5, 0xe6eef8, -w * 0.15, 0.7 + w * 0.12, 0, false);
-                this.part(gg, w * 0.4, w * 0.28, w * 0.4, 0xffffff, w * 0.2, 0.7 + w * 0.18, 0, false);
-                C.add(gg);
-            }
-        }
-        g.add(C);
         this.root.add(g);
-        this.bake([C]);
     }
 
     // ---------- La revelación (la cinemática) ----------

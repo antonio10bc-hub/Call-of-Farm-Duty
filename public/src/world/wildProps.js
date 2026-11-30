@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box } from '../render/materials.js';
 import { toXZ, hash } from './valley.js';
-import { WILD_BIOMES, SPOTS, wildGround, wildLand, wCell, wX, wZ, edgeR } from './Wilds.js';
+import { WILD_BIOMES, SPOTS, wildGround, wildLand, wCell, wX, wZ } from './Wilds.js';
 
 // El decorado de las islas flotantes: lo de cada bioma por su suelo (árboles, rocas, matas...), un
 // sitio señalado en cada una (la cueva de hielo, el puente colgante, el humo del volcán, la
@@ -228,19 +228,6 @@ export function buildIslandProps(vm, D, isles, weather) {
         for (let i = 0; i < 9; i++) { const a = i * 0.7, gg = grp(x + Math.cos(a) * 9, y, z + Math.sin(a) * 9, a); make.mini(gg, (i % 3) / 3); gg.scale.setScalar(2); }
         spots.push({ kind: 'cave', x, z: z + 1.6, y, ry: 0, b: B.shrooms.i });
     });
-
-    // Nubecillas bajo el borde de cada isla (se lee que flota): cúmulos de la base en sombra y bolas
-    // blancas encima, como los bancos del valle
-    for (const I of WILD_BIOMES) {
-        G = isles[I.i];
-        for (let i = 0; i < 9; i++) {
-            const a = (i / 9) * 6.283 + hash(I.i, i, 5) * 0.5, r = edgeR(I, a) * (0.8 + hash(I.i, i, 6) * 0.2), [x, z] = at(I, Math.cos(a) * r, Math.sin(a) * r);
-            const w = 7 + hash(I.i, i, 7) * 6, y = I.E - 9 - hash(I.i, i, 8) * 5, g = grp(x, y, z, a);
-            P(g, w, 1.2, w * 0.7, 0xc4d2e6, 0, 0, 0, false);
-            P(g, w * 0.6, w * 0.35, w * 0.5, 0xe6eef8, -w * 0.15, 0.6 + w * 0.12, 0, false);
-            P(g, w * 0.4, w * 0.28, w * 0.4, 0xffffff, w * 0.2, 0.6 + w * 0.18, 0, false);
-        }
-    }
 
     vm.bake(isles);
 
