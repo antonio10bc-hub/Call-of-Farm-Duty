@@ -520,6 +520,9 @@ body.cine .farm-ui, body.cine .bubbles { visibility: hidden; }
 /* La revelación de las Tierras Salvajes: sin nada encima, ni las bandas de cine */
 body.wilds-cine .letterbox i { height: 0; }
 body.wilds-cine .album-btn, body.wilds-cine #duck-ui, body.wilds-cine .field-sign { visibility: hidden; }
+body.wilds-cine .bubbles { visibility: visible; }
+body.wilds-cine .field-sign:not(.reveal) { visibility: hidden; }
+body.wilds-cine .field-sign.island.reveal { visibility: visible; }
 
 /* Cartel del ovni: alarma roja latiendo con una admiración blanca grande hasta abrir su tienda;
    después, morado y tranquilo con la cara del alienígena */
@@ -1309,6 +1312,8 @@ body.prologue .snipe-ui > :not(#reticle) { display: none !important; }
 #bubbles .field-sign > span:not(.ico):not(.pips):not(.grow) { display: none; position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 6px 8px 5px; background: var(--sign, var(--wood)); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
 #bubbles .field-sign:hover > span:not(.ico):not(.pips):not(.grow), #bubbles .field-sign.can-unlock > span:not(.ico):not(.pips):not(.grow), #bubbles .field-sign.for-sale > span:not(.ico):not(.pips):not(.grow), #bubbles .merchant-sign:not(.away) > span:not(.ico):not(.pips):not(.grow) { display: block; }
 #bubbles .field-sign:hover { z-index: 2; }
+/* Las islas flotantes: su nombre, siempre (es lo que se toca para bajar a ella); dentro, las especies que se tienen */
+#bubbles .field-sign.island > span:not(.q) { display: block; }
 /* El medallón del cultivo: creciendo, una barrita que se llena; listo, amarillo, bota y lleva su «!» */
 #bubbles .field-sign > .grow { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; background: rgba(0, 0, 0, .45); }
 #bubbles .field-sign > .grow > i { display: block; height: 100%; width: 0; background: #7dff4a; }
@@ -2465,6 +2470,7 @@ button:focus-visible, summary:focus-visible {
 .field-sign.secret { --sign: #c8902a; font-size: 13px; animation: signBob 1.6s steps(2) infinite, signGlow .5s steps(2) infinite; }
 #bubbles .field-sign.secret > span.q:not(.ico):not(.pips) { display: block; position: static; transform: none; padding: 0; background: none; border: 0; box-shadow: none; font-size: 24px; line-height: 1; color: var(--yellow); }
 #bubbles .field-sign.secret > span:not(.q):not(.ico):not(.pips) { display: block; } /* (por encima de las reglas de las burbujas) */
+#bubbles .field-sign.secret.island > span.q:not(.ico):not(.pips) { font-size: 11px; letter-spacing: -1px; } /* (las islas: sus especies, 0/13) */
 .field-sign.secret.pop { animation: secretPop .6s steps(6); }
 @keyframes secretPop { 0% { transform: translate(-50%, calc(-100% - 46px)) scale(.2); } 60% { transform: translate(-50%, calc(-100% - 46px)) scale(1.5); } 100% { transform: translate(-50%, calc(-100% - 46px)) scale(1); } }
 body.ducking .farm-ui, body.ducking .bubbles, body.ducking .album-btn, body.ducking .daytime { visibility: hidden; }

@@ -23,7 +23,8 @@ import { WONDER } from './content/mysterybox.js';
 import { Sniper } from './game/Sniper.js';
 import { DuckRide, RUN_IDLE, GHOST_HZ, RIDE_WORLD } from './game/DuckRide.js';
 import { DuckPond, POND_AT, MEADOW, lushColor, PW, inPond } from './world/DuckPond.js';
-import { Wilds, WILD_BIOMES, wildGround, wildLand, wildAt, SEA_Y } from './world/Wilds.js';
+import { Wilds, WILD_BIOMES, wildGround, wildLand, wildAt, SEA_Y, WORLD_UV } from './world/Wilds.js';
+import { Shockwaves } from './render/Shockwaves.js';
 import { entityModel } from './game/Prologue.js';
 import { DUCKS, TIER_DUCKS, DUCK_BY_ID, RARITY, CIRCUITS, MEDALS as RUN_MEDALS, PITY, sizeName, medalOf, KIND_NAME, BIOMES } from './content/ducks.js';
 import { DayNight } from './game/DayNight.js';
@@ -1117,11 +1118,10 @@ function placeBubbles() {
     // Las islas flotantes (abiertas): su nombre; tocarlo, bajar a ella
     const isl = show && wildsWorld && wilds.root.visible && wilds.revealed;
     for (const S of ISLAND_SIGNS) {
+        if (S.sign.classList.contains('reveal')) continue; // (en la revelación los lleva ella)
         S.sign.classList.toggle('hidden', !isl);
         if (!isl) continue;
-        // (cuántas especies de su bioma se tienen)
-        const mine = DUCKS.filter((d) => d.biome === S.b), html = `<span class="q">${mine.filter((d) => state.ducks.caught[d.id]).length}/${mine.length}</span><span>${S.I.name}</span>`;
-        if (S.html !== html) S.sign.innerHTML = S.html = html;
+        islandSign(S);
         _b.set(S.x, S.y, S.z).project(rig.camera);
         placeAt(S.sign, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
     }
@@ -1206,6 +1206,11 @@ const SE_LAND = SOON_LANDS.find((l) => l.id === 'se');
 // Los carteles de las islas flotantes (en el mapa, con las islas abiertas): su nombre; al tocarlo,
 // el ente baja a ella
 const DUCK_B_OF = (I) => BIOMES.findIndex((b) => b.id === I.duck);
+// (su texto: cuántas especies de su bioma se tienen y su nombre)
+function islandSign(S) {
+    const mine = DUCKS.filter((d) => d.biome === S.b), html = `<span class="q">${mine.filter((d) => state.ducks.caught[d.id]).length}/${mine.length}</span><span>${S.I.name}</span>`;
+    if (S.html !== html) S.sign.innerHTML = S.html = html;
+}
 const ISLAND_SIGNS = WILD_BIOMES.map((I) => {
     const [x, z] = FARM.valley.toXZ(I.at[0], I.at[1]);
     const sign = uiButton('field-sign secret island hidden', () => {
@@ -1367,12 +1372,26 @@ function updateDuckCine(dt) {
 }
 
 // ---------- Las Tierras Salvajes: la revelación (solo la primera vez) ----------
-// Sin interfaz, la cámara se aleja muchísimo: un manto de nubes rodea el valle; de él suben, una
-// tras otra y del fondo hacia delante, las 8 islas flotantes (el manto se abre hacia fuera a su
-// paso); luego salen volando de la caseta los patos, cada uno a su isla, y la cámara vuelve al prado
+// Sin interfaz, la cámara se aleja hasta verlo todo, girando despacio, mientras el mar de nubes baja
+// (el valle queda flotando) y todo retumba cada vez más. De un manto de nubes suben, una tras otra
+// y del fondo hacia delante, las 8 islas: cada una levanta nubes al salir y, al llegar, da un golpe
+// (temblor, onda, estallido de los colores de su bioma) y aparece su cartel, con una nota más
+// aguda cada vez. Al final, destello, el título y fuegos sobre las islas; los patos salen volando
+// de la caseta, cada uno a su isla, con su estela, y la cámara vuelve al prado
 let wildsCine = null;
 const RISE_ORDER = ['glacier', 'shrooms', 'peaks', 'jungle', 'volcano', 'swamp', 'desert', 'coast'];
-const RISE_GAP = 0.75; // (s entre isla e isla)
+const RISE_GAP = 0.62; // (s entre isla e isla)
+const ISLAND_FX = {
+    glacier: [0xffffff, 0xcfeaf8, 0x9fd4ff], peaks: [0xc87a4a, 0xd89a5a, 0xf2f5fa], volcano: [0xff7a2e, 0xffd23f, 0x3a3034],
+    desert: [0xe8c47e, 0xc0643a, 0xffd23f], coast: [0x2ec4d0, 0xf4e2b0, 0xffffff], swamp: [0x4a7a5a, 0x9aff7a, 0x6a8a3a],
+    jungle: [0x2e8a3a, 0x7dff4a, 0xffd23f], shrooms: [0xe8402e, 0x9a5ae8, 0xffd23f],
+};
+const waves = new Shockwaves(farmScene, 10);
+// Todo el mundo (el valle y las islas), encuadrado: centro y zoom
+function allView() {
+    const W = WORLD_UV, V = FARM.valley, [x, z] = V.toXZ((W.u0 + W.u1) / 2, (W.v0 + W.v1) / 2 + 6);
+    return { x, z, zoom: Math.max((W.u1 - W.u0) / (rig.halfWidth * 2), (W.v1 - W.v0 + 40) / (rig.halfDepth * 2)) * 1.28 };
+}
 function startWildsCine() {
     select(null);
     closeSheets();
@@ -1380,7 +1399,24 @@ function startWildsCine() {
     drag = pan = null;
     wilds.startReveal();
     floatWorld(0);
-    wildsCine = { t: 0, done: new Set(), cam: null, ducks: [], back: { x: rig.fx, z: rig.fz, y: rig.fy, zoom: rig.zoomTarget } };
+    wilds.onLand = (i) => islandLands(i);
+    wildsCine = { t: 0, done: new Set(), cam: null, ducks: [], n: 0, back: { x: rig.fx, z: rig.fz, y: rig.fy, zoom: rig.zoomTarget } };
+}
+// Una isla llega arriba: el golpe
+function islandLands(i) {
+    const c = wildsCine, I = WILD_BIOMES[i], [x, z] = FARM.valley.toXZ(I.at[0], I.at[1]);
+    if (!c) return;
+    const n = c.n++;
+    rig.shake(0.32);
+    waves.spawn(x, z, 0xffffff, I.R * 1.6, 0.9, I.E + 0.5);
+    farmParticles.burst(x, I.E + 6, z, 70, ISLAND_FX[I.id], { speed: 20, up: 12, size: 0.7, ttl: 1.4, grav: 9 });
+    farmParticles.burst(x, I.E - 4, z, 40, [0xffffff, 0xe6eef8], { speed: 26, up: 2, size: 1.4, ttl: 1.1, grav: 1 });
+    sfx.play('pop', 0, { rate: 0.75 + n * 0.09, vary: 0 });
+    sfx.play('drop', 0, { rate: 0.8 });
+    const S = ISLAND_SIGNS[i];
+    islandSign(S);
+    S.sign.classList.remove('hidden');
+    S.sign.classList.add('reveal', 'pop');
 }
 // Sin haberla visto (una partida de antes, con el prado ya abierto): en cuanto se pueda
 function maybeWildsReveal() {
@@ -1388,44 +1424,66 @@ function maybeWildsReveal() {
     startWildsCine();
 }
 function updateWildsCine(dt) {
+    waves.update(dt);
     const c = wildsCine;
     if (!c) return;
     const k = dt * CINE_SPEED;
     c.t += k;
     const at = (time, key) => c.t >= time && !c.done.has(key) && c.done.add(key);
-    // Muy lejos: todo el mundo, con el valle en medio de su mar de nubes
+    const first = 4.4, last = first + (RISE_ORDER.length - 1) * RISE_GAP, done = last + 2;
+    // Lejísimos: todo el mundo; la cámara gira despacio mientras suben las islas
     if (at(0, 'out')) {
-        camTo(c, ...FARM.valley.toXZ(FARM.valley.w / 2, FARM.valley.h / 2 - 10), 0, 25, 4.2);
-        rig.pitchTarget = 58;
-        sfx.play('whoosh');
+        const v = allView();
+        c.all = v;
+        camTo(c, v.x, v.z, 0, v.zoom, 4.4);
+        rig.pitchTarget = 56;
+        sfx.play('whoosh', 0, { rate: 0.7 });
     }
-    if (c.t < 4) floatWorld(ease(Math.min(1, Math.max(0, (c.t - 0.6) / 3)))); // (el mar de nubes baja: el valle queda flotando)
-    if (at(3.2, 'rumble')) { rig.shake(0.35); sfx.play('power'); }
-    // Las islas, una a una
-    const first = 3.8;
+    rig.yawTarget = M.yaw - 0.32 * Math.sin(Math.min(1, c.t / (done + 4)) * Math.PI);
+    if (c.t < 4.2) floatWorld(ease(Math.min(1, Math.max(0, (c.t - 0.6) / 3)))); // (el mar de nubes baja: el valle queda flotando)
+    // (retumba, cada vez más, hasta que sale la última)
+    if (c.t > 1 && c.t < last + 1) rig.shake(dt * 0.5 * Math.min(1, c.t / first));
+    if (at(2.4, 'rumble')) sfx.play('power', 0, { rate: 0.6 });
+    if (at(3.6, 'rumble2')) sfx.play('nukeFall', 0, { rate: 0.5 });
+    // Las islas, una a una: al salir, levantan nubes
     RISE_ORDER.forEach((id, j) => {
         if (!at(first + j * RISE_GAP, `up${j}`)) return;
-        const I = WILD_BIOMES.find((b) => b.id === id);
+        const I = WILD_BIOMES.find((b) => b.id === id), [x, z] = FARM.valley.toXZ(I.at[0], I.at[1]);
         wilds.raise(I.i);
-        rig.shake(0.18);
-        sfx.play(j === RISE_ORDER.length - 1 ? 'achievement' : 'pop');
+        farmParticles.burst(x, 4, z, 50, [0xffffff, 0xe6eef8, 0xc4d2e6], { speed: 18, up: 14, size: 1.6, ttl: 1.3, grav: 3 });
+        sfx.play('whoosh', 0, { rate: 1 + j * 0.06 });
     });
-    const done = first + RISE_ORDER.length * RISE_GAP + 2.4;
+    wilds.stepRise(k);
+    // (sus carteles, en su sitio mientras tanto)
+    for (const S of ISLAND_SIGNS) {
+        if (!S.sign.classList.contains('reveal')) continue;
+        _b.set(S.x, S.y + wilds.isles[S.I.i].position.y, S.z).project(rig.camera);
+        placeAt(S.sign, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
+    }
+    // ¡Todas! Destello, el título y fuegos sobre las islas
     if (at(done, 'risen')) {
         wilds.endReveal();
         openWildsWorld();
+        renderer.flash(0xffffff, 0.9);
+        rig.shake(0.8);
+        sfx.play('achievement');
         stage(L('THE WILDS!', '¡LAS TIERRAS SALVAJES!'), L('8 FLOATING ISLANDS · THE DUCKS ARE MOVING IN', '8 ISLAS FLOTANTES · LOS PATOS SE MUDAN A ELLAS'), false, true);
-        sfx.play('secret');
     }
-    // Los patos salen de la caseta, cada uno a una isla (por los escondites de la suya)
-    if (at(done + 0.8, 'ducks')) {
+    WILD_BIOMES.forEach((I, j) => {
+        if (!at(done + 0.3 + j * 0.22, `fw${j}`)) return;
+        const [x, z] = FARM.valley.toXZ(I.at[0], I.at[1]);
+        farmParticles.burst(x, I.E + 26, z, 80, RAINBOW, { speed: 16, up: 4, size: 0.8, ttl: 1.8, grav: 5 });
+        if (j % 2 === 0) sfx.play('fwLaunch', 0, { rate: 0.8 + j * 0.05 });
+    });
+    // Los patos salen de la caseta, cada uno a una isla (por los escondites de la suya), con estela
+    if (at(done + 1.2, 'ducks')) {
         const h = MEADOW.hut, y0 = groundAt(h.x, h.z) + 4, spots = wilds.props.spots;
         WILD_BIOMES.forEach((I) => {
             const B = I.duck ? BIOMES.find((b) => b.id === I.duck) : null, pool = B ? DUCKS.filter((d) => d.biome === B.i) : DUCKS, mine = spots.filter((s) => s.b === I.i);
-            for (let n = 0; n < 3 && mine.length; n++) {
-                const def = pool[(Math.random() * pool.length) | 0], s = mine[(Math.random() * mine.length) | 0], m = pond.model(def);
+            for (let n = 0; n < 4 && mine.length; n++) {
+                const def = pool[(Math.random() * pool.length) | 0], s = mine[(Math.random() * mine.length) | 0], m = pond.model(def, 1.9 * Math.max(1.2, def.size));
                 pond.root.add(m.g);
-                c.ducks.push({ m, from: { x: h.x, y: y0, z: h.z }, to: { x: s.x, y: (s.top ?? s.y) + 0.5, z: s.z }, t: -n * 0.35 - Math.random() * 0.6, len: 3.2 + Math.random() });
+                c.ducks.push({ m, fx: ISLAND_FX[I.id], from: { x: h.x, y: y0, z: h.z }, to: { x: s.x, y: (s.top ?? s.y) + 0.5, z: s.z }, t: -n * 0.3 - Math.random() * 0.8, len: 3 + Math.random() });
             }
         });
         sfx.quack();
@@ -1433,22 +1491,30 @@ function updateWildsCine(dt) {
     for (const d of c.ducks) {
         d.t += k;
         const f = Math.max(0, Math.min(1, d.t / d.len)), e = f * f * (3 - 2 * f), F = d.from, T = d.to;
-        const x = F.x + (T.x - F.x) * e, z = F.z + (T.z - F.z) * e, y = F.y + (T.y - F.y) * e + Math.sin(f * Math.PI) * 28;
+        const x = F.x + (T.x - F.x) * e, z = F.z + (T.z - F.z) * e, y = F.y + (T.y - F.y) * e + Math.sin(f * Math.PI) * 34;
         d.m.g.visible = d.t > 0 && f < 1;
         d.m.g.position.set(x, y, z);
-        d.m.g.rotation.set(0, Math.atan2(-(T.z - F.z), T.x - F.x), 0);
+        d.m.g.rotation.set(0, Math.atan2(-(T.z - F.z), T.x - F.x), Math.sin(f * Math.PI * 2) * 0.3);
         pond.flap(d.m, 1, time);
-        if (f >= 1 && !d.landed) { d.landed = true; farmParticles.burst(T.x, T.y, T.z, 8, [0xffffff, 0x9fdcff], { speed: 1.6, up: 1.4, size: 0.2, ttl: 0.5 }); }
+        if (d.m.g.visible && Math.random() < 0.7) farmParticles.spawn(x, y, z, 0, -0.4, 0, 0.35, 0.6, d.fx[(Math.random() * 3) | 0], 0); // (la estela, del color de su isla)
+        if (f >= 1 && !d.landed) {
+            d.landed = true;
+            farmParticles.burst(T.x, T.y, T.z, 14, d.fx, { speed: 3, up: 2.4, size: 0.3, ttl: 0.6 });
+            if (Math.random() < 0.3) sfx.quack();
+        }
     }
     // De vuelta al prado, con la interfaz
-    if (at(done + 5.6, 'home')) {
+    if (at(done + 6.4, 'home')) {
         const b = c.back;
         camTo(c, b.x, b.z, b.y, b.zoom, 3);
         rig.pitchTarget = null;
+        for (const S of ISLAND_SIGNS) S.sign.classList.remove('reveal', 'pop');
     }
-    if (at(done + 8.8, 'end')) {
+    if (at(done + 9.6, 'end')) {
         for (const d of c.ducks) d.m.g.removeFromParent();
         document.body.classList.remove('cine', 'wilds-cine');
+        rig.yawTarget = M.yaw;
+        wilds.onLand = null;
         wildsCine = null;
         state.ducks.wilds = true;
         state.save();
@@ -2408,7 +2474,9 @@ function panBy(dx, dy) {
     const rx = Math.cos(y), rz = -Math.sin(y), fx = -Math.sin(y), fz = -Math.cos(y);
     // (sin salirse del valle: se limita en el plano de la pantalla, u de lado y v de fondo)
     const V = FARM.valley, [pu, pv] = V.toUV(rig.fx - rx * dx * u + fx * dy * u / sp, rig.fz - rz * dx * u + fz * dy * u / sp);
-    [rig.fx, rig.fz] = V.toXZ(clamp(pu, 8, V.w - 8), clamp(pv, 14, V.h - 6));
+    // (con las islas abiertas, por todo el mundo)
+    const B = wildsWorld ? { u0: WORLD_UV.u0 + 30, u1: WORLD_UV.u1 - 30, v0: WORLD_UV.v0 + 30, v1: WORLD_UV.v1 - 20 } : { u0: 8, u1: V.w - 8, v0: 14, v1: V.h - 6 };
+    [rig.fx, rig.fz] = V.toXZ(clamp(pu, B.u0, B.u1), clamp(pv, B.v0, B.v1));
 }
 
 // Vista global: toda la cuadrícula de parcelas (encuadrada al ancho y al alto de la pantalla);
@@ -2418,11 +2486,18 @@ function enterMap() {
     if (mode !== 'farm' || inCine() || mapView) return;
     select(null);
     mapView = { x: rig.fx, z: rig.fz, y: rig.fy, zoom: rig.zoomTarget };
-    // Todo el valle: de lado a lado y del pie de las montañas a la llanura de abajo
+    // Todo el valle: de lado a lado y del pie de las montañas a la llanura de abajo (con las islas
+    // abiertas, todo el mundo)
     const V = FARM.valley;
-    // (un poco hacia el fondo: que se vean las montañas de arriba)
-    rigFocus(...V.toXZ(V.w / 2, V.h / 2 - 12), 0);
-    rig.zoomTarget = Math.max(V.w / (rig.halfWidth * 2), (V.h + 24) / (rig.halfDepth * 2)) * 1.05;
+    if (wildsWorld) {
+        const v = allView();
+        rigFocus(v.x, v.z, 0);
+        rig.zoomTarget = v.zoom;
+    } else {
+        // (un poco hacia el fondo: que se vean las montañas de arriba)
+        rigFocus(...V.toXZ(V.w / 2, V.h / 2 - 12), 0);
+        rig.zoomTarget = Math.max(V.w / (rig.halfWidth * 2), (V.h + 24) / (rig.halfDepth * 2)) * 1.05;
+    }
     $('btn-map').classList.add('on');
     document.body.classList.add('mapview');
     sfx.play('ui');
@@ -2438,7 +2513,7 @@ function leaveMap(back = true) {
     document.body.classList.remove('mapview');
 }
 function zoomBy(k) {
-    rig.zoomTarget = clamp(rig.zoomTarget * k, M.zoomMin, Math.max(M.zoomMax, mapView ? rig.zoomTarget : 0));
+    rig.zoomTarget = clamp(rig.zoomTarget * k, M.zoomMin, Math.max(M.zoomMax, mapView ? rig.zoomTarget : 0, wildsWorld ? allView().zoom : 0)); // (con las islas, hasta verlo todo)
     if (mapView && k < 1) leaveMap(false);
 }
 

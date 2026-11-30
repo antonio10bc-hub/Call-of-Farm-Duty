@@ -292,3 +292,24 @@ test('tierras salvajes: tocar una isla en el mapa baja a ella; sus patos salen a
     await page.keyboard.up('w');
     expect(errors).toEqual([]);
 });
+
+test('tierras salvajes: con las islas abiertas, el MAPA encuadra todo el mundo y se arrastra hasta las islas', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test');
+    await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
+    const valleyZoom = await page.evaluate(async () => { document.querySelector('#btn-map').click(); await new Promise((r) => setTimeout(r, 50)); const z = game.rig.zoomTarget; document.querySelector('#btn-map').click(); return z; });
+    await page.evaluate(() => document.querySelector('#dbg-ducks-open').click());
+    const allZoom = await page.evaluate(() => { document.querySelector('#btn-map').click(); return game.rig.zoomTarget; });
+    expect(allZoom).toBeGreaterThan(valleyZoom * 1.8);
+    // Arrastrar mucho hacia la izquierda: la cámara va más allá del borde derecho del valle (hacia el volcán)
+    const uOf = () => page.evaluate(async () => { const V = await import('/src/world/valley.js'); return V.toUV(game.rig.fx, game.rig.fz)[0]; });
+    const vp = page.viewportSize(), box = { x: 0, y: 0, width: vp.width, height: vp.height };
+    for (let i = 0; i < 6; i++) {
+        await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 4 });
+        await page.mouse.up();
+    }
+    expect(await uOf()).toBeGreaterThan(220); // (el valle acaba en u = 211)
+    expect(errors).toEqual([]);
+});

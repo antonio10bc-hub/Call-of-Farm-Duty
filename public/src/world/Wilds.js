@@ -37,6 +37,9 @@ export const WILD_BIOMES = [
     { id: 'shrooms', name: L('MUSHROOM WOODS', 'BOSQUE DE SETAS'), at: [-72, -68], R: 40, E: 16, duck: 'flowers' },
 ].map((b, i) => ({ ...b, i }));
 
+// Lo que abarca todo (el valle y las islas), en el boceto: para la cámara
+export const WORLD_UV = WILD_BIOMES.reduce((o, I) => ({ u0: Math.min(o.u0, I.at[0] - I.R * 1.15), u1: Math.max(o.u1, I.at[0] + I.R * 1.15), v0: Math.min(o.v0, I.at[1] - I.R * 1.15), v1: Math.max(o.v1, I.at[1] + I.R * 1.15) }), { u0: -16, u1: 211, v0: -34, v1: 209 });
+
 // ---------- Ruido (como el del valle) ----------
 function vn(x, y, s) {
     const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
@@ -362,10 +365,11 @@ export class Wilds extends VoxelModel {
     // hacia fuera cuando su isla sube)
     buildCover() {
         const list = [];
-        for (const I of WILD_BIOMES) for (let j = 0; j < 14; j++) {
-            const a = (j / 14) * 6.283 + hash(I.i, j, 41), r = Math.sqrt(hash(I.i, j, 42)) * I.R * 0.9, [x, z] = toXZ(I.at[0] + Math.cos(a) * r, I.at[1] + Math.sin(a) * r);
-            const w = 14 + hash(I.i, j, 43) * 12;
-            list.push({ I, a, x, z, y: 2 + hash(I.i, j, 44) * 6, w, c: [0xc4d2e6, 0xe6eef8, 0xffffff][j % 3] });
+        for (const I of WILD_BIOMES) for (let j = 0; j < 24; j++) {
+            // (un manto: cúmulos anchos y planos que se solapan, más altos y claros los de en medio)
+            const a = (j / 24) * 6.283 * 3 + hash(I.i, j, 41), f = Math.sqrt(hash(I.i, j, 42)), r = f * I.R * 1.05, [x, z] = toXZ(I.at[0] + Math.cos(a) * r, I.at[1] + Math.sin(a) * r);
+            const w = 18 + hash(I.i, j, 43) * 14;
+            list.push({ I, a, x, z, y: 1 + (1 - f) * 5 + hash(I.i, j, 44) * 2, w, c: f > 0.75 ? 0xc4d2e6 : f > 0.4 ? 0xe6eef8 : 0xffffff });
         }
         const m = new THREE.InstancedMesh(box(1, 1, 1), this.own(toon(0xffffff)), list.length), c = new THREE.Color();
         list.forEach((p, i) => m.setColorAt(i, c.setHex(p.c)));
@@ -401,7 +405,7 @@ export class Wilds extends VoxelModel {
             // (se aparta hacia fuera, baja y se deshace)
             o.position.set(p.x + Math.cos(p.a) * e * 40, p.y - e * 10, p.z + Math.sin(p.a) * e * 40);
             const s = p.w * (1 - e);
-            o.scale.set(s, s * 0.45, s * 0.8);
+            o.scale.set(s, s * 0.28, s * 0.8);
             o.rotation.set(0, p.a, 0);
             o.updateMatrix();
             mesh.setMatrixAt(i, o.matrix);
@@ -422,15 +426,21 @@ export class Wilds extends VoxelModel {
         this.root.add(water);
     }
 
+    // La subida de las islas (la lleva la cinemática, a su ritmo): cada una sube del mar de nubes
+    // con un rebote al llegar
+    stepRise(dt) {
+        if (!this.rise) return;
+        this.rise.forEach((r, i) => {
+            if (r < 0 || r >= 1) return;
+            const k = (this.rise[i] = Math.min(1, r + dt / 1.7)), e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; // (sale y se pasa un poco)
+            if (r < 0.62 && k >= 0.62 && this.onLand) this.onLand(i); // (ya arriba: el golpe)
+            this.isles[i].position.y = SINK * (1 - e);
+        });
+    }
+
     update(dt, time) {
         if (!this.root.visible || !this.falls) return;
         if (this.rise) {
-            // (cada isla sube del mar de nubes con un rebote al llegar)
-            this.rise.forEach((r, i) => {
-                if (r < 0 || r >= 1) return;
-                const k = (this.rise[i] = Math.min(1, r + dt / 2.4)), e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2; // (sale y se pasa un poco)
-                this.isles[i].position.y = SINK * (1 - e);
-            });
             this.layoutCover();
             return;
         }
