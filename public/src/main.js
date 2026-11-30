@@ -610,22 +610,59 @@ function updateBarnFx(dt) {
     }
 }
 
+// Arte, Pilar 6: cada capa de la interfaz es una clase en <body> (DEBUG > ARTE > 2 · INTERFAZ)
+const UI_LAYERS = { artMotion: 'ui-motion', artButtons: 'ui-buttons', artGold: 'ui-gold', artHud: 'ui-hud', artTexture: 'ui-texture' };
+function syncArtUi() {
+    for (const [k, cls] of Object.entries(UI_LAYERS)) document.body.classList.toggle(cls, !!(Settings.art && Settings[k]));
+}
+syncArtUi();
+// Contadores que suben (o bajan) de número en número hasta su cifra, frenando al final, y al
+// llegar dan su golpe (art bible §6.6). En las pruebas, y si está quitado en DEBUG, de golpe
+const tweens = new Map();
+function countTo(el, v) {
+    const t = tweens.get(el);
+    if (CONFIG.test || !(Settings.art && Settings.artTween) || !el.offsetParent) {
+        if (t) tweens.delete(el);
+        if (el.textContent !== String(v)) el.textContent = v;
+        return;
+    }
+    const cur = t ? t.cur : parseInt(el.textContent, 10) || 0;
+    if (cur === v) return;
+    const d = Math.abs(v - cur), T = Math.min(600, 150 + d * 60), s = { from: cur, to: v, cur, t0: performance.now(), T };
+    tweens.set(el, s);
+    const step = (now) => {
+        if (tweens.get(el) !== s) return;
+        const k = Math.min(1, (now - s.t0) / s.T), e = 1 - (1 - k) ** 3;
+        s.cur = Math.round(s.from + (s.to - s.from) * e);
+        el.textContent = s.cur;
+        if (k < 1) return requestAnimationFrame(step);
+        tweens.delete(el);
+        const b = el.closest('.coins-badge');
+        if (b) {
+            b.classList.remove('bump');
+            void b.offsetWidth;
+            b.classList.add('bump');
+        }
+    };
+    requestAnimationFrame(step);
+}
 function updateCounts(bump = false) {
     refreshGates();
-    for (const c of Object.keys(CROPS)) $(`${c}-count`).textContent = state.items[c];
+    for (const c of Object.keys(CROPS)) countTo($(`${c}-count`), state.items[c]);
     // Monedas de oro: salen en cuanto hay alguna (o en cuanto ha venido el comerciante)
-    $('gold-count').textContent = state.items.gold;
+    countTo($('gold-count'), state.items.gold);
     $('farm-gold').classList.toggle('hidden', !state.items.gold && !farm.village.visitors.some((v) => v.present));
     // Los contadores de los demás cultivos salen cuando ya hay su campo (o algo recogido)
     for (const f of FARM.fields) if (f.crop !== 'wheat') $(`farm-${f.crop}`).classList.toggle('hidden', !state.fields[f.id].unlocked && !state.items[f.crop]);
     // En el campo de tiro, el contador es el del cultivo que se recoge
     const hud = snipeField && !sniper.unlocking ? FIELD_BY_ID[snipeField].crop : 'wheat';
-    $('hud-wheat').textContent = state.items[hud];
+    countTo($('hud-wheat'), state.items[hud]);
     $('hud-ico').className = `ico ${CROPS[hud].icon}-ico`;
     refreshSigns();
     refreshArmory();
     if (bump) {
-        for (const id of [`farm-${hud}`, 'snipe-wheat']) {
+        // (con los contadores que suben, el golpe lo dan al llegar)
+        for (const id of CONFIG.test || !(Settings.art && Settings.artTween) ? [`farm-${hud}`, 'snipe-wheat'] : []) {
             const el = $(id);
             el.classList.remove('bump');
             void el.offsetWidth;
@@ -4003,6 +4040,7 @@ function refreshSnipeDbg() {
         const row = b.closest('.ks-row');
         row.classList.toggle('off', (row.classList.contains('feel-sub') && !Settings.feel) || (row.classList.contains('fx-sub') && !Settings.fxPlus) || (row.classList.contains('art-sub') && !Settings.art)); // (con su grupo apagado, no cuentan)
     }
+    syncArtUi();
     $('dbg-ammo-inf').textContent = Settings.infAmmo ? L('YES', 'SÍ') : L('NO', 'NO');
     $('dbg-ammo-inf').classList.toggle('set', Settings.infAmmo);
     $('dbg-well-free').textContent = Settings.freeWish ? L('YES', 'SÍ') : L('NO', 'NO');

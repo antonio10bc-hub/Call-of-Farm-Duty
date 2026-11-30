@@ -20,6 +20,17 @@
     --purple: #6a4524;
     --font: 'Press Start 2P', ui-monospace, monospace;
     --safe-top: 10px;
+    /* Motion design (docs/art-bible.md §6): duraciones y curvas */
+    --t-micro: 100ms;
+    --t-pop: 150ms;
+    --t-panel: 240ms;
+    --t-reward: 600ms;
+    --t-banner: 750ms;
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+    --ease-in: cubic-bezier(.5, 0, .9, .4);
+    --ease-pop: cubic-bezier(.3, 1.35, .5, 1); /* (como mucho un 10 % de más) */
+    --harvest: #e8b830;
+    --grass-light: #b6e070;
 }
 
 * { box-sizing: border-box; }
@@ -2529,3 +2540,66 @@ body.ducking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 
 .duck-pic .p { left: 0; top: 4px; width: 4px; height: 8px; background: #ffd23f; border-width: 1px; }
 .duck-cell.none { cursor: pointer; }
 .duck-cell.none .duck-pic i { background: #6a5a48; border-color: #4a3a2a; }
+
+
+/* ===================================================================================
+   Arte, Pilar 6: la sensación de la UI (docs/art-bible.md §6). Cada capa va con su clase en
+   <body> (DEBUG > ARTE > 2 · INTERFAZ): sin ella, la interfaz queda como estaba.
+   =================================================================================== */
+
+/* --- ui-motion: tokens de tiempo y curvas. Lo que mueve información (paneles, carteles grandes,
+   golpes de contador) va con curva; lo que imita un sprite (bobs, parpadeos) sigue con steps() --- */
+body.ui-motion .panel.in, body.ui-motion .ufo-shop.in, body.ui-motion .pro-talk.in { animation: uiPanelIn var(--t-panel) var(--ease-out) both; }
+@keyframes uiPanelIn { from { translate: 0 24px; opacity: 0; } }
+body.ui-motion .banner.show:not(.go) { animation: uiBanner var(--t-banner) linear forwards; }
+@keyframes uiBanner {
+    0% { opacity: 0; transform: scale(1.6) rotate(-6deg); animation-timing-function: var(--ease-pop); }
+    30% { opacity: 1; transform: scale(1) rotate(0); }
+    75% { opacity: 1; transform: scale(1); animation-timing-function: var(--ease-in); }
+    100% { opacity: 0; transform: scale(.9) translateY(-24px); }
+}
+/* (los golpes de contador: 1.15 → 1 en dos pasos; con scale suelto, no pisa la posición) */
+body.ui-motion .coins-badge.bump, body.ui-motion .gear.bump, body.ui-motion .alien-streak.bump { animation: uiBump var(--t-pop) steps(2); }
+body.ui-motion .coin-counter.bump { animation: uiBump var(--t-pop) steps(2); }
+@keyframes uiBump { 0% { scale: 1.15; } }
+body.ui-motion .well-card { animation-duration: var(--t-panel); }
+body.ui-motion .welcome-card { animation: uiPanelIn var(--t-panel) var(--ease-out); }
+
+/* --- ui-buttons: estados completos sin escalar (escalar emborrona la letra de píxel): encima sube
+   1 px, al pulsar baja 3 px (los que tienen su propio pulsado, solo ese), apagado gris, foco dorado --- */
+body.ui-buttons button:not(:disabled):not(.soon):hover, body.ui-buttons summary:hover { translate: 0 -1px; }
+body.ui-buttons button:not(:disabled):not(.soon):active, body.ui-buttons summary:active { translate: 0 3px; scale: none; transition-duration: 0s; }
+body.ui-buttons :is(.btn, .corner-btn, .map-btn, .ks-step, .shop-card, .arrow-btn, .upgrade-btn, .gear, .dock-btn, .lo-slot, .rg-btn, .album-btn, .album-x, .duck-key):not(:disabled):active { translate: 0 0; scale: none; }
+body.ui-buttons :is(.lo-class, .debug-tab, .nb-tab):active { scale: none; }
+body.ui-buttons button:disabled:not(.btn) { filter: grayscale(.7) brightness(.92); cursor: not-allowed; }
+body.ui-buttons button:focus-visible, body.ui-buttons summary:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 6px var(--ink); }
+body.ui-buttons .btn:not(:disabled):hover { box-shadow: 0 8px 0 var(--ink), inset 0 -6px 0 #ffb300, inset 0 4px 0 var(--cream); }
+
+/* --- ui-gold: el acierto y la cosecha en oro (recompensa); el verde neón queda para los alienígenas --- */
+body.ui-gold .kill-pop:not(.stolen-pop) { color: var(--yellow); text-shadow: 0 4px 0 var(--harvest), 0 7px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink), 0 -3px 0 var(--ink); }
+body.ui-gold #bubbles .field-sign > .grow > i { background: var(--yellow); }
+
+/* --- ui-hud: jerarquía del campo de tiro. Primario (munición y racha): más grande y con borde
+   dorado; secundario (el contador de lo recogido): igual; terciario (atajos y ayudas): más
+   pequeño y apagado, con aire alrededor --- */
+body.ui-hud .ammo { gap: 6px; padding: 7px 12px; font-size: 18px; background: var(--ink); border: 3px solid var(--yellow); box-shadow: 0 4px 0 rgba(42, 26, 14, .45); }
+body.ui-hud .ammo span:not(.ico) { font-size: 10px; }
+body.ui-hud .ammo .ico { width: 15px; height: 20px; }
+body.ui-hud .streak-head b { font-size: 16px; }
+body.ui-hud #snipe-hint { font-size: 7px; opacity: .7; bottom: 14px; }
+body.ui-hud .arrow-btn { opacity: .85; }
+
+/* --- ui-texture: texturas de soporte en píxel, sin salirse de la rejilla: grano de papel en los
+   paneles crema y vetas en los carteles de madera --- */
+/* (el grano va encima de las rayas de cuaderno: las dos capas se suman) */
+body.ui-texture :is(.panel, .ufo-shop, .gear-picker, .range-menu, .welcome-card, .call-card, .nb-card) {
+    background-image: repeating-conic-gradient(rgba(42, 26, 14, .05) 0 25%, transparent 0 50%), var(--nb-lines);
+    background-size: 4px 4px, auto;
+}
+body.ui-texture .well-card {
+    background-image: repeating-conic-gradient(rgba(42, 26, 14, .05) 0 25%, transparent 0 50%);
+    background-size: 4px 4px;
+}
+body.ui-texture .field-sign, body.ui-texture .merchant-sign {
+    background-image: repeating-linear-gradient(180deg, transparent 0 5px, rgba(42, 26, 14, .16) 5px 6px, transparent 6px 11px, rgba(255, 255, 255, .08) 11px 12px);
+}

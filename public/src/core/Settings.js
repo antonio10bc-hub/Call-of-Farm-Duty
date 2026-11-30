@@ -25,7 +25,10 @@ const DEFAULTS = { music: true, sfx: true, musicVol: 0.8, sfxVol: 1, freeCosts: 
     // El arte (DEBUG > ARTE, para comparar antes/después): art, todo junto; y cada efecto de la
     // atmósfera: color por hora, niebla de distancia, sombras de nubes, sombras de contacto, oclusión
     // al pie y halo de lo que brilla. artValues: la pantalla en grises (para revisar los valores)
-    art: true, artGrade: true, artFog: true, artClouds: true, artShadows: true, artAO: true, artBloom: true, artValues: false };
+    art: true, artGrade: true, artFog: true, artClouds: true, artShadows: true, artAO: true, artBloom: true, artValues: false,
+    // Y los de la interfaz (Pilar 6): tiempos y curvas, estados de los botones, contadores que suben,
+    // acierto en oro, jerarquía del HUD y texturas de papel y madera
+    artMotion: true, artButtons: true, artTween: true, artGold: true, artHud: true, artTexture: true };
 
 export const Settings = {
     ...DEFAULTS,
