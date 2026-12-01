@@ -168,9 +168,9 @@ export const CIRCUITS = [
     { id: 'c0', name: L('LAKE LOOP', 'VUELTA AL LAGO'), at: [74, 40], h: 6, shape: 'loop', n: 8, r: 20, color: 0xff5a5a },
     { id: 'c1', name: L('BARN SLALOM', 'SLALOM DEL GRANERO'), at: [72, 92], h: 5, shape: 'slalom', n: 10, r: 9, color: 0xffa53a },
     { id: 'c2', name: L('WHEAT WAVES', 'OLAS DEL TRIGO'), at: [44, 114], h: 7, shape: 'wave', n: 10, r: 14, color: 0xffe04a },
-    { id: 'c3', name: L('VILLAGE EIGHT', 'OCHO DEL PUEBLO'), at: [124, 50], h: 9, shape: 'eight', n: 12, r: 14, color: 0x7dff4a },
+    { id: 'c3', name: L('VILLAGE EIGHT', 'OCHO DEL PUEBLO'), at: [124, 50], h: 9, shape: 'eight', n: 12, r: 20, vs: 0.8, color: 0x7dff4a },
     { id: 'c4', name: L('RIVER RUN', 'CARRERA DEL RÍO'), at: [112, 104], h: 4, shape: 'river', n: 12, r: 0, color: 0x3ae8c8 },
-    { id: 'c5', name: L('PEAK SPIRAL', 'ESPIRAL DEL PICO'), at: [40, 12], h: 6, shape: 'spiral', n: 12, r: 12, color: 0x4ab8ff },
+    { id: 'c5', name: L('PEAK SPIRAL', 'ESPIRAL DEL PICO'), at: [40, 12], h: 12, shape: 'spiral', n: 12, r: 12, color: 0x4ab8ff },
     { id: 'c6', name: L('MEADOW ZIGZAG', 'ZIGZAG DEL PRADO'), at: [24, 60], h: 5, shape: 'zigzag', n: 10, r: 10, color: 0x8a6aff },
     { id: 'c7', name: L('GOAT STAR', 'ESTRELLA DE LAS CABRAS'), at: [16, 138], h: 8, shape: 'star', n: 10, r: 14, color: 0xff6ae0 },
     { id: 'c8', name: L('WATERFALL DIVE', 'PICADO DE LA CASCADA'), at: [77, 8], h: 4, shape: 'dive', n: 9, r: 0, color: 0xf6f3ea },
@@ -198,7 +198,7 @@ export const medalOf = (time, par) => (time ? par.findIndex((p) => time <= p) : 
 export const CIRCUIT_BY_ID = Object.fromEntries(CIRCUITS.map((c) => [c.id, c]));
 
 // Los aros de un circuito en el boceto: [u, v, altura extra] por aro (shapes fijas: siempre igual)
-const RIVER_RUN = [[100, 70], [106, 62], [104, 72], [98, 82], [106, 92], [114, 100], [124, 106], [132, 112], [128, 122], [122, 132], [128, 146], [136, 158]];
+const RIVER_RUN = [[100, 54], [103, 63], [103, 72], [99, 82], [106, 92], [114, 100], [124, 106], [132, 112], [128, 122], [122, 132], [128, 146], [136, 158]];
 const DIVE = [[77, 4, 22], [77, 10, 18], [76, 16, 14], [76, 22, 10], [75, 28, 6], [75, 34, 2], [72, 40, 1], [68, 46, 1], [62, 52, 3]];
 const TOUR = [[90, 100], [72, 86], [60, 62], [74, 40], [98, 36], [124, 50], [138, 74], [140, 104], [122, 128], [98, 140], [70, 140], [44, 118], [34, 96], [60, 96]];
 export function circuitPath(c) {
@@ -209,11 +209,11 @@ export function circuitPath(c) {
             case 'loop': out.push([u0 + Math.cos(a) * c.r * 1.3, v0 + Math.sin(a) * c.r * 0.7, 0]); break;
             case 'slalom': out.push([u0 + (k % 2 ? 1 : -1) * c.r * 0.6, v0 - 30 + k * 6, 0]); break;
             case 'wave': out.push([u0 - 28 + k * 6, v0 + Math.sin(a) * c.r * 0.5, Math.sin(a * 2) * 4 + 4]); break;
-            case 'eight': out.push([u0 + Math.sin(a) * c.r, v0 + Math.sin(a * 2) * c.r * 0.6, 0]); break;
+            case 'eight': { const b = a + Math.PI / n; out.push([u0 + Math.sin(b) * c.r, v0 + Math.sin(b * 2) * c.r * c.vs, 0]); break; } // (medio paso: ningún aro repetido en el cruce)
             case 'path': out.push(c.pts[k]); break;
             case 'spiral': out.push([u0 + Math.cos(a * 1.5) * c.r, v0 + 10 + Math.sin(a * 1.5) * c.r * 0.7, k * 2.2]); break;
             case 'zigzag': out.push([u0 + (k % 2 ? 10 : -10), v0 - 30 + k * 7, (k % 3) * 2]); break;
-            case 'star': { const r = k % 2 ? c.r * 0.45 : c.r; out.push([u0 + 12 + Math.cos(a) * r, v0 - 4 + Math.sin(a) * r, 0]); break; }
+            case 'star': { const r = k % 2 ? c.r * 0.7 : c.r; out.push([u0 + 12 + Math.cos(a) * r, v0 - 4 + Math.sin(a) * r, 0]); break; }
             case 'river': out.push([...RIVER_RUN[k], 0]); break;
             case 'dive': out.push(DIVE[k]); break;
             default: out.push([...TOUR[k], (k % 4) * 2]); break;

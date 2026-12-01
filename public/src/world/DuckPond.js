@@ -161,19 +161,46 @@ export function lushColor(x, z) {
 }
 
 
-// Los aros de un circuito en el mundo: { x, y, z } (por encima del suelo de alrededor)
+// Los aros de un circuito en el mundo: { x, y, z } (por encima del suelo de alrededor). Se suavizan
+// para que ningún aro pida un giro de más de TURN_MAX respecto al tramo anterior
+const TURN_MAX = (50 * Math.PI) / 180;
+const ringFloor = (x, z) => {
+    let g = 0;
+    for (const [dx, dz] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) g = Math.max(g, groundAt(x + dx, z + dz));
+    return g;
+};
+// El giro en b (radianes) al ir de a a b y de b a c
+export function ringTurn(a, b, c) {
+    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - b.x, vy = c.y - b.y, vz = c.z - b.z;
+    const d = Math.hypot(ux, uy, uz) * Math.hypot(vx, vy, vz) || 1;
+    return Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / d)));
+}
 export function circuitRings(c) {
-    return circuitPath(c).map(([u, v, up]) => {
+    const rings = circuitPath(c).map(([u, v, up]) => {
         const [x, z] = toXZ(u * K, v * K);
-        let g = 0;
-        for (const [dx, dz] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) g = Math.max(g, groundAt(x + dx, z + dz));
-        return { x, y: g + c.h + up, z };
+        return { x, y: ringFloor(x, z) + c.h + up, z };
     });
+    // Cada aro con un giro brusco se acerca poco a poco al punto medio de sus vecinos (el primero
+    // y el último no se mueven), sin bajar nunca de su altura mínima sobre el suelo
+    for (let it = 0; it < 400; it++) {
+        let ok = true;
+        for (let k = 1; k < rings.length - 1; k++) {
+            const a = rings[k - 1], b = rings[k], n = rings[k + 1];
+            if (ringTurn(a, b, n) <= TURN_MAX) continue;
+            ok = false;
+            b.x += ((a.x + n.x) / 2 - b.x) * 0.15;
+            b.z += ((a.z + n.z) / 2 - b.z) * 0.15;
+            b.y = Math.max(b.y + ((a.y + n.y) / 2 - b.y) * 0.15, ringFloor(b.x, b.z) + c.h * 0.6);
+        }
+        if (ok) break;
+    }
+    return rings;
 }
 // Su aro de salida: un poco antes del primer aro, de cara a él (n: hacia dónde se cruza)
 export function circuitStart(c, rings = circuitRings(c)) {
-    const a = rings[0], b = rings[1], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    const x = a.x - ((b.x - a.x) / d) * 14, z = a.z - ((b.z - a.z) / d) * 14, y = Math.max(a.y, groundAt(x, z) + 5);
+    // (en la línea del primer tramo, también en altura: el primer aro no pide giro)
+    const a = rings[0], b = rings[1], d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1;
+    const x = a.x - ((b.x - a.x) / d) * 14, z = a.z - ((b.z - a.z) / d) * 14, y = Math.max(a.y - ((b.y - a.y) / d) * 14, groundAt(x, z) + 5);
     const n = new THREE.Vector3(a.x - x, a.y - y, a.z - z).normalize();
     return { x, y, z, n };
 }
@@ -1328,8 +1355,13 @@ export class DuckPond extends VoxelModel {
             const g = this.ringModel(last ? 0xffffff : color, RING_R, 32, 0.9, this.glowMat(last ? 0xffffff : color, 0.9, true));
             if (last) g.add(this.ringModel(color, RING_R - 0.6, 24, 0.9));
             g.position.set(r.x, r.y, r.z);
-            g.lookAt(next.x, next.y, next.z);
-            g.userData.n = new THREE.Vector3(next.x - r.x, next.y - r.y, next.z - r.z).normalize().multiplyScalar(last ? -1 : 1);
+            // De cara a la trayectoria: entre la llegada (del aro anterior o el de salida) y la salida
+            // hacia el siguiente, así se ve desde lejos por dónde hay que cruzarlo
+            const prev = rings[k - 1] || this.starts[i].at;
+            const inn = new THREE.Vector3(r.x - prev.x, r.y - prev.y, r.z - prev.z).normalize();
+            const n = last ? inn : new THREE.Vector3(next.x - r.x, next.y - r.y, next.z - r.z).normalize().add(inn).normalize();
+            g.lookAt(r.x + n.x, r.y + n.y, r.z + n.z);
+            g.userData.n = n;
             this.ringGroup.add(g);
             return g;
         });
