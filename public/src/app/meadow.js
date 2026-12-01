@@ -60,7 +60,7 @@ function enterDucks(to = null) {
 function updateEntryCine(dt) {
     const c = G.entryCine, cam = rig.camera;
     c.t += dt * G.CINE_SPEED;
-    const T = 3.6, k = Math.min(1, c.t / T), down = 1 - (1 - k) ** 3, p = c.e.g.position;
+    const T = 2.2, k = Math.min(1, c.t / T), down = 1 - (1 - k) ** 3, p = c.e.g.position;
     p.y = c.g0 + 26 * (1 - down) + (k < 1 ? Math.sin(c.t * 3) * 0.15 : 0);
     c.e.g.rotation.y = c.yaw + Math.PI + (1 - down) * 4; // (gira despacio al bajar)
     if (k < 1 && Math.random() < 0.6) farmParticles.spawn(p.x + (Math.random() - 0.5) * 1.2, p.y + 1 + Math.random(), p.z + (Math.random() - 0.5) * 1.2, 0, -0.6, 0, 0.12, 0.7, Math.random() < 0.5 ? 0xc4ecff : 0xffffff, 0);
@@ -73,17 +73,17 @@ function updateEntryCine(dt) {
     }
     if (c.t < T) {
         // Girando a su alrededor, mirándolo
-        const a = c.yaw + Math.PI + 1.1 - c.t * 0.35, r = 10 - down * 3;
+        const a = c.yaw + Math.PI + 1.1 - c.t * 0.55, r = 10 - down * 3;
         cam.position.set(p.x + Math.sin(a) * r, p.y + 2 + (1 - down) * 2, p.z + Math.cos(a) * r);
         cam.lookAt(p.x, p.y + 1.1, p.z);
     } else {
         // A sus ojos: la cámara se acerca y se gira hasta su mirada
-        const m = ease(Math.min(1, (c.t - T) / 1.5));
+        const m = ease(Math.min(1, (c.t - T) / 1));
         cam.position.lerpVectors(c.p0, new THREE.Vector3(p.x, c.g0 + 1.6, p.z), m);
         cam.quaternion.slerpQuaternions(c.q0, _q.setFromEuler(_e.set(-0.1, c.yaw, 0)), m);
         if (m > 0.3) c.e.g.visible = false; // (antes de meterse en él)
     }
-    if (at(T + 1.6, 'end')) {
+    if (at(T + 1.1, 'end')) {
         c.e.g.removeFromParent();
         G.entryCine = null;
         document.body.classList.remove('cine');
