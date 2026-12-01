@@ -69,7 +69,7 @@ export function createDuckView(model) {
     function show(def, host, got) {
         try {
             if (!gl) setup();
-            host.appendChild(canvas);
+            if (canvas.parentNode !== host) host.appendChild(canvas); // (moverlo reinicia su animación)
             const W = Math.max(40, Math.round(host.clientWidth / PX)), H = Math.max(30, Math.round(host.clientHeight / PX));
             gl.setSize(W, H, false);
             if (!cur || cur.def !== def) {

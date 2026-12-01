@@ -25,7 +25,7 @@ const SHOW = [['all', L('ALL', 'TODOS')], ['got', L('CAUGHT', 'ATRAPADOS')], ['m
 export function createPatodex({ root, state, sfx, canRide, onRide, onFav, model }) {
     const $ = (id) => root.querySelector(`#${id}`);
     const f = { show: 'all', tier: -1, biome: -1 };
-    let sel = null;
+    let sel = null, prev = null;
     const view = model ? createDuckView(model) : null; // (el pato en 3D en la ficha)
     // (los botones de rareza: su color y su nombre corto)
     const SHORT = [L('RARE', 'RARO'), L('EPIC', 'ÉPICO'), L('LEGEND.', 'LEGEND.'), L('MYTHIC', 'MÍTICO')];
@@ -36,17 +36,16 @@ export function createPatodex({ root, state, sfx, canRide, onRide, onFav, model 
         && (f.show === 'all' || (f.show === 'got' ? has(d) : f.show === 'miss' ? !has(d) : state.ducks.fav.includes(d.id))));
 
     function card(d) {
-        const S = SCENE[BIOMES[d.biome].id], got = has(d), R = d.rarity;
-        const stage = `<div class="dex-stage" style="--sky:${S[0]};--g1:${S[1]};--g2:${S[2]}"><i class="dex-shadow"></i><div class="dex-big">${duckPic(d, got)}</div></div>`;
+        const got = has(d), R = d.rarity;
         const tag = (t, c) => `<span class="dex-tag"${c ? ` style="background:${c}"` : ''}>${t}</span>`;
         if (got) {
-            return `${stage}<div class="dex-name" style="--c:${R.color}">${d.name}</div>`
+            return `<div class="dex-name" style="--c:${R.color}">${d.name}</div>`
                 + `<div class="dex-tags">${tag(R.name, R.color)}${tag(BIOMES[d.biome].name)}${tag(sizeName(d.size))}${tag(`x${state.ducks.caught[d.id]}`)}</div>`
                 + `<div class="dex-kind">${KIND_NAME(d)}</div>${stats(d)}`;
         }
         // (uno que falta: su silueta, su especie y lo raro que es que salga)
         const chance = (RARITY[d.tier].w / RARITY.reduce((a, r) => a + r.w, 0) / TIER_DUCKS[d.tier].length) * 100;
-        return `${stage}<div class="dex-name">???</div>`
+        return `<div class="dex-name">???</div>`
             + `<div class="dex-tags">${tag(R.name, R.color)}${tag(BIOMES[d.biome].name)}</div>`
             + `<div class="dex-kind">${KIND_NAME(d)}<br>${L('CHANCE PER DUCK', 'PROBABILIDAD POR PATO')} ~${chance < 0.1 ? chance.toFixed(2) : chance.toFixed(1)}%${R.hp > 1 ? `<br>${L(`NEEDS ${R.hp} LASSOS`, `HACEN FALTA ${R.hp} LAZOS`)}` : ''}</div>`;
     }
@@ -58,8 +57,14 @@ export function createPatodex({ root, state, sfx, canRide, onRide, onFav, model 
         $('dex-num').textContent = num(d);
         $('dex-count').textContent = got ? `x${D.caught[d.id] || 0}` : '';
         $('dex-card').innerHTML = card(d);
+        // El escenario del pato: siempre el mismo (con el canvas dentro: así no se rehace ni vuelve a
+        // empezar su animación de abrir); cambian su bioma y su pato, con un parpadeo de pantalla
+        const stg = $('dex-stage'), S = SCENE[BIOMES[d.biome].id];
+        stg.style.cssText = `--sky:${S[0]};--g1:${S[1]};--g2:${S[2]}`;
+        stg.querySelector('.dex-big').innerHTML = duckPic(d, has(d));
+        if (prev && prev !== d.id) { stg.classList.remove('dex-swap'); void stg.offsetWidth; stg.classList.add('dex-swap'); }
+        prev = d.id;
         // (el pato de verdad, en 3D, en vez del dibujo plano; si no hay WebGL, se queda el dibujo)
-        const stg = root.querySelector('.dex-stage');
         if (view && view.show(d, stg, has(d))) stg.classList.add('is-3d');
         // (los botones: montar, solo en el prado; al estanque, solo los que se tienen)
         const ride = $('dex-ride'), fav = $('dex-fav'), inPond = D.fav.includes(d.id);
