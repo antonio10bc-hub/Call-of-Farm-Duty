@@ -326,7 +326,7 @@ test('tierras salvajes: con las islas abiertas, el MAPA encuadra todo el mundo y
     expect(errors).toEqual([]);
 });
 
-test('tierras salvajes: de noche se encienden sus luces y la aurora; piedras flotantes; circuitos entre islas; el cartel avisa de un legendario', { tag: '@full' }, async ({ page }) => {
+test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por el valle; circuitos entre islas; el cartel avisa de un legendario', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?test');
     await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
@@ -343,6 +343,17 @@ test('tierras salvajes: de noche se encienden sus luces y la aurora; piedras flo
         return out;
     });
     expect(low).toEqual([]);
+    // (a pie también por el valle, la isla central: bajarse del pato fuera del prado deja ahí)
+    const foot = await page.evaluate(async () => {
+        const V = await import('/src/world/valley.js'), D = await import('/src/world/DuckPond.js');
+        let at = null;
+        for (let k = 0; k < V.GN * V.GN && !at; k += 7) { const x = V.cellX(k), z = V.cellZ(k); if (V.G.inside[k] && !V.isWater(x, z) && !D.inPond(x, z) && V.regionAt(x, z) !== V.OUT) at = { x, z }; }
+        game.ride.startLasso(at);
+        const r = [Math.abs(game.ride.x - at.x) < 0.01, Math.abs(game.ride.z - at.z) < 0.01];
+        game.ride.stop();
+        return r;
+    });
+    expect(foot).toEqual([true, true]);
     // De noche: las luces y la aurora, encendidas
     await page.evaluate(() => { game.dayNight.force = 'night'; });
     await expect.poll(() => page.evaluate(() => game.wilds.weather.children.filter((m) => m.visible && m.material && m.material.opacity > 0.2 && m.material.blending === 2).length)).toBeGreaterThanOrEqual(2);

@@ -1187,7 +1187,9 @@ function openWildsWorld() {
     wilds.show(true);
     pond.addWildSpots(wilds.props.spots.map((s) => ({ ...s, duckB: DUCK_B[s.b] })));
     const ground = (x, z) => wildGround(x, z) ?? groundAt(x, z), walk = (x, z) => inPond(x, z) || wildLand(x, z);
-    Object.assign(RIDE_WORLD, { ground, walk, roam: (x, z) => regionAt(x, z) !== OUT || wildLand(x, z), bound: { u0: -175, u1: 370, v0: -185, v1: 345 } });
+    // (a pie también se anda por todo el valle, la isla central, menos el agua; los patos salvajes, no)
+    const walkFoot = (x, z) => walk(x, z) || (regionAt(x, z) !== OUT && !isWater(x, z));
+    Object.assign(RIDE_WORLD, { ground, walk: walkFoot, roam: (x, z) => regionAt(x, z) !== OUT || wildLand(x, z), bound: { u0: -175, u1: 370, v0: -185, v1: 345 } });
     // (la vida del valle, también por las islas y a su altura)
     ambient.ground = ground;
     ambient.land = (x, z) => (regionAt(x, z) !== OUT && !isWater(x, z)) || wildLand(x, z);
@@ -1689,7 +1691,7 @@ function mountDuck(id) {
 }
 function dismount() {
     if (ride.mode !== 'ride' || tut) return;
-    ride.startLasso({ x: ride.x, z: ride.z }); // (de vuelta al prado: donde se baja, si es en él)
+    ride.startLasso({ x: ride.x, z: ride.z }); // (a pie donde se baja; si no se puede andar ahí, al prado)
     duckHud(HINT_LASSO());
 }
 // El primer pato atrapado: a volar a la fuerza (despegar, volar un rato y aterrizar)
