@@ -1245,8 +1245,8 @@ export class Farm {
         });
         const t = (v.turret = new Turret(this.theme.outline));
         t.root.scale.setScalar(S);
-        t.corner = 0;
-        t.root.position.copy(v.bases[0].root.position).setY(v.bases[0].top * S);
+        t.corner = 2; // empieza en la esquina de la derecha (la de cerca)
+        t.root.position.copy(v.bases[2].root.position).setY(v.bases[2].top * S);
         t.yaw = Math.atan2(f.cx - t.root.position.x, f.cz - t.root.position.z);
         t.hopT = TURRETS.hop;
         this.groupAt(f.cx, f.cz).add(t.root);

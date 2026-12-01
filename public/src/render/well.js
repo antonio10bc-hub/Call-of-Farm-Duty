@@ -110,6 +110,7 @@ export class WishingWell extends VoxelModel {
         const glow = (c) => this.own(new THREE.MeshBasicMaterial({ color: c }));
         this.runeMats = [glow(0xb87dff), glow(0x5af0ff)];
         const STONES = [0x6a6a78, 0x5a5a68, 0x7a7888];
+        this.stonePts = []; // (dónde está cada menhir: para que brillen un momento, ping)
         for (let k = 0; k < 7; k++) {
             const a = (k / 7) * Math.PI * 2 + 0.3;
             if (Math.abs(Math.atan2(Math.sin(a - 1.2), Math.cos(a - 1.2))) < 0.35) continue; // (el hueco del cartel)
@@ -118,6 +119,7 @@ export class WishingWell extends VoxelModel {
             st.rotation.y = -a + Math.PI / 2;
             st.rotation.z = (k % 3 === 1 ? 0.12 : k % 3 === 2 ? -0.08 : 0);
             r.add(st);
+            this.stonePts.push({ x, z, h, ry: st.rotation.y, rz: st.rotation.z });
             this.part(st, 0.62, h, 0.42, STONES[k % 3], 0, h / 2, 0);
             this.part(st, 0.5, 0.18, 0.36, STONES[(k + 1) % 3], 0, h + 0.09, 0);
             if (k % 2 === 0) this.part(st, 0.64, 0.12, 0.3, MOSS, 0, h * 0.35, 0.07, false);

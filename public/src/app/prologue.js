@@ -3,7 +3,7 @@
 import { sniper } from './snipe.js';
 import { $, G, addLights, canvas, music, renderer, scope, sfx, state } from './ctx.js';
 import * as THREE from 'three';
-import { BARN_DEF, dayNight, farm, farmParticles, farmScene, rig, rigFocus } from './world.js';
+import { BARN_DEF, dayNight, farm, rig } from './world.js';
 import { openBarn, popPlus, updateCounts } from './hud.js';
 import { startMusic } from './meadow.js';
 import { locked } from './input.js';
@@ -72,29 +72,34 @@ const prologueHooks = {
         rig.zoomTarget = 3.4;
         setTimeout(() => openBarn(true), 1100);
     },
-    // Una pista sobre el pozo de los deseos (al decir que hay más herramientas): un par de
-    // «pings» sutiles (un anillo que se abre en el suelo y unas chispas), sin mover la vista
+    // Una pista sobre el pozo de los deseos (al decir que hay más herramientas): sus menhires
+    // brillan en morado un momento, uno tras otro, y se apagan (sin mover la vista)
     wellGlow() {
-        const w = farm.well.root.getWorldPosition(new THREE.Vector3());
-        const ping = (delay) => setTimeout(() => {
-            const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 24, 1), new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-            ring.rotation.x = -Math.PI / 2;
-            ring.position.set(w.x, w.y + 0.15, w.z);
-            farmScene.add(ring);
-            farmParticles.burst(w.x, w.y + 1.4, w.z, 8, [0xffe03a, 0xffffff], { speed: 1.2, up: 2.2, size: 0.1, ttl: 0.7 });
-            sfx.play('tick');
-            const t0 = performance.now();
-            const step = () => {
-                const t = (performance.now() - t0) / 900;
-                ring.scale.setScalar(0.6 + t * 3.4);
-                ring.material.opacity = Math.max(0, 0.9 * (1 - t));
-                if (t < 1) return requestAnimationFrame(step);
-                farmScene.remove(ring);
-            };
-            requestAnimationFrame(step);
-        }, delay);
-        ping(0);
-        ping(450);
+        const W = farm.well, mat = new THREE.MeshBasicMaterial({ color: 0xb87dff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+        const glows = (W.stonePts || []).map((p, i) => {
+            const g = new THREE.Mesh(new THREE.BoxGeometry(0.8, p.h + 0.3, 0.6), mat.clone());
+            g.position.set(p.x, (p.h + 0.3) / 2, p.z);
+            g.rotation.set(0, p.ry, p.rz);
+            g.userData.delay = i * 0.08;
+            W.root.add(g);
+            return g;
+        });
+        sfx.play('tick');
+        const t0 = performance.now();
+        const step = () => {
+            const t = (performance.now() - t0) / 1000;
+            for (const g of glows) {
+                const k = t - g.userData.delay;
+                g.material.opacity = k < 0 ? 0 : k < 0.15 ? (k / 0.15) * 0.75 : Math.max(0, 0.75 * (1 - (k - 0.15) / 0.6));
+            }
+            if (t < 1.4) return requestAnimationFrame(step);
+            for (const g of glows) {
+                g.removeFromParent();
+                g.geometry.dispose();
+                g.material.dispose();
+            }
+        };
+        requestAnimationFrame(step);
     },
     cine(on) {
         document.body.classList.toggle('cine', on);

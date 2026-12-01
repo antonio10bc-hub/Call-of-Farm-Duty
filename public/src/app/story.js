@@ -80,7 +80,8 @@ const STORY = {
     house: {
         when: () => state.story.sold,
         // (la casa está aparcada: con la primera venta se abren las parcelas, a la venta)
-        at: () => (FARM.house.hidden ? { cx: BARN_DEF.x, cz: BARN_DEF.z + 6 } : { cx: farm.byId.house.def.x, cz: farm.byId.house.def.z + 4.5 }),
+        // (la primera venta es en el menú del mercader: brota en el pueblo, donde está la vista)
+        at: () => (FARM.house.hidden ? townAt() : { cx: farm.byId.house.def.x, cz: farm.byId.house.def.z + 4.5 }),
         lines: FARM.house.hidden ? [
             L('YOUR FIRST SALE! WELL DONE.', '¡TU PRIMERA VENTA! BIEN HECHO.'),
             L('I HAVE AN IDEA FOR THAT MONEY...', 'SE ME OCURRE UNA IDEA PARA USAR ESE DINERO...'),
@@ -252,6 +253,8 @@ function checkStory() {
     // Los del pueblo: tras su cinemática y su foto, también con el menú del mercader abierto
     if (!townCine && !wellCine && !G.duckCine && !G.wildsCine && !document.body.classList.contains('photo') && !menuOpen(['merchant'])) {
         // (solo el más alto que toque: los de debajo se dan por vistos, para no encadenar visitas)
+        // (la primera venta, igual: el menú se cierra y brota en el pueblo)
+        if (state.story.merchant && !state.story.house && STORY.house.when()) return magicVisit('house');
         const town = TOWN_STEPS.filter((k) => ready(k));
         if (town.length) {
             for (const k of town.slice(0, -1)) state.tell(k);
