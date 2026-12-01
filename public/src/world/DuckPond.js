@@ -301,6 +301,10 @@ export class DuckPond extends VoxelModel {
     // Un pato (mira hacia +x): cuerpo, alas (que baten), cola, cabeza con pico y ojos y, según su
     // especie, collar, cresta, penacho y aura. s: la escala
     model(def, s = 1.9 * def.size) {
+        // (el contorno, del mismo grosor que el del resto del mundo: si no, crece con el pato y en los
+        // grandes se ve tosco; quien pida otro, como la Patodex, pone el suyo en outlineW)
+        const own = this.outlineW;
+        if (own === undefined) this.outlineW = OUTLINE / s;
         const g = new THREE.Group(), body = new THREE.Group();
         g.add(body);
         this.part(body, 0.62, 0.32, 0.4, def.body, 0, 0.12, 0);
@@ -326,6 +330,7 @@ export class DuckPond extends VoxelModel {
         }
         g.scale.setScalar(s);
         if (Settings.art && Settings.artRarity && RARITY_INK[def.tier] !== undefined) this.rarityInk(g, def.tier); // (los de la cinemática no tienen rareza)
+        this.outlineW = own;
         return { g, body, head, wings };
     }
 
