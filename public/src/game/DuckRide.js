@@ -340,8 +340,11 @@ export class DuckRide {
         // El pato, debajo del jinete; la cámara, sobre su lomo (por detrás de la cabeza)
         const wob = this.air ? 0 : Math.abs(Math.sin(this.bob)) * 0.12;
         this.rider.yawG.position.set(this.x, this.y + wob, this.z);
-        const back = _v.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(-1.1);
-        camera.position.set(this.x + back.x, this.y + wob + 2.4, this.z + back.z);
+        // Mirando hacia abajo, la cámara se adelanta por encima de la cabeza y sube un poco: así el
+        // pato queda detrás y abajo, y no tapa lo que hay debajo
+        const low = Math.max(0, -this.pitch);
+        const back = _v.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(-1.1 + low * 2.6);
+        camera.position.set(this.x + back.x, this.y + wob + 2.4 + low * 1.2, this.z + back.z);
         camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     }
 }

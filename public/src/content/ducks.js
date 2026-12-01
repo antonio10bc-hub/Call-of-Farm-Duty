@@ -171,7 +171,7 @@ export const CIRCUITS = [
     { id: 'c3', name: L('VILLAGE EIGHT', 'OCHO DEL PUEBLO'), at: [124, 50], h: 9, shape: 'eight', n: 12, r: 20, vs: 0.8, color: 0x7dff4a },
     { id: 'c4', name: L('RIVER RUN', 'CARRERA DEL RÍO'), at: [112, 104], h: 4, shape: 'river', n: 12, r: 0, color: 0x3ae8c8 },
     { id: 'c5', name: L('PEAK SPIRAL', 'ESPIRAL DEL PICO'), at: [40, 12], h: 12, shape: 'spiral', n: 12, r: 12, color: 0x4ab8ff },
-    { id: 'c6', name: L('MEADOW ZIGZAG', 'ZIGZAG DEL PRADO'), at: [24, 60], h: 5, shape: 'zigzag', n: 10, r: 10, color: 0x8a6aff },
+    { id: 'c6', name: L('MEADOW ZIGZAG', 'ZIGZAG DEL PRADO'), at: [24, 68], h: 5, shape: 'zigzag', n: 10, r: 10, color: 0x8a6aff },
     { id: 'c7', name: L('GOAT STAR', 'ESTRELLA DE LAS CABRAS'), at: [16, 138], h: 8, shape: 'star', n: 10, r: 14, color: 0xff6ae0 },
     { id: 'c8', name: L('WATERFALL DIVE', 'PICADO DE LA CASCADA'), at: [77, 8], h: 4, shape: 'dive', n: 9, r: 0, color: 0xf6f3ea },
     { id: 'c9', name: L('GRAND TOUR', 'GRAN VUELTA'), at: [90, 100], h: 10, shape: 'tour', n: 14, r: 0, color: 0xffd23f },
@@ -201,6 +201,7 @@ export const CIRCUIT_BY_ID = Object.fromEntries(CIRCUITS.map((c) => [c.id, c]));
 const RIVER_RUN = [[100, 54], [103, 63], [103, 72], [99, 82], [106, 92], [114, 100], [124, 106], [132, 112], [128, 122], [122, 132], [128, 146], [136, 158]];
 const DIVE = [[77, 4, 22], [77, 10, 18], [76, 16, 14], [76, 22, 10], [75, 28, 6], [75, 34, 2], [72, 40, 1], [68, 46, 1], [62, 52, 3]];
 const TOUR = [[90, 100], [72, 86], [60, 62], [74, 40], [98, 36], [124, 50], [138, 74], [140, 104], [122, 128], [98, 140], [70, 140], [44, 118], [34, 96], [60, 96]];
+const SPREAD = 1.35, SPREAD_SKIP = ['path', 'river', 'dive', 'tour']; // (las islas, el río, la cascada y la gran vuelta ya van separados o siguen su sitio)
 export function circuitPath(c) {
     const [u0, v0] = c.at, n = c.n, out = [];
     for (let k = 0; k < n; k++) {
@@ -218,6 +219,11 @@ export function circuitPath(c) {
             case 'dive': out.push(DIVE[k]); break;
             default: out.push([...TOUR[k], (k % 4) * 2]); break;
         }
+    }
+    // Las formas del valle, más abiertas (SPREAD) alrededor de su centro: aros más separados
+    if (!SPREAD_SKIP.includes(c.shape)) {
+        const cu = out.reduce((s, p) => s + p[0], 0) / n, cv = out.reduce((s, p) => s + p[1], 0) / n;
+        for (const p of out) { p[0] = cu + (p[0] - cu) * SPREAD; p[1] = cv + (p[1] - cv) * SPREAD; }
     }
     return out;
 }
