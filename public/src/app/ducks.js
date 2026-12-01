@@ -5,6 +5,7 @@ import { G, INK, M, renderer, sfx, state } from './ctx.js';
 import { ambient, farm, farmParticles, farmScene, rig, rigFocus } from './world.js';
 import { RAINBOW, ico, medal, stage, uiButton } from './hud.js';
 import { closeSheets, enterDucks, select } from './meadow.js';
+import { leaveMap } from './input.js';
 import { inCine } from './shop.js';
 import { townCine } from './well.js';
 import * as THREE from 'three';
@@ -132,7 +133,9 @@ pond.onRare = (w) => {
 // El estanque de exhibición: los elegidos en la colección o, si no hay, las últimas especies atrapadas
 const showDucks = () => {
     const D = state.ducks;
-    return (D.fav.length ? D.fav : D.recent).map((id) => DUCK_BY_ID[id]).filter(Boolean);
+    // (y si no hay ninguno de esos, los atrapados: partidas de antes de que se guardaran los últimos)
+    const ids = D.fav.length ? D.fav : D.recent.length ? D.recent : Object.keys(D.caught).slice(-8);
+    return ids.map((id) => DUCK_BY_ID[id]).filter(Boolean);
 };
 pond.onOpen = () => pond.setShow(showDucks());
 // El fantasma de cada circuito: su mejor vuelta
@@ -167,8 +170,17 @@ for (const [kind, icon, tip] of [['toy', 'ball', L('GIVE THE DUCKS A TOY', 'DAR 
 document.getElementById('bubbles').appendChild(careBar);
 SE_LAND.care = careBar;
 function giveCare(kind) {
+    if (!pond.show.length) pond.setShow(showDucks());
     const r = pond.care.give(kind);
     if (!r) return;
+    // (la cámara se acerca al estanque para verlos comer o jugar)
+    if (r !== 'busy') {
+        const P = MEADOW.ponds[0];
+        leaveMap(false);
+        select(null);
+        rigFocus(P.x, P.z, groundAt(P.x, P.z));
+        rig.zoomTarget = 0.85;
+    }
     if (r === 'busy') return sfx.play('deny');
     sfx.play('ui');
     if (r === 'empty') stage(L('THE POND IS EMPTY', 'EL ESTANQUE ESTÁ VACÍO'), L('CATCH DUCKS TO FILL IT', 'ATRAPA PATOS PARA LLENARLO'));

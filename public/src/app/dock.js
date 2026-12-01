@@ -44,6 +44,9 @@ const DOCK = [
         go: () => dockGo(135, 15, () => openWell()) },
     { id: 'merchant', icon: 'market', label: L('MERCHANTS', 'MERCADERES'), show: () => !merchantClock.locked, alert: () => false, // (sin punto rojo: casi siempre hay alguno; ya dice cuántos con su número)
         go: () => { const c = vParcel(VILLAGE.cx, VILLAGE.cz); dockGo(c.x, c.z, () => openMerchant(MERCHANTS.find((d) => merchantCan(d.id))?.id || MERCHANTS.find((d) => farm.village.byId[d.id].open)?.id || G.curM)); } },
+    // (el prado de los patos, ya abierto: bajar a él directamente)
+    { id: 'ducks', icon: 'duck', label: L('DUCK VALLEY', 'VALLE DE LOS PATOS'), show: () => state.ducks.open, alert: () => false,
+        go: () => enterDucks() },
 ];
 for (const d of DOCK) {
     d.el = uiButton('dock-btn', d.go);
