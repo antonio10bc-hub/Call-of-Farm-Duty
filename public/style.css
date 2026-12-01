@@ -2781,3 +2781,10 @@ body.fx-thermal.predator .predator-hud { background: repeating-linear-gradient(0
 .dex-btn .dex-btn-ico::before { content: ''; position: absolute; left: 2px; right: 2px; top: 3px; height: 8px; background: #c8d8a0; border: 2px solid var(--ink); }
 .dex-btn .dex-btn-ico::after { content: ''; position: absolute; left: 4px; bottom: 2px; width: 4px; height: 4px; background: #ffcc33; border: 2px solid var(--ink); border-radius: 50%; }
 .dex-btn.hidden { display: none; }
+
+/* DEBUG: la barra de los capítulos de la historia (arriba, en medio; por encima de las cinemáticas) */
+.chapter-bar { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-family: var(--font); color: #fff6dc; background: rgba(42, 26, 14, .92); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.chapter-bar.hidden { display: none; }
+.chapter-bar .chapter-text { display: flex; flex-direction: column; gap: 4px; font-size: 8px; }
+.chapter-bar .chapter-text span { font-size: 6px; color: #e8c870; }
+.chapter-bar .unlock-one { font-size: 7px; }

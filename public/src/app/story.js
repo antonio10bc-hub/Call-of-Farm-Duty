@@ -9,7 +9,7 @@ import { select } from './meadow.js';
 import { leaveMap, tapBtn } from './input.js';
 import { inCine } from './shop.js';
 import { townCine, wellCine } from './well.js';
-import { caughtN, villageFull } from './ducks.js';
+import { caughtN, maybeDuckSecret, villageFull } from './ducks.js';
 import { VILLAGE } from '../content/merchants.js';
 import { DUCKS } from '../content/ducks.js';
 import { MEADOW } from '../world/DuckPond.js';
@@ -30,7 +30,7 @@ function townAt() {
 }
 function pondAt() {
     const P = MEADOW.ponds[0], x = P.x + P.r + 2, z = P.z + P.r * 0.5;
-    return { cx: x, cz: z, w: { x, y: groundAt(x, z), z } };
+    return { cx: x, cz: z, world: { x, y: groundAt(x, z), z } };
 }
 const STORY = {
     crop: {
@@ -252,7 +252,7 @@ function magicVisit(step) {
     select(null);
     leaveMap(false);
     // (el trigo flota alto: la vista algo por detrás, o algo más arriba en el prado, para que se vea entero)
-    if (r.w) rigFocus(r.w.x, r.w.z, r.w.y + 2);
+    if (r.world) rigFocus(r.world.x, r.world.z, r.world.y + 2); // (world: ya en el mundo; ojo, los rect de los campos tienen su propio w, el ancho)
     else rig.focus(r.cx, r.cz - 1.5);
     rig.zoomTarget = 1.2;
     // (el regalo, al decirlo; los hitos sin regalo cuentan ya al empezar; su cartel grande, cuando ya se ha ido)
@@ -269,7 +269,8 @@ function magicVisit(step) {
         rig.zoomTarget = 1;
         updateCounts();
         if (S.stage) setTimeout(() => stage(...S.stage), 200);
-    }, r.w);
+        if (step === 'full') maybeDuckSecret(); // (y ya, la cinemática de los patos, que esperaba a esta visita)
+    }, r.world);
 }
 
 // La llamada del mercader: suena hasta que se contesta; habla, cuelga y viene por primera vez

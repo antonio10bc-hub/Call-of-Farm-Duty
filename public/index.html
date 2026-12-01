@@ -356,6 +356,13 @@
     <!-- Para probar el pueblo: añade una cosa al azar, como si se la compraras a un mercader -->
     <button id="btn-add-decor" class="debug-btn add-decor-btn" data-es="+ OBJETO">+ OBJECT</button>
     <button id="btn-debug" class="debug-btn">DEBUG</button>
+    <!-- DEBUG: la barra de los capítulos de la historia (app/chapters.js) -->
+    <div id="chapter-bar" class="chapter-bar hidden">
+        <div class="chapter-text"><b id="chapter-name"></b><span id="chapter-hint"></span></div>
+        <button id="chapter-again" class="unlock-one" data-es="↺ REPETIR">↺ AGAIN</button>
+        <button id="chapter-next" class="unlock-one" data-es="SIGUIENTE ▶">NEXT ▶</button>
+        <button id="chapter-exit" class="unlock-one" data-es="✕ MI PARTIDA">✕ MY GAME</button>
+    </div>
     <div id="debug" class="screen settings debug-screen hidden">
         <h2 class="end-title">DEBUG</h2>
         <button id="btn-debug-close" class="btn home-btn"><span class="home-icon"></span><span data-es="VOLVER">BACK</span></button>
@@ -506,7 +513,10 @@
         </section>
         <!-- La historia: cada visita del trigo mágico (y la llamada del mercader), una a una -->
         <section class="debug-box" id="debug-story" data-sec="story">
-            <div class="debug-box-title" data-es="HISTORIA: VER CADA MOMENTO">STORY: PLAY EACH MOMENT</div>
+            <div class="debug-box-title" data-es="CAPÍTULOS: EN UNA PARTIDA DE VERDAD">CHAPTERS: IN A REAL GAME</div>
+            <div class="ks-row"><span data-es="GUARDA TU PARTIDA Y MONTA UNA JUSTO ANTES DE ESE MOMENTO; LO ÚLTIMO LO HACES TÚ">SAVES YOUR GAME AND SETS UP ONE RIGHT BEFORE THAT MOMENT; YOU DO THE LAST STEP</span></div>
+            <div class="ks-row unlock-row story-row" id="dbg-chapters"></div>
+            <div class="debug-box-title" data-es="SOLO EL DIÁLOGO, AQUÍ MISMO">ONLY THE DIALOGUE, RIGHT HERE</div>
             <div class="ks-row unlock-row story-row" id="dbg-story"></div>
             <button id="btn-prologue-2" class="btn btn-small set-btn" data-es="VER EL PRÓLOGO">WATCH PROLOGUE</button>
         </section>

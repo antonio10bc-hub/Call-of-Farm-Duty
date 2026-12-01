@@ -11,6 +11,7 @@ import { FARM } from '../content/farm.js';
 import { FarmState } from '../game/FarmState.js';
 import { Settings } from '../core/Settings.js';
 import { L } from '../core/I18n.js';
+import './chapters.js';
 
 // ---------- Depuración de la casa (la tabla de la derecha) ----------
 // Lo que necesita recargar la página (bajar de nivel o repetir la cinemática del ovni: la

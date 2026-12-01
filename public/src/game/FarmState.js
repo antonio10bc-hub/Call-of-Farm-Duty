@@ -218,6 +218,10 @@ export class FarmState {
     }
 
     // Borra la partida (cosecha y campos); los ajustes y el idioma se quedan
+    static get KEY() {
+        return KEY;
+    }
+
     static reset() {
         try {
             for (const k of [KEY, ...OLD_KEYS]) localStorage.removeItem(k);

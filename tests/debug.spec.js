@@ -249,3 +249,30 @@ test('debug: la historia, cada momento uno a uno', { tag: '@full' }, async ({ pa
     expect(await page.evaluate(() => !!game.state.story.merchant)).toBe(false);
     expect(errors).toEqual([]);
 });
+
+// Los capítulos: guardan tu partida, montan una justo antes del momento (aquí, mejorar el trigo
+// a nv.2) y el juego lo dispara solo; la barra pasa al siguiente y vuelve a tu partida
+test('debug: los capítulos de la historia, en una partida de verdad', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test&progress');
+    await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
+    await page.evaluate(() => { game.state.items.gold = 1234; game.state.save(); });
+    await page.locator('#btn-debug').click();
+    await tab(page, 'HISTORIA');
+    await page.locator('#dbg-chapters .unlock-one', { hasText: 'RACHAS DE CULTIVOS' }).click();
+    await expect(page.locator('#chapter-bar')).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
+    expect(await page.evaluate(() => [game.state.prologue, game.state.fields.wheat.level, !!game.state.story.crop])).toEqual([true, 0, false]);
+    await page.evaluate(() => game.upgradeField('wheat'));
+    await expect.poll(() => page.evaluate(() => !!game.prologue.talking), { timeout: 20_000 }).toBe(true);
+    expect(await page.evaluate(() => Number.isFinite(game.rig.x + game.rig.z + game.rig.y))).toBe(true);
+    // El siguiente: el trigo en nv.2, con las rachas ya regaladas
+    await page.locator('#chapter-next').click();
+    await expect(page.locator('#chapter-name')).toContainText('RACHAS ALIEN', { timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => window.game && [game.state.fields.wheat.level, !!game.state.story.crop].join()), { timeout: 60_000 }).toBe('1,true');
+    // Y de vuelta a tu partida, tal cual
+    await page.locator('#chapter-exit').click();
+    await expect.poll(() => page.evaluate(() => window.game && game.state.items.gold), { timeout: 60_000 }).toBe(1234);
+    await expect(page.locator('#chapter-bar')).toBeHidden();
+    expect(errors).toEqual([]);
+});
