@@ -75,11 +75,13 @@ tapBtn('btn-home-reset', () => {
 });
 // Borrar el progreso: el primer toque arma el botón y el segundo (antes de 3 s) borra y recarga
 let resetArmed = 0;
-tapBtn('btn-prologue', () => {
-    state.prologue = false;
-    state.save();
-    location.reload();
-});
+for (const id of ['btn-prologue', 'btn-prologue-2']) {
+    tapBtn(id, () => {
+        state.prologue = false;
+        state.save();
+        location.reload();
+    });
+}
 tapBtn('btn-reset', () => {
     const el = $('btn-reset');
     if (!resetArmed) {

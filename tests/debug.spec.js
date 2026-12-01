@@ -223,3 +223,29 @@ test('debug en cuatro apartados: botones a la izquierda, ninguno abierto al entr
     await expect(page.locator('#debug-village')).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+// La historia: cada visita del trigo mágico se lanza sola desde el debug (en el pueblo, en el
+// prado y la llamada del mercader), sin tocar lo ya contado
+test('debug: la historia, cada momento uno a uno', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    await openFarm(page);
+    await page.locator('#btn-debug').click();
+    await tab(page, 'HISTORIA');
+    await expect(page.locator('#dbg-story .unlock-one')).toHaveCount(15);
+    for (const name of ['NACE EL PUEBLO', 'FINAL SECRETO']) {
+        await page.locator('#dbg-story .unlock-one', { hasText: name }).click();
+        await expect(page.locator('#debug')).toBeHidden();
+        await expect.poll(() => page.evaluate(() => !!game.prologue.talking), { timeout: 20_000 }).toBe(true);
+        await expect.poll(async () => {
+            await page.evaluate(() => game.prologue.talking && game.prologue.next());
+            return page.evaluate(() => !game.prologue.active);
+        }, { timeout: 30_000, intervals: [150] }).toBe(true);
+        await page.locator('#btn-debug').click();
+    }
+    await page.locator('#dbg-story .unlock-one', { hasText: 'LLAMADA DEL MERCADER' }).click();
+    await expect(page.locator('#call')).toBeVisible();
+    for (let i = 0; i < 5; i++) await page.locator('#call-btn').click();
+    await expect(page.locator('#call')).toBeHidden();
+    expect(await page.evaluate(() => !!game.state.story.merchant)).toBe(false);
+    expect(errors).toEqual([]);
+});

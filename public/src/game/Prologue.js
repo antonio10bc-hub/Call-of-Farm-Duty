@@ -16,13 +16,15 @@ export const LINES = {
     come: L('COME, LET ME SHOW YOU SOMETHING.', 'VEN, DEJA QUE TE MUESTRE ALGO.'),
     space: L('YES, INDEED: WE ARE IN SPACE.', 'EFECTIVAMENTE, ESTAMOS EN EL ESPACIO.'),
     wow: L('IMPRESSIVE, RIGHT?', '¿IMPRESIONANTE, VERDAD?'),
-    anyway: L('ANYWAY, WHERE WAS I.', 'BUENO, A LO QUE IBA.'),
+    notThis: L('BUT NO, THIS IS NOT WHAT I WAS GOING TO TELL YOU.', 'PERO NO, ESTO NO ERA LO QUE TE IBA A CONTAR.'),
+    back: L("LET'S GO BACK TO THE FARM.", 'VOLVAMOS A LA GRANJA.'),
     enough: L('ENOUGH FOOLING AROUND.', 'DÉJATE DE TONTERÍAS.'),
     tool: L('NO JOB IS HARD WITH THE RIGHT TOOL.', 'NO HAY TRABAJO DIFÍCIL CON LA HERRAMIENTA ADECUADA.'),
     aim: L('NOW AIM AT ME.', 'AHORA, APÚNTAME.'),
-    remember: L("DON'T FORGET WHAT I TAUGHT YOU.", 'NO OLVIDES LO QUE TE HE ENSEÑADO.'),
-    barn: L('YOU CAN USE MY OLD BARN.', 'PUEDES USAR MI VIEJO GRANERO.'),
-    now: L('NOW, YES: YOU ONLY HAVE YOURSELF.', 'AHORA SÍ, DEPENDES DE TI MISMO.'),
+    legend: L('LEGEND SAYS THAT SOMEWHERE NOT FAR FROM HERE...', 'DICE LA LEYENDA QUE EN ALGÚN LUGAR NO MUY LEJOS DE AQUÍ...'),
+    price: L('...FOR A FAIR PRICE, YOU CAN FIND MORE TOOLS.', '...POR UN PRECIO JUSTO, PUEDES ENCONTRAR MÁS HERRAMIENTAS.'),
+    barn: L('YOU CAN USE MY OLD BARN TO KEEP THEM.', 'PUEDES USAR MI VIEJO GRANERO PARA GUARDARLAS.'),
+    now: L("NOW I'M REALLY LEAVING: IT'S ALL UP TO YOU.", 'AHORA SÍ, ME MARCHO: YA SOLO DEPENDES DE TI MISMO.'),
     luck: L('GOOD LUCK.', 'BUENA SUERTE.'),
     again: L('WE WILL MEET AGAIN.', 'VOLVEREMOS A ENCONTRARNOS.'),
 };
@@ -385,7 +387,7 @@ export class Prologue {
         this.orbit = 0;
         this.hooks.flash(0xffffff, 1);
         this.hooks.sfx.play('secret');
-        this.after(1.4, () => this.talk([LINES.space, LINES.wow, LINES.anyway], () => {
+        this.after(1.4, () => this.talk([LINES.space, LINES.wow, LINES.notThis, LINES.back], () => {
             this.fade = { t: 0, len: 2.6, color: 0xffffff, then: () => this.startTower() };
         }));
     }
@@ -564,12 +566,12 @@ export class Prologue {
         this.hooks.flash(0xffffff, 1);
         this.hooks.cine(true);
         this.place(15, 18); // (delante del granero)
-        this.after(3.0, () => this.talk([LINES.remember, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 1: () => this.hooks.openBarn() }));
+        this.after(3.0, () => this.talk([LINES.legend, LINES.price, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 2: () => this.hooks.openBarn() }));
     }
 
     // El trigo mágico, en el mapa en (x, z) (coordenadas de parcela); grow: brota desde el suelo
-    place(x, z, grow = false) {
-        const w = toWorld(x, z);
+    // (w: el punto ya en el mundo, para lo que no está en una parcela: el pueblo, el prado)
+    place(x, z, grow = false, w = toWorld(x, z)) {
         this.magic = new MagicWheat(this.theme.outline);
         this.magic.base = 3.2;
         this.magic.root.position.set(w.x, w.y, w.z);
@@ -597,12 +599,12 @@ export class Prologue {
     // ---------- 5. Más tarde, en la partida: sus visitas (los regalos de la historia) ----------
     // Brota en el mapa en (x, z) con un rayo de colores, dice lines (on: { i: fn } al salir la
     // línea i: el regalo) y se va; al acabar, then()
-    visit(x, z, lines, on, then) {
+    visit(x, z, lines, on, then, w) {
         this.phase = 'map';
         this.locked = true;
         this.queue = [];
         this.hooks.cine(true);
-        this.place(x, z, true);
+        this.place(x, z, true, w);
         this.hooks.sfx.play('secret');
         this.after(1.1, () => this.talk(lines, () => this.goAway(then), on));
     }

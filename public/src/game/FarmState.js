@@ -25,7 +25,7 @@ const BARN = FARM.barn.levels;
 const HOUSE = FARM.house.levels;
 const OLD_KEYS = ['cofd.farm.v3', 'cofd.farm.v2']; // v3: un solo campo de trigo
 const levelsOf = (id) => FIELD_BY_ID[id].levels;
-const STORY = ['crop', 'alien', 'box', 'merchant', 'sold', 'house'];
+const STORY = ['crop', 'alien', 'box', 'merchant', 'sold', 'house', 'town1', 'town2', 'town5', 'town10', 'full', 'turret', 'wish', 'flown', 'wilds', 'ending'];
 const growMs = (id) => CROPS[FIELD_BY_ID[id].crop].growTime * 1000;
 
 const MERCHANT_FRESH = () => ({ visit: -1, orders: [], trust: 0, streak: 0, missed: 0, mood: 'neutral', gift: null });
@@ -71,6 +71,8 @@ export class FarmState {
         //   merchant  los tomates al máximo: llama el mercader y viene por primera vez
         //   sold      la primera venta al mercader
         //   house     tras ella, el trigo mágico abre la casa (y las parcelas, a la venta)
+        //   town1, town2, town5, town10, full, turret, wish, flown, wilds, ending: sus visitas de
+        //             después (los hitos del pueblo, la torreta, el pozo y los patos: app/story.js)
         this.story = {};
         // Parcelas compradas con oro (content/farm.js: lands)
         this.lands = Object.fromEntries(FARM.lands.filter((l) => l.sale).map((l) => [l.id, false]));
@@ -189,7 +191,7 @@ export class FarmState {
                     if (!w.unlocked) Object.assign(w, { unlocked: true, plantedAt: Date.now() - growMs('wool'), left: this.sheaves('wool') }); // (sin guardar a medio cargar)
                 }
                 // La historia (las partidas de antes: lo que ya habrían visto, por cómo van)
-                if (d.story && typeof d.story === 'object') for (const k of STORY) this.story[k] = !!d.story[k];
+                if (d.story && typeof d.story === 'object') for (const k of STORY) if (d.story[k]) this.story[k] = true;
                 else {
                     const w = this.fields.wheat, t = this.fields.wool, met = t.unlocked && this.maxed('wool');
                     Object.assign(this.story, { crop: w.unlocked && w.level >= 1, alien: w.unlocked && w.level >= 2, box: w.unlocked && this.maxed('wheat'), merchant: met, sold: met, house: met });

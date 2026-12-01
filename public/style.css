@@ -1488,6 +1488,8 @@ body.prologue .snipe-ui > :not(#reticle) { display: none !important; }
 .debug-screen .ks-step { width: 24px; height: 22px; font-size: 11px; border-width: 2px; }
 .debug-screen .unlock-one { font-size: 6px; padding: 5px 5px; max-width: 58%; }
 .debug-screen .unlock-one.set { background: #8fd14f; }
+.debug-screen .story-row { flex-wrap: wrap; justify-content: flex-start; gap: 5px; }
+.debug-screen .story-row .unlock-one { max-width: none; }
 .debug-screen .set-btn { font-size: 8px; padding: 7px 8px; }
 .debug-screen .toggles-col .toggle { font-size: 9px; padding-top: 8px; padding-bottom: 8px; }
 }

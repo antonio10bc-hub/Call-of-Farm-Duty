@@ -364,7 +364,7 @@ function refreshDebug() {
     if (FARM.house.hidden) $('debug-home').classList.add('parked');
     // Cinco apartados, cada uno con sus cajas una al lado de otra
     const GROUPS = [['game', L('GAME', 'PARTIDA'), ['farm', 'unlock', 'fields']], ['world', L('WORLD', 'MUNDO'), ['time', 'snipe', 'box']],
-        ['shot', L('SHOOTING', 'DISPARO'), ['feel', 'streaks']], ['village', L('VILLAGE', 'PUEBLO'), ['merchant', 'village', 'well', 'home']], ['ducks', L('DUCKS', 'PATOS'), ['ducks']]];
+        ['shot', L('SHOOTING', 'DISPARO'), ['feel', 'streaks']], ['village', L('VILLAGE', 'PUEBLO'), ['merchant', 'village', 'well', 'home']], ['ducks', L('DUCKS', 'PATOS'), ['ducks']], ['story', L('STORY', 'HISTORIA'), ['story']]];
     const boxes = [...document.querySelectorAll('#debug .debug-box:not(.parked)')];
     const show = (key) => {
         const g = GROUPS.find((x) => x[0] === key);

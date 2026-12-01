@@ -2,12 +2,18 @@
 // (parte de lo que era main.js; el orden de los imports de app/ mantiene el orden de arranque)
 import './debug.js';
 import { $, G, merchantClock, sfx, state } from './ctx.js';
-import { BARN_DEF, farm, rig } from './world.js';
+import { BARN_DEF, farm, rig, rigFocus } from './world.js';
 import { prologue } from './prologue.js';
 import { magicReveal, refreshGates, reveals, stage, updateCounts, vParcel } from './hud.js';
 import { select } from './meadow.js';
 import { leaveMap, tapBtn } from './input.js';
 import { inCine } from './shop.js';
+import { townCine, wellCine } from './well.js';
+import { caughtN, villageFull } from './ducks.js';
+import { VILLAGE } from '../content/merchants.js';
+import { DUCKS } from '../content/ducks.js';
+import { MEADOW } from '../world/DuckPond.js';
+import { groundAt } from '../world/valley.js';
 import { FARM } from '../content/farm.js';
 import { L } from '../core/I18n.js';
 
@@ -17,6 +23,15 @@ import { L } from '../core/I18n.js';
 // alienígenas (y empiezan a venir alienígenas); al máximo, la caja sorpresa. Con los tomates al
 // máximo llama el mercader y viene por primera vez; tras la primera venta, el trigo mágico abre la
 // casa (y las parcelas, a la venta). Cada cosa, una vez (state.story)
+// Dónde brota en el pueblo (en la plaza, algo por delante) y en el prado (ya en el mundo: no está en una parcela)
+function townAt() {
+    const p = vParcel(VILLAGE.cx, VILLAGE.cz + 4);
+    return { cx: p.x, cz: p.z };
+}
+function pondAt() {
+    const P = MEADOW.ponds[0], x = P.x + P.r + 2, z = P.z + P.r * 0.5;
+    return { cx: x, cz: z, w: { x, y: groundAt(x, z), z } };
+}
 const STORY = {
     crop: {
         when: () => state.fields.wheat.unlocked && state.fields.wheat.level >= 1,
@@ -24,8 +39,7 @@ const STORY = {
         lines: [
             L("YOU'RE DOING REALLY WELL!", '¡LO ESTÁS HACIENDO MUY BIEN!'),
             L('I HAVE A GIFT FOR YOU.', 'TENGO UN REGALO PARA TI.'),
-            L('HARVEST IN A ROW AND YOU WILL EARN GRENADES.', 'RECOGE SEGUIDO Y GANARÁS GRANADAS.'),
-            L('YOU CAN SEE AND MANAGE YOUR STREAKS IN THE ARMORY, IN YOUR BARN.', 'PUEDES VER Y GESTIONAR TUS RACHAS EN EL ARMAMENTO, EN TU GRANERO.'),
+            L('HARVEST LOTS OF CROPS IN A ROW AND YOU CAN THROW SPECIAL GRENADES.', 'SI RECOGES MUCHOS CULTIVOS SEGUIDOS, PUEDES LANZAR GRANADAS ESPECIALES.'),
         ],
         gift: 1,
         stage: [L('NEW: CROP STREAKS!', '¡NUEVO: RACHAS DE CULTIVOS!'), L('HARVEST IN A ROW TO EARN GRENADES', 'RECOGE SEGUIDO PARA GANAR GRANADAS')],
@@ -34,12 +48,13 @@ const STORY = {
         when: () => state.fields.wheat.unlocked && state.fields.wheat.level >= 2,
         at: () => farm.fields.wheat.rect,
         lines: [
+            L('GOT A SECOND?', '¿TIENES UN SEGUNDO?'),
             L('CAREFUL...', 'TEN CUIDADO...'),
-            L('SOMETIMES THEY TRY TO STEAL YOUR CROPS.', 'A VECES INTENTAN ROBARTE LOS CULTIVOS.'),
+            L('SOMETIMES THEY WILL TRY TO STEAL YOUR CROPS.', 'A VECES INTENTARÁN ROBARTE LOS CULTIVOS.'),
             L("I'LL LEAVE YOU A SECRET TOOL TO HELP YOU DEFEND THEM.", 'TE DEJO UNA HERRAMIENTA SECRETA PARA FACILITARTE LA DEFENSA.'),
             L('SHOOT THE THIEVES TO EARN IT. YOU WILL FIND IT IN THE ARMORY, WITH YOUR OTHER STREAKS.', 'ABATE A LOS LADRONES PARA GANARLA. LA TIENES EN EL ARMAMENTO, CON TUS OTRAS RACHAS.'),
         ],
-        gift: 2,
+        gift: 3,
         stage: [L('NEW: ALIEN STREAKS!', '¡NUEVO: RACHAS ALIENÍGENAS!'), L('SHOOT THE THIEVES: MISSILE, BOMBER AND NUKE', 'ABATE A LOS LADRONES: MISIL, BOMBARDERO Y NUCLEAR')],
     },
     box: {
@@ -48,8 +63,8 @@ const STORY = {
         lines: [
             L('YOUR WHEAT IS AT ITS BEST!', '¡TU TRIGO ESTÁ AL MÁXIMO!'),
             L('ONE MORE UPGRADE AND YOU CAN AUTOMATE IT.', 'SI LO SUBES UN NIVEL MÁS, PODRÁS AUTOMATIZARLO.'),
-            L("AND FOR NEXT TIME, I'LL LEAVE YOU A GIFT TO MAKE HARVESTING EASIER.", 'Y PARA LA PRÓXIMA VEZ, TE DEJO UN REGALO QUE TE AYUDARÁ A COSECHAR MÁS FÁCILMENTE.'),
-            L('IT WILL SHOW UP NEXT TIME YOU HARVEST SOMETHING. LOOK AT THE TOWERS ACROSS FROM YOU.', 'APARECERÁ LA PRÓXIMA VEZ QUE COSECHES ALGO. MIRA EN LAS TORRES DE ENFRENTE.'),
+            L("AND FOR THE NEXT TIME YOU HARVEST, I'LL LEAVE YOU A GIFT...", 'Y PARA LA PRÓXIMA VEZ QUE RECOJAS CULTIVOS, TE DEJO UN REGALO...'),
+            L('LOOK CLOSELY AT THE TOWERS ACROSS FROM YOU.', 'MIRA BIEN EN LAS TORRES DE ENFRENTE.'),
         ],
         gift: 2,
         stage: [L('NEW: MYSTERY BOX!', '¡NUEVO: CAJA SORPRESA!'), L('IT SHOWS UP ON A TOWER: JUMP THERE AND SHOOT IT', 'SALE EN UNA TORRE: SALTA A ELLA Y DISPÁRALE')],
@@ -72,8 +87,144 @@ const STORY = {
         stage: FARM.house.hidden ? [L('PLOTS FOR SALE!', '¡PARCELAS A LA VENTA!'), L('BUY THEM WITH GOLD, IN ANY ORDER', 'CÓMPRALAS CON ORO, EN EL ORDEN QUE QUIERAS')]
             : [L('HOUSE UNLOCKED!', '¡CASA DESBLOQUEADA!'), L('AND THE PLOTS ARE FOR SALE', 'Y LAS PARCELAS, A LA VENTA')],
     },
+    // ---------- Los hitos de después (cada uno con sus frases; sin regalo: su cartel al irse) ----------
+    // El pueblo, en sus niveles ya celebrados (state.villageLv: después de su cinemática)
+    town1: {
+        when: () => state.villageLv >= 1,
+        at: townAt,
+        lines: [
+            L('SEE THAT CRATER? SOMETHING FELL THERE A LONG TIME AGO.', '¿VES ESE CRÁTER? ALGO CAYÓ AHÍ HACE MUCHO.'),
+            L('NOW IT IS A PLAZA.', 'AHORA ES UNA PLAZA.'),
+            L('EVERYTHING YOU BUY FROM THE MERCHANTS WILL MAKE THE VILLAGE GROW.', 'CADA COSA QUE COMPRES A LOS MERCADERES HARÁ CRECER EL PUEBLO.'),
+        ],
+        stage: [L('YOUR VILLAGE IS BORN!', '¡NACE TU PUEBLO!'), L('BUY DECORATIONS TO MAKE IT GROW', 'COMPRA ADORNOS PARA QUE CREZCA')],
+    },
+    town2: {
+        when: () => state.villageLv >= 2,
+        at: townAt,
+        lines: [
+            L('MORE NEIGHBOURS ARE COMING. ALL VERY... NORMAL.', 'VIENEN MÁS VECINOS. TODOS MUY... NORMALES.'),
+            L("DON'T ASK WHY THEY GLOW.", 'NO PREGUNTES POR QUÉ BRILLAN.'),
+            L('TREAT THEM WELL AND THEY WILL PAY YOU BETTER.', 'TRÁTALOS BIEN Y TE PAGARÁN MEJOR.'),
+        ],
+        stage: [L('NEW NEIGHBOURS!', '¡NUEVOS VECINOS!'), L('EARN THEIR TRUST', 'GÁNATE SU CONFIANZA')],
+    },
+    town5: {
+        when: () => state.villageLv >= 5,
+        at: townAt,
+        lines: [
+            L("YOU'RE HALFWAY THERE.", 'YA VAS POR LA MITAD.'),
+            L('SEE THAT AVENUE? IT LEADS TO THE MOTHERSHIP.', '¿VES ESA AVENIDA? LLEVA A LA NAVE MADRE.'),
+            L("THEY DIDN'T COME FOR THE WOOL, FARMER. THEY CAME FOR SOMETHING THAT GROWS HERE.", 'ELLOS NO VINIERON POR LA LANA, GRANJERO. VINIERON POR ALGO QUE CRECE AQUÍ.'),
+        ],
+        stage: [L('HALF A VILLAGE!', '¡MEDIO PUEBLO!'), L('KEEP IT GROWING', 'SIGUE HACIÉNDOLO CRECER')],
+    },
+    town10: {
+        when: () => state.villageLv >= 10,
+        at: townAt,
+        lines: [
+            L('LOOK WHAT YOU HAVE BUILT. FROM A CRATER TO A CITY.', 'MIRA LO QUE HAS LEVANTADO. DE UN CRÁTER A UNA CIUDAD.'),
+            L("WHEN NOT A SINGLE DECORATION IS MISSING, I'LL SHOW YOU MY LAST SECRET.", 'CUANDO NO FALTE NI UN ADORNO, TE ENSEÑARÉ MI ÚLTIMO SECRETO.'),
+        ],
+        stage: [L('A CITY!', '¡UNA CIUDAD!'), L('COMPLETE THE VILLAGE', 'COMPLETA EL PUEBLO')],
+    },
+    // El pueblo completo: justo antes de la cinemática de los patos (que espera a esta visita)
+    full: {
+        when: () => villageFull() && !state.ducks.open,
+        at: townAt,
+        lines: [
+            L('YOU DID IT.', 'LO HAS CONSEGUIDO.'),
+            L('NOW LISTEN... CAN YOU HEAR IT?', 'AHORA ESCUCHA... ¿LO OYES?'),
+            L('QUACK.', 'CUAC.'),
+            L('THEY WERE ALWAYS HERE, HIDING. NOW THEY TRUST YOU.', 'SIEMPRE ESTUVIERON AQUÍ, ESCONDIDOS. YA CONFÍAN EN TI.'),
+        ],
+    },
+    // La primera torreta (en su campo)
+    turret: {
+        when: () => Object.values(state.fields).some((f) => f.turrets),
+        at: () => {
+            const id = Object.keys(state.fields).find((k) => state.fields[k].turrets);
+            return farm.fields[id] ? farm.fields[id].rect : farm.fields.wheat.rect;
+        },
+        lines: [
+            L('A TURRET! NOW THE FIELD WORKS FOR YOU.', '¡UNA TORRETA! AHORA EL CAMPO TRABAJA PARA TI.'),
+            L("DON'T FORGET TO KEEP IT FED WITH AMMO.", 'NO TE OLVIDES DE TENERLA BIEN DE MUNICIÓN.'),
+        ],
+        stage: [L('AUTOMATIC FARM!', '¡GRANJA AUTOMÁTICA!'), L('THE TURRETS HARVEST BY THEMSELVES', 'LAS TORRETAS RECOGEN SOLAS')],
+    },
+    // El primer deseo en el pozo (junto al granero)
+    wish: {
+        when: () => (state.arsenal.wishes | 0) > 0,
+        at: () => ({ cx: BARN_DEF.x, cz: BARN_DEF.z + 6 }),
+        lines: [
+            L('AH, THE WISHING WELL.', 'AH, EL POZO DE LOS DESEOS.'),
+            L('I ONCE WISHED NOT TO BE JUST A PLAIN STALK OF WHEAT...', 'YO LE PEDÍ UNA VEZ NO SER UN SIMPLE TRIGO...'),
+            L('...AND HERE I AM, TALKING TO YOU. CAREFUL WHAT YOU WISH FOR.', '...Y AQUÍ ME TIENES, HABLANDO CONTIGO. CUIDADO CON LO QUE PIDES.'),
+        ],
+    },
+    // Los patos: el primer vuelo, las islas y el final secreto (en el prado)
+    flown: {
+        when: () => state.ducks.flown,
+        at: pondAt,
+        lines: [
+            L('I KNEW YOU COULD FLY!', '¡SABÍA QUE PODÍAS VOLAR!'),
+            L('WELL, THE DUCK FLIES. YOU JUST HOLD ON.', 'BUENO, EL PATO VUELA. TÚ TE AGARRAS.'),
+            L('FOLLOW THE GLOWING RINGS.', 'SIGUE LOS AROS BRILLANTES.'),
+        ],
+    },
+    wilds: {
+        when: () => state.ducks.wilds,
+        at: pondAt,
+        lines: [
+            L('EIGHT FLOATING ISLANDS.', 'OCHO ISLAS FLOTANTES.'),
+            L('I WAS BORN ON ONE OF THEM, YOU KNOW?', 'YO NACÍ EN UNA DE ELLAS, ¿SABES?'),
+            L('THE RAREST DUCKS LIVE UP THERE.', 'LOS PATOS MÁS RAROS VIVEN ALLÍ ARRIBA.'),
+        ],
+    },
+    ending: {
+        when: () => caughtN() >= DUCKS.length,
+        at: pondAt,
+        lines: [
+            L('ALL THE DUCKS. ALL OF THEM.', 'TODOS LOS PATOS. TODOS.'),
+            L("YOU DON'T NEED ME ANYMORE, FARMER.", 'YA NO ME NECESITAS, GRANJERO.'),
+            L('I TOLD YOU WE WOULD MEET AGAIN...', 'TE DIJE QUE VOLVERÍAMOS A ENCONTRARNOS...'),
+            L("...AND THAT IT WOULDN'T TAKE YOU A LIFETIME.", '...Y QUE NO TARDARÍAS TODA UNA VIDA.'),
+        ],
+        stage: [L('THE END?', '¿FIN?'), L('THANKS FOR PLAYING', 'GRACIAS POR JUGAR')],
+    },
 };
 let storyBusy = false;
+
+const STEP_NAMES = {
+    crop: L('WHEAT LV2: CROP STREAKS', 'TRIGO NV2: RACHAS'), alien: L('WHEAT LV3: ALIENS', 'TRIGO NV3: ALIENÍGENAS'), box: L('WHEAT MAX: BOX', 'TRIGO MÁX: CAJA'),
+    merchant: L('MERCHANT CALL', 'LLAMADA DEL MERCADER'), house: L('FIRST SALE', 'PRIMERA VENTA'), town1: L('VILLAGE BORN', 'NACE EL PUEBLO'),
+    town2: L('NEW NEIGHBOURS', 'NUEVOS VECINOS'), town5: L('HALF A VILLAGE', 'MEDIO PUEBLO'), town10: L('CITY', 'CIUDAD'), full: L('VILLAGE COMPLETE', 'PUEBLO COMPLETO'),
+    turret: L('FIRST TURRET', 'PRIMERA TORRETA'), wish: L('FIRST WISH', 'PRIMER DESEO'), flown: L('FIRST FLIGHT', 'PRIMER VUELO'), wilds: L('THE ISLANDS', 'LAS ISLAS'), ending: L('SECRET ENDING', 'FINAL SECRETO'),
+};
+// DEBUG: cada momento de la historia, uno a uno (ya contado o no; el mercader, con su llamada)
+function playStory(step) {
+    $('debug').classList.add('hidden');
+    if (storyBusy || prologue.active) return;
+    if (step === 'merchant') return merchantCall(true);
+    const give = STORY[step].give;
+    STORY[step].give = null; // (sin volver a abrir nada: solo las frases)
+    magicVisit(step);
+    STORY[step].give = give;
+}
+{
+    const box = $('dbg-story');
+    [...Object.keys(STORY).slice(0, 3), 'merchant', ...Object.keys(STORY).slice(3)].forEach((k, i) => {
+        const b = document.createElement('button');
+        b.className = 'unlock-one';
+        b.textContent = `${i + 1}. ${STEP_NAMES[k]}`;
+        b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sfx.play('ui');
+            playStory(k);
+        });
+        box.appendChild(b);
+    });
+}
 const menuOpen = () => ['streaks', 'debug', 'settings', 'ufo-shop', 'merchant', 'well', 'call'].some((id) => !$(id).classList.contains('hidden'));
 function checkStory() {
     if (state.gatesOff || storyBusy || G.mode !== 'farm' || inCine() || prologue.active || farm.introT < 2.5 || reveals.length || menuOpen()) return;
@@ -81,7 +232,18 @@ function checkStory() {
     if (step) return magicVisit(step);
     if (!state.story.merchant && state.fields.wool.unlocked && state.maxed('wool')) return merchantCall();
     if (!state.story.house && STORY.house.when()) return magicVisit('house');
+    if (townCine || wellCine || G.duckCine || G.wildsCine) return;
+    // (del pueblo, solo el más alto que toque: los de debajo se dan por vistos, para no encadenar visitas)
+    const town = TOWN_STEPS.filter((k) => !state.story[k] && STORY[k].when());
+    if (town.length) {
+        for (const k of town.slice(0, -1)) state.tell(k);
+        return magicVisit(town[town.length - 1]);
+    }
+    const later = LATER.find((k) => !state.story[k] && STORY[k].when());
+    if (later) return magicVisit(later);
 }
+const TOWN_STEPS = ['town1', 'town2', 'town5', 'town10'];
+const LATER = ['full', 'turret', 'wish', 'flown', 'wilds', 'ending'];
 
 // El trigo mágico brota donde toca, habla y deja su regalo (con su cartel)
 function magicVisit(step) {
@@ -89,10 +251,13 @@ function magicVisit(step) {
     storyBusy = true;
     select(null);
     leaveMap(false);
-    rig.focus(r.cx, r.cz - 1.5); // (el trigo flota alto: la vista algo por detrás, para que se vea entero)
+    // (el trigo flota alto: la vista algo por detrás, o algo más arriba en el prado, para que se vea entero)
+    if (r.w) rigFocus(r.w.x, r.w.z, r.w.y + 2);
+    else rig.focus(r.cx, r.cz - 1.5);
     rig.zoomTarget = 1.2;
-    // (el regalo, al decirlo; su cartel grande, cuando ya se ha ido)
-    prologue.visit(r.cx, r.cz, S.lines, {
+    // (el regalo, al decirlo; los hitos sin regalo cuentan ya al empezar; su cartel grande, cuando ya se ha ido)
+    if (S.gift === undefined) state.tell(step);
+    prologue.visit(r.cx, r.cz, S.lines, S.gift === undefined ? {} : {
         [S.gift]: () => {
             state.tell(step);
             if (S.give) S.give();
@@ -103,8 +268,8 @@ function magicVisit(step) {
         storyBusy = false;
         rig.zoomTarget = 1;
         updateCounts();
-        setTimeout(() => stage(...S.stage), 200);
-    });
+        if (S.stage) setTimeout(() => stage(...S.stage), 200);
+    }, r.w);
 }
 
 // La llamada del mercader: suena hasta que se contesta; habla, cuelga y viene por primera vez
@@ -115,7 +280,9 @@ const CALL = [
     L("I'M ON MY WAY, BY CAR. DROP BY MY STALL WHENEVER YOU LIKE.", 'VOY PARA ALLÁ, EN MI COCHE. PÁSATE POR MI PUESTO CUANDO QUIERAS.'),
 ];
 let callAt = -1, ringT = 0;
-function merchantCall() {
+let callReplay = false;
+function merchantCall(replay = false) {
+    callReplay = replay;
     storyBusy = true;
     select(null);
     callAt = -1;
@@ -142,6 +309,10 @@ tapBtn('call-btn', () => {
     }
     // Cuelga: ya es de la granja y viene ya (el ovni-coche entra por su surco)
     $('call').classList.add('hidden');
+    if (callReplay) {
+        storyBusy = false;
+        return;
+    }
     state.tell('merchant');
     refreshGates();
     merchantClock.arriveNow();

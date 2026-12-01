@@ -189,7 +189,8 @@ if (state.ducks.open) {
 // ---------- La cinemática del prado ----------
 G.duckCine = null;
 function maybeDuckSecret() {
-    if (state.ducks.open || G.duckCine || townCine || G.mode !== 'farm' || !villageFull()) return;
+    // (espera a que el trigo mágico avise de que el pueblo está completo: story.full)
+    if (state.ducks.open || G.duckCine || townCine || G.mode !== 'farm' || !villageFull() || !(state.story.full || state.gatesOff)) return;
     select(null);
     closeSheets();
     document.body.classList.add('cine');
@@ -439,4 +440,4 @@ function updateWildsCine(dt) {
     camStep(c, k);
 }
 
-export { focusPond, pond, wilds, showWilds, wildsWorld, closeWildsWorld, ride, lakeFlock, SE_LAND, islandSign, ISLAND_SIGNS, caughtN, ease, circuitOpen, showDucks, cleanPond, showPondSign, maybeDuckSecret, updateDuckCine, allView, startWildsCine, maybeWildsReveal, updateWildsCine };
+export { villageFull, focusPond, pond, wilds, showWilds, wildsWorld, closeWildsWorld, ride, lakeFlock, SE_LAND, islandSign, ISLAND_SIGNS, caughtN, ease, circuitOpen, showDucks, cleanPond, showPondSign, maybeDuckSecret, updateDuckCine, allView, startWildsCine, maybeWildsReveal, updateWildsCine };
