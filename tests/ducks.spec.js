@@ -224,13 +224,16 @@ test('patos: los botones bajo el cartel del prado dan de comer y un juguete a lo
         game.pond.setShow(game.DUCKS.slice(0, 3));
         game.exitDucks();
     });
-    // En el mapa, bajo el cartel del prado (ya con la cabeza de un pato: hay patos atrapados), sus dos botones
+    // En la barra de abajo, el botón del valle (cabeza de pato): centra la cámara en el estanque
     await page.evaluate(() => { game.state.ducks.caught.d0 = 1; });
+    await page.locator('#dock-ducks').click();
+    await expect.poll(() => page.evaluate(() => { const P = game.pond.care.P; return Math.hypot(game.rig.fx - P.x, game.rig.fz - P.z) < P.r * 0.5; })).toBe(true);
+    expect(await page.evaluate(() => game.ride.mode)).toBe(null);
+    // Bajo el cartel del prado (ya con la cabeza de un pato: hay patos atrapados), sus dos botones, con el ratón de verdad
     await expect(page.locator('#sign-land-se .duck-ico')).toBeVisible();
     await expect(page.locator('.pond-care-btn')).toHaveCount(2);
-    await expect(page.locator('.pond-care-btn[data-care="food"]')).toBeVisible();
-    // (el cartel puede quedar bajo la barra de abajo según la cámara: se pulsa sin el ratón)
-    const press = (i) => page.evaluate((k) => document.querySelector(`.pond-care-btn[data-care="${k}"]`).click(), i ? 'toy' : 'food');
+    await frames(page, 30);
+    const press = (i) => page.locator(`.pond-care-btn[data-care="${i ? 'toy' : 'food'}"]`).click();
     await press(0);
     expect(await page.evaluate(() => [game.pond.care.act.kind, game.pond.show.every((s) => s.care)])).toEqual(['food', true]);
     // Picotean (cabeza abajo), les salen corazones y vuelven a nadar
@@ -243,10 +246,6 @@ test('patos: los botones bajo el cartel del prado dan de comer y un juguete a lo
     await expect.poll(() => page.evaluate(() => game.pond.show.some((s) => s.m.g.position.y > game.pond.care.y0 + 0.3))).toBe(true);
     await expect.poll(() => page.evaluate(() => game.pond.care.hearts.length)).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => game.pond.care.act), { timeout: 15_000 }).toBe(null);
-    // El botón del valle de los patos en la barra de abajo: baja directamente al prado
-    await expect(page.locator('#dock-ducks .duck-ico')).toBeVisible();
-    await page.evaluate(() => document.querySelector('#dock-ducks').click());
-    await expect.poll(() => page.evaluate(() => game.ride.mode), { timeout: 30_000 }).toBe('lasso');
     expect(errors).toEqual([]);
 });
 

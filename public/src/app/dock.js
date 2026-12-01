@@ -3,7 +3,7 @@
 import { armory, houseSign, ico, medal, merchantCan, merchantSign, signs, ufoSign, uiButton, updateCounts, vParcel, vWorld, wasReady } from './hud.js';
 import { $, G, merchantClock, sfx, state } from './ctx.js';
 import { farm, rig } from './world.js';
-import { ISLAND_SIGNS, caughtN, islandSign, pond, showPondSign, wilds, wildsWorld } from './ducks.js';
+import { ISLAND_SIGNS, caughtN, focusPond, islandSign, pond, showPondSign, wilds, wildsWorld } from './ducks.js';
 import { enterDucks, refreshPanel, select } from './meadow.js';
 import { goRange, startUnlock } from './range.js';
 import { leaveMap } from './input.js';
@@ -44,9 +44,9 @@ const DOCK = [
         go: () => dockGo(135, 15, () => openWell()) },
     { id: 'merchant', icon: 'market', label: L('MERCHANTS', 'MERCADERES'), show: () => !merchantClock.locked, alert: () => false, // (sin punto rojo: casi siempre hay alguno; ya dice cuántos con su número)
         go: () => { const c = vParcel(VILLAGE.cx, VILLAGE.cz); dockGo(c.x, c.z, () => openMerchant(MERCHANTS.find((d) => merchantCan(d.id))?.id || MERCHANTS.find((d) => farm.village.byId[d.id].open)?.id || G.curM)); } },
-    // (el prado de los patos, ya abierto: bajar a él directamente)
+    // (el prado de los patos, ya abierto: la cámara a su estanque)
     { id: 'ducks', icon: 'duck', label: L('DUCK VALLEY', 'VALLE DE LOS PATOS'), show: () => state.ducks.open, alert: () => false,
-        go: () => enterDucks() },
+        go: () => { focusPond(); sfx.play('ui'); } },
 ];
 for (const d of DOCK) {
     d.el = uiButton('dock-btn', d.go);
@@ -295,7 +295,11 @@ function placeBubbles() {
         l.sign.classList.toggle('hidden', !show);
         if (!show && l.care) l.care.classList.add('hidden');
         if (!show) continue;
-        farm.world((l.rect[0] + l.rect[2]) / 2, 2.2, (l.rect[1] + l.rect[3]) / 2, _b).project(rig.camera);
+        // (el prado de los patos, ya abierto: en la orilla de su estanque, que queda a la vista al
+        // centrar la cámara en él, con sus botones debajo)
+        const P = l.care && state.ducks.open && pond.care.P;
+        if (P) _b.set(P.x + P.r * 0.35, pond.care.y0 + 2.2, P.z + P.r * 0.35).project(rig.camera);
+        else farm.world((l.rect[0] + l.rect[2]) / 2, 2.2, (l.rect[1] + l.rect[3]) / 2, _b).project(rig.camera);
         placeAt(l.sign, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
         // (el prado de los patos: sus botones debajo y, con el primer pato, su cabeza en el cartel)
         if (l.care) {

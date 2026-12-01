@@ -162,18 +162,19 @@ for (const [kind, icon, tip] of [['toy', 'ball', L('GIVE THE DUCKS A TOY', 'DAR 
 }
 document.getElementById('bubbles').appendChild(careBar);
 SE_LAND.care = careBar;
+// La cámara sobre el estanque, de cerca (también el botón del valle en la barra de abajo)
+function focusPond() {
+    const P = MEADOW.ponds[0];
+    leaveMap(false);
+    select(null);
+    rigFocus(P.x + P.r * 0.3, P.z + P.r * 0.3, groundAt(P.x, P.z)); // (algo por debajo: el estanque, arriba; su cartel y sus botones, en medio)
+    rig.zoomTarget = 0.85;
+}
 function giveCare(kind) {
     if (!pond.show.length) pond.setShow(showDucks());
     const r = pond.care.give(kind);
     if (!r) return;
-    // (la cámara se acerca al estanque para verlos comer o jugar)
-    if (r !== 'busy') {
-        const P = MEADOW.ponds[0];
-        leaveMap(false);
-        select(null);
-        rigFocus(P.x, P.z, groundAt(P.x, P.z));
-        rig.zoomTarget = 0.85;
-    }
+    if (r !== 'busy') focusPond(); // (la cámara se acerca al estanque para verlos comer o jugar)
     if (r === 'busy') return sfx.play('deny');
     sfx.play('ui');
     if (r === 'empty') stage(L('THE POND IS EMPTY', 'EL ESTANQUE ESTÁ VACÍO'), L('CATCH DUCKS TO FILL IT', 'ATRAPA PATOS PARA LLENARLO'));
@@ -438,4 +439,4 @@ function updateWildsCine(dt) {
     camStep(c, k);
 }
 
-export { pond, wilds, showWilds, wildsWorld, closeWildsWorld, ride, lakeFlock, SE_LAND, islandSign, ISLAND_SIGNS, caughtN, ease, circuitOpen, showDucks, cleanPond, showPondSign, maybeDuckSecret, updateDuckCine, allView, startWildsCine, maybeWildsReveal, updateWildsCine };
+export { focusPond, pond, wilds, showWilds, wildsWorld, closeWildsWorld, ride, lakeFlock, SE_LAND, islandSign, ISLAND_SIGNS, caughtN, ease, circuitOpen, showDucks, cleanPond, showPondSign, maybeDuckSecret, updateDuckCine, allView, startWildsCine, maybeWildsReveal, updateWildsCine };

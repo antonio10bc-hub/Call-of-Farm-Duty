@@ -2483,7 +2483,7 @@ button:focus-visible, summary:focus-visible {
 /* Bajo el cartel del prado: dar un juguete y dar de comer a los patos del estanque */
 .pond-care { position: absolute; display: flex; gap: 4px; transform: translate(-50%, -30px); }
 .pond-care.hidden { display: none; }
-.pond-care-btn { width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--wood); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink), inset 0 -3px 0 rgba(42, 26, 14, .35), inset 0 2px 0 rgba(255, 255, 255, .25); cursor: pointer; }
+.pond-care-btn { pointer-events: auto; width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--wood); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink), inset 0 -3px 0 rgba(42, 26, 14, .35), inset 0 2px 0 rgba(255, 255, 255, .25); cursor: pointer; }
 .pond-care-btn .ico { width: 20px; height: 20px; }
 .pond-care-btn:hover { background: #c8902a; }
 .pond-care-btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
