@@ -1490,7 +1490,8 @@ export class Farm {
 
     setEdgeClouds(on) {
         this.findEdgeClouds();
-        for (const m of this.edgeClouds) m.visible = on;
+        this.edgeOff = !on;
+        for (const m of this.edgeClouds) m.visible = on && !(this.far && this.animated.find((e) => e.mesh === m)?.hull);
     }
 
     updateClouds(dt) {
@@ -1641,7 +1642,7 @@ export class Farm {
     setFar(on) {
         if (this.far === on) return;
         this.far = on;
-        for (const e of this.animated) if (e.hull) e.mesh.visible = !on;
+        for (const e of this.animated) if (e.hull) e.mesh.visible = !on && !(this.edgeOff && e.positions.length && e.positions[0].sink); // (las del borde, quitadas: siguen fuera)
         for (const e of this.decor) e.mesh.visible = !on;
     }
 

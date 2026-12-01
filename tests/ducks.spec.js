@@ -354,6 +354,13 @@ test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por e
         return r;
     });
     expect(foot).toEqual([true, true]);
+    // (las nubes del borde del valle, quitadas: ni ellas ni sus contornos vuelven al cambiar el zoom)
+    const edgeShown = () => page.evaluate(() => game.farm.animated.filter((e) => e.positions.length && e.positions[0].sink && e.mesh.visible).length);
+    await page.evaluate(() => { game.farm.setFar(true); game.farm.setFar(false); });
+    expect(await edgeShown()).toBe(0);
+    await page.evaluate(() => { game.farm.setFar(true); });
+    expect(await edgeShown()).toBe(0);
+    await page.evaluate(() => { game.farm.setFar(false); });
     // De noche: las luces y la aurora, encendidas
     await page.evaluate(() => { game.dayNight.force = 'night'; });
     await expect.poll(() => page.evaluate(() => game.wilds.weather.children.filter((m) => m.visible && m.material && m.material.opacity > 0.2 && m.material.blending === 2).length)).toBeGreaterThanOrEqual(2);
