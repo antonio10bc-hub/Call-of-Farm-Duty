@@ -486,7 +486,7 @@ export class DuckPond extends VoxelModel {
         for (const o of hulls) {
             o.material = R[tier];
             if (tier === 3 && o.geometry.parameters) {
-                const p = o.geometry.parameters, h = new THREE.Mesh(box(p.width + OUTLINE * 2, p.height + OUTLINE * 2, p.depth + OUTLINE * 2), gold);
+                const p = o.geometry.parameters, w = this.outlineW ?? OUTLINE, h = new THREE.Mesh(box(p.width + w * 2, p.height + w * 2, p.depth + w * 2), gold);
                 o.add(h);
             }
         }

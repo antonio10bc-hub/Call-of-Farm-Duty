@@ -313,8 +313,15 @@ function duckEvents(evs) {
     }
 }
 // La colección: la Patodex (ui/Patodex.js), con su ficha, su lista y sus filtros
+// (su pato en 3D, el mismo del prado pero con un contorno más fino: de cerca, el normal se ve tosco;
+// como en las fotos de las armas)
+const DEX_OUTLINE = 0.018;
+function dexModel(def) {
+    pond.outlineW = DEX_OUTLINE;
+    try { return pond.model(def); } finally { pond.outlineW = undefined; }
+}
 const FAV_N = 6;
-const dex = createPatodex({ root: $('duck-book'), state, sfx, canRide: () => !!ride.mode, onRide: (id) => mountDuck(id), onFav: (id) => toggleFav(id), model: (def) => pond.model(def) });
+const dex = createPatodex({ root: $('duck-book'), state, sfx, canRide: () => !!ride.mode, onRide: (id) => mountDuck(id), onFav: (id) => toggleFav(id), model: dexModel });
 const renderDuckBook = () => dex.render();
 $('btn-dex').addEventListener('click', (e) => { e.stopPropagation(); sfx.unlock(); openDuckMenu('duck-book'); }); // (como tapBtn: input.js aún no está listo aquí)
 function toggleFav(id) {
