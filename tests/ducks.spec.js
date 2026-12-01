@@ -215,6 +215,42 @@ test('patos: cada pato vuela distinto, lazos según la rareza, suerte garantizad
     expect(errors).toEqual([]);
 });
 
+test('patos: los botones de la caseta dan de comer y un juguete a los del estanque (y les salen corazones)', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    await inMeadow(page);
+    await page.evaluate(() => {
+        for (const w of [...game.pond.ducks]) game.pond.remove(w);
+        game.pond.spawnT = 1e9;
+        game.pond.setShow(game.DUCKS.slice(0, 3));
+    });
+    // Apunta la mira (el centro de la pantalla) al botón i y hace clic
+    const press = async (i) => {
+        // (primero se coloca: los botones giran hacia quien mira; luego se apunta)
+        await page.evaluate(() => { const g = game.pond.care.btnG.position; Object.assign(game.ride, { x: g.x + 9, z: g.z + 9 }); });
+        await frames(page, 3);
+        await page.evaluate((i) => {
+            const c = game.pond.care, b = c.btns[i].cap.getWorldPosition(new (game.rig.camera.position.constructor)()), r = game.ride;
+            Object.assign(r, { yaw: Math.atan2(r.x - b.x, r.z - b.z), pitch: Math.atan2(b.y - r.y - 1.6, Math.hypot(b.x - r.x, b.z - r.z)) });
+        }, i);
+        await expect.poll(() => page.evaluate((i) => game.pond.care.aimed === game.pond.care.btns[i], i)).toBe(true);
+        await expect(page.locator('#duck-hint')).toContainText(i ? 'JUGUETE' : 'COMER');
+        await page.mouse.click(640, 360);
+    };
+    await press(0);
+    expect(await page.evaluate(() => [game.pond.care.act.kind, game.pond.show.every((s) => s.care)])).toEqual(['food', true]);
+    // Picotean (cabeza abajo), les salen corazones y vuelven a nadar
+    await expect.poll(() => page.evaluate(() => game.pond.show.some((s) => s.m.body.rotation.z < -0.3))).toBe(true);
+    await expect.poll(() => page.evaluate(() => game.pond.care.hearts.length)).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => game.pond.care.act), { timeout: 15_000 }).toBe(null);
+    // El juguete: la pelota cae al agua y los patos saltan tras ella
+    await press(1);
+    await expect.poll(() => page.evaluate(() => game.pond.care.act?.kind)).toBe('toy');
+    await expect.poll(() => page.evaluate(() => game.pond.show.some((s) => s.m.g.position.y > game.pond.care.y0 + 0.3))).toBe(true);
+    await expect.poll(() => page.evaluate(() => game.pond.care.hearts.length)).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => game.pond.care.act), { timeout: 15_000 }).toBe(null);
+    expect(errors).toEqual([]);
+});
+
 test('patos: circuitos en orden, medallas, fantasma de la mejor vuelta, tiempos por aro, flecha y al revés', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     const tap = (sel) => page.evaluate((sel) => document.querySelector(sel).click(), sel);

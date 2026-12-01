@@ -110,7 +110,7 @@ const villageFull = () => ALL_DECOR.every((d) => state.village.includes(d.id));
 const caughtN = () => Object.keys(state.ducks.caught).length;
 const ease = (k) => k * k * (3 - 2 * k);
 // Las partículas de los patos al salir de un escondite o esconderse (hojas, polvo, salpicón...)
-const SPOT_FX = { bush: [0x3d8a34, 0x6cc04a, 0xe8402e], tree: [0x4fae4a, 0xff9ac0, 0xffffff], cave: [0x9a948a, 0xd9c8a8], pond: [0xffffff, 0x9fdcff, 0x4aa8e0], puff: [0xffffff, 0xf6f3ea] };
+const SPOT_FX = { bush: [0x3d8a34, 0x6cc04a, 0xe8402e], tree: [0x4fae4a, 0xff9ac0, 0xffffff], cave: [0x9a948a, 0xd9c8a8], pond: [0xffffff, 0x9fdcff, 0x4aa8e0], love: [0xff7aa8, 0xffffff, 0xffd23f], puff: [0xffffff, 0xf6f3ea] };
 pond.onFx = (kind, x, y, z) => farmParticles.burst(x, y, z, 12, SPOT_FX[kind] || SPOT_FX.puff, { speed: 2, up: 2.4, size: 0.12, ttl: 0.5 });
 // Los circuitos se abren en orden: cada uno, al acabar el anterior
 // (los de las islas, además, solo con las Tierras Salvajes abiertas)
@@ -119,6 +119,8 @@ pond.unlocked = circuitOpen;
 // Al salir un pato: más fácil una especie que aún no se tiene, y la suerte garantizada
 pond.has = (id) => !!state.ducks.caught[id];
 // (los destellos de los patos raros: estrellitas que suben despacio)
+// Los botones de la caseta (comida y juguete): sus sonidos
+pond.care.onEvent = (e) => (e === 'love' ? sfx.quack() : sfx.play({ splash: 'drop', eat: 'pop', boing: 'boing' }[e]));
 pond.onSparkle = (x, y, z, c) => farmParticles.spawn(x, y, z, 0, 0.5, 0, 0.12, 0.6, c, 0, SHAPE.star);
 pond.force = () => (state.ducks.dryM >= PITY.mythic ? 3 : state.ducks.dryL >= PITY.legendary ? 2 : null);
 // Un legendario o un mítico en el prado: se avisa (si se está en él)

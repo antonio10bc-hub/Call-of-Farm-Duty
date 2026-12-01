@@ -16,6 +16,8 @@
 //   --own all|a,b     lo comprado para el pueblo (todo o esas piezas)
 //   --snipe cultivo   entra al campo de tiro de ese cultivo (lo desbloquea) y espera a que brote
 //   --eval "js"       código que se ejecuta en la página antes de capturar (si devuelve algo, se escribe)
+//   --foot            con --fp: a pie (con el lazo), sin montar el pato
+//   --then "js"       código tras colocar cada cámara (--fp/--at), justo antes de esperar y capturar
 //   --wait ms         espera antes de cada captura                          [2500]
 //   --size WxH        tamaño de la ventana                                   [1280x720]
 //   --scale n         píxeles por punto (2 para verla de cerca)              [1]
@@ -39,7 +41,7 @@ import { chromium } from '@playwright/test';
 const args = process.argv.slice(2), opt = { at: [] };
 for (let i = 0; i < args.length; i++) {
     const k = args[i].replace(/^--/, '');
-    const flag = ['map', 'merchant', 'regions', 'hq', 'fx'].includes(k);
+    const flag = ['map', 'merchant', 'regions', 'hq', 'fx', 'foot'].includes(k);
     const v = flag ? true : args[++i];
     if (k === 'at') opt.at.push(v);
     else if (k === 'fp') (opt.fp = opt.fp || []).push(v);
@@ -113,12 +115,12 @@ if (opt.fp) {
         game.enterDucks();
     });
     await page.waitForFunction(() => game.ride.mode === 'lasso', null, { timeout: 120000 });
-    await page.evaluate(() => {
-        game.mountDuck('d0');
+    await page.evaluate((foot) => {
+        if (!foot) game.mountDuck('d0');
         const r = game.ride, ride = Object.getPrototypeOf(r).ride;
         r.ride = function (dt, ...a) { return ride.call(this, 0, ...a); };
         document.querySelectorAll('.stage, #duck-ui').forEach((e) => (e.style.visibility = 'hidden'));
-    });
+    }, !!opt.foot);
     for (const a of opt.fp) {
         const [name, rest] = a.split(':');
         const [x, z, yaw, alt = 0, pitch = 0] = rest.split(',').map(Number);
@@ -127,6 +129,7 @@ if (opt.fp) {
             const w = toWorld(x, z), r = game.ride;
             Object.assign(r, { x: w.x, z: w.z, y: groundAt(w.x, w.z) + alt, air: alt > 0, spd: 0, vy: 0, yaw: game.rig.yaw + (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 });
         }, [x, z, yaw, alt, pitch]);
+        if (opt.then) await page.evaluate(opt.then);
         await wait();
         await shoot(`fp-${name}`);
     }

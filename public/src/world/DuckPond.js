@@ -3,6 +3,7 @@ import { VoxelModel } from '../render/VoxelModel.js';
 import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { Settings } from '../core/Settings.js';
 import { PAL } from '../content/palette.js';
+import { PondCare } from './PondCare.js';
 // Contorno de cada rareza (art bible §1.3): raro agua, épico violeta, legendario oro, mítico rojo
 // granero con un segundo contorno de oro
 const RARITY_INK = [PAL.water, PAL.violet, PAL.gold, PAL.barn];
@@ -28,7 +29,7 @@ const RING_BOX = new THREE.BoxGeometry(0.4, 0.7, 0.4); // (cada trozo de un aro)
 export const RING_R = 3.2, START_R = 4.4; // (radio de los aros y de los de salida)
 const FLOW = { n: 8, len: 14, speed: 0.45 }; // (el flujo de los aros de salida: puntos por hilo, largo y velocidad)
 const REF = 24; // (la punta de un pato raro con W: BOOST en DuckRide; con ella se miden las medallas)
-const SHOW_N = 6; // (patos en el estanque de exhibición)
+const SHOW_N = 8; // (patos en el estanque de exhibición)
 // Lo que se ve de lejos crece (en el render de pocos píxeles, un aro a 100 m es un punto): de 1 a
 // max, a partir de near metros
 const farK = (d, near, max) => Math.min(max, Math.max(1, d / near));
@@ -76,7 +77,7 @@ export const MEADOW = (() => {
     };
     // El lago: el más grande que quepa, lo más cerca del centro del prado
     let lake = null;
-    for (let r = 10; r >= 4 && !lake; r -= 0.5) {
+    for (let r = 13; r >= 4 && !lake; r -= 0.5) {
         const ks = CELLS.filter((k) => ring(cellX(k), cellZ(k), r + 2.5)).sort((a, c) => Math.hypot(cellX(a) - CX, cellZ(a) - CZ) - Math.hypot(cellX(c) - CX, cellZ(c) - CZ));
         if (ks.length) lake = add({ x: cellX(ks[0]), z: cellZ(ks[0]), r, room: r + 1.5, lake: true });
     }
@@ -93,7 +94,9 @@ export const MEADOW = (() => {
         if (score > best) { best = score; hut = { x, z, a }; }
     }
     hut = add({ x: hut.x, z: hut.z, ry: Math.atan2(Math.cos(hut.a), Math.sin(hut.a)), out: { x: Math.cos(hut.a), z: Math.sin(hut.a) }, room: 4, hut: true });
-    const entry = { x: hut.x + hut.out.x * 7.5, z: hut.z + hut.out.z * 7.5 };
+    // (el sitio de llegar: delante de la caseta y a un lado, para ver el lago al llegar)
+    const side = { x: -hut.out.z, z: hut.out.x }, at = (k) => ({ x: hut.x + hut.out.x * 7.5 + side.x * k, z: hut.z + hut.out.z * 7.5 + side.z * k });
+    const entry = [11, -11, 8, -8, 5, -5, 0].map(at).find((p) => ring(p.x, p.z, 1.5)) || at(0);
     all.push({ x: entry.x, z: entry.z, room: 2.5 }); // (el sitio de llegar, despejado)
     const pond2 = place(1, 4, (x, z) => ring(x, z, 4.5), () => ({ r: 2.6, room: 4 }));
     const caves = place(2, 6, (x, z) => ring(x, z, 3.2), (x, z) => ({ ry: Math.atan2(lake.x - x, lake.z - z), room: 3.6 }));
@@ -233,6 +236,7 @@ export class DuckPond extends VoxelModel {
         this.rope.frustumCulled = false;
         this.root.add(this.rope);
         this.rider = null;
+        this.care = new PondCare(this); // (el estanque: farolillos y los botones de comida y juguete)
     }
 
     glowMat(color, opacity, own = false) {
@@ -951,6 +955,7 @@ export class DuckPond extends VoxelModel {
         this.bake([M]);
         M.add(fm, tm);
         this.buildWeather(M);
+        this.care.build(MEADOW);
         // Los escondites (cap: cuántos patos caben; b: su bioma, o null: de todos, los del prado). En el
         // lago nadan en su anillo de fuera (los de exhibición, más dentro); de la caseta se asoman por
         // la puerta
@@ -1145,6 +1150,7 @@ export class DuckPond extends VoxelModel {
             this.updateGhost(this.active, time);
         }
         this.updateShow(dt, time);
+        this.care.update(dt, time, eye);
         for (const p of this.pops) {
             p.userData.popT += dt;
             const k = p.userData.popT / 0.45;
@@ -1444,15 +1450,24 @@ export class DuckPond extends VoxelModel {
         const P = MEADOW.ponds[0];
         if (!this.open || !P) return;
         defs.slice(0, SHOW_N).forEach((def, i) => {
-            const m = this.model(def);
+            // (más grandes que los del prado y con un corro del color de su rareza en el agua)
+            const m = this.model(def, 2.7 * def.size), r = P.r * (0.3 + (i % 3) * 0.17), c = new THREE.Color(def.rarity.color).getHex();
+            for (let j = 0; j < 12; j++) {
+                const a = (j / 12) * Math.PI * 2, b = new THREE.Mesh(RING_BOX, this.glowMat(c, 0.75));
+                b.position.set(Math.cos(a) * 0.55, 0.02, Math.sin(a) * 0.55);
+                b.scale.set(0.25, 0.05, 0.25);
+                m.g.add(b);
+            }
             this.root.add(m.g);
-            this.show.push({ def, m, a: (i / SHOW_N) * Math.PI * 2, r: P.r * (0.35 + (i % 3) * 0.17), sp: (i % 2 ? 1 : -1) * (0.18 + (i % 3) * 0.05) });
+            this.show.push({ def, m, a: (i / SHOW_N) * Math.PI * 2, r, r0: r, sp: (i % 2 ? 1 : -1) * (0.18 + (i % 3) * 0.05) });
         });
     }
 
     updateShow(dt, time) {
         const P = MEADOW.ponds[0];
         for (const s of this.show) {
+            if (this.care.pose(s, dt, time)) continue; // (comiendo o jugando)
+            s.r += (s.r0 - s.r) * Math.min(1, dt); // (vuelve a su vuelta)
             s.a += dt * s.sp;
             const x = P.x + Math.cos(s.a) * s.r, z = P.z + Math.sin(s.a) * s.r, dir = s.sp > 0 ? 1 : -1;
             s.m.g.position.set(x, (P.y ?? groundAt(P.x, P.z)) + Math.sin(time * 2 + s.a) * 0.04, z);
@@ -1468,6 +1483,7 @@ export class DuckPond extends VoxelModel {
         for (const w of [...this.ducks]) this.remove(w);
         for (const w of this.flock) w.m.g.removeFromParent();
         this.setShow([]);
+        this.care.clear();
         if (this.flight) for (const f of this.flight) f.m.g.removeFromParent();
         if (this.bomb) this.bomb.g.removeFromParent();
         if (this.cloud) this.cloud.g.removeFromParent();
