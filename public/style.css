@@ -1337,8 +1337,6 @@ body.prologue .snipe-ui > :not(#reticle) { display: none !important; }
 .dock-btn.hidden { display: none; }
 .dock-btn:active { transform: translateY(3px); box-shadow: none; }
 .dock-btn .ico { width: 24px; height: 24px; }
-.dock-dot { display: none; position: absolute; right: -6px; top: -6px; width: 10px; height: 10px; background: #c8402e; border: 2px solid var(--ink); }
-.dock-btn.alert .dock-dot { display: block; animation: hop .6s steps(2) infinite; }
 
 /* ¡Trato hecho! El retrato del mercader salta dos veces girando y a mitad se le cae la careta */
 .merchant-portrait.deal { animation: dealHop 1.2s steps(12) both; }
@@ -1678,9 +1676,7 @@ body.practice .left-badge { display: none; }
 .rare-star { width: 8px; height: 8px; background: #ffd23f; transform: rotate(45deg); box-shadow: 0 0 0 2px #000; animation: rareTwinkle 1.2s steps(2) infinite; }
 @keyframes rareTwinkle { 50% { background: #fff6b0; } }
 /* En la fila de cultivos del dock: la torreta sin munición manda (su aviso, encima del punto) */
-.dock-pop-btn.turret-empty .dock-dot { display: none; }
 .dock-pop-btn .pop-turret { position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; background-color: #c8402e; border: 2px solid var(--ink); animation: turretEmpty .5s steps(2) infinite; }
-.dock-btn.turret-empty .dock-dot { display: none; }
 .dock-btn { position: relative; }
 #dock .dock-btn > .pop-turret { position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; background-color: #c8402e; border: 2px solid var(--ink); animation: turretEmpty .5s steps(2) infinite; }
 .well-reveal .dup { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 10px; color: var(--ink); background: #ffd23f; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
@@ -1697,7 +1693,6 @@ body.practice .left-badge { display: none; }
 .dock-pop-btn.reload-all .reload-cost .ico { width: 10px; height: 10px; }
 .dock-pop-btn.reload-all:disabled { opacity: .5; }
 /* En la fila de cultivos: listo para recoger = una línea verde abajo (sin el punto rojo) */
-.dock-pop-btn:not(.reload-all) .dock-dot { display: none !important; }
 .dock-pop-btn .ready-line { position: absolute; left: 6px; right: 6px; bottom: 4px; height: 4px; background: #17d65a; box-shadow: 0 0 0 1px var(--ink); }
 
 /* ---------- Menú del pueblo, ordenado (tamaños: 7 meta, 8 etiquetas y botones, 10 cantidades, 12 título) ---------- */

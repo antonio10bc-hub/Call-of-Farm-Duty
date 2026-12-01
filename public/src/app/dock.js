@@ -17,8 +17,8 @@ import { L } from '../core/I18n.js';
 
 // ---------- Dock (abajo, en el centro) ----------
 // Botones cuadrados de solo icono para ir a cada sitio: el granero, los campos (va pasando por
-// los que piden algo), la casa y el mercader. Si la cámara ya está allí, abre su ficha. Un
-// cuadradito rojo avisa de que hay algo que hacer.
+// los que piden algo), la casa y el mercader. Si la cámara ya está allí, abre su ficha.
+// (sin puntos rojos de aviso en el dock)
 const dock = document.createElement('div');
 dock.className = 'dock';
 dock.id = 'dock';
@@ -31,21 +31,19 @@ const dockGo = (x, z, open) => {
     rig.focus(x, z);
     sfx.play('ui');
 };
-// (cosecha lista: no enciende el punto rojo, ya tiene su línea verde en el desplegable)
-const fieldNeeds = (id) => state.canUnlock(id) || state.canUpgrade(id);
 const DOCK = [
-    { id: 'barn', icon: 'ks-grenade', label: L('ARMORY', 'ARMAMENTO'), show: () => state.open('barn'), alert: () => armoryNews(),
+    { id: 'barn', icon: 'ks-grenade', label: L('ARMORY', 'ARMAMENTO'), show: () => state.open('barn'),
         go: () => { const b = farm.byId.barn.def; dockGo(b.x, b.z + 1, () => select({ structure: 'barn' })); } },
-    { id: 'fields', icon: 'wheat', label: L('FIELDS', 'CAMPOS'), show: () => true, alert: () => FARM.fields.some((f) => fieldNeeds(f.id)),
+    { id: 'fields', icon: 'wheat', label: L('FIELDS', 'CAMPOS'), show: () => true,
         go: () => toggleFieldsPop() },
-    { id: 'house', icon: 'home', label: L('FARMHOUSE', 'CASA'), show: () => !FARM.house.hidden && state.open('house'), alert: () => state.canUpgradeHouse,
+    { id: 'house', icon: 'home', label: L('FARMHOUSE', 'CASA'), show: () => !FARM.house.hidden && state.open('house'),
         go: () => { const h = farm.byId.house.def; dockGo(h.x, h.z, () => select({ structure: 'house' })); } },
-    { id: 'well', icon: 'well', label: L('WISHING WELL', 'POZO DE LOS DESEOS'), show: () => state.open('barn'), alert: () => false, // (sin aviso: con oro para un deseo, brilla el propio pozo)
+    { id: 'well', icon: 'well', label: L('WISHING WELL', 'POZO DE LOS DESEOS'), show: () => state.open('barn'),
         go: () => dockGo(135, 15, () => openWell()) },
-    { id: 'merchant', icon: 'market', label: L('MERCHANTS', 'MERCADERES'), show: () => !merchantClock.locked, alert: () => false, // (sin punto rojo: casi siempre hay alguno; ya dice cuántos con su número)
+    { id: 'merchant', icon: 'market', label: L('MERCHANTS', 'MERCADERES'), show: () => !merchantClock.locked,
         go: () => { const c = vParcel(VILLAGE.cx, VILLAGE.cz); dockGo(c.x, c.z, () => openMerchant(MERCHANTS.find((d) => merchantCan(d.id))?.id || MERCHANTS.find((d) => farm.village.byId[d.id].open)?.id || G.curM)); } },
     // (el prado de los patos, ya abierto: la cámara a su estanque)
-    { id: 'ducks', icon: 'duck', label: L('DUCK VALLEY', 'VALLE DE LOS PATOS'), show: () => state.ducks.open, alert: () => false,
+    { id: 'ducks', icon: 'duck', label: L('DUCK VALLEY', 'VALLE DE LOS PATOS'), show: () => state.ducks.open,
         go: () => { focusPond(); sfx.play('ui'); } },
 ];
 for (const d of DOCK) {
@@ -53,7 +51,7 @@ for (const d of DOCK) {
     d.el.id = `dock-${d.id}`;
     d.el.title = d.label;
     d.el.setAttribute('aria-label', d.label);
-    d.el.innerHTML = `${ico(d.icon)}<i class="dock-dot"></i>`;
+    d.el.innerHTML = ico(d.icon);
     dock.appendChild(d.el);
 }
 // CAMPOS abre otra barra igual justo encima, con una ficha por cultivo desbloqueado (su icono, su
@@ -116,7 +114,6 @@ addEventListener('pointerdown', (e) => {
 function refreshDock() {
     for (const d of DOCK) {
         d.el.classList.toggle('hidden', !d.show());
-        d.el.classList.toggle('alert', !!d.alert());
     }
     // (el de los campos: con una torreta sin munición, su aviso rojo de torreta, que manda)
     const fEl = DOCK.find((d) => d.id === 'fields').el, empty = FARM.fields.some((f) => state.fields[f.id].unlocked && state.turretEmpty(f.id));
