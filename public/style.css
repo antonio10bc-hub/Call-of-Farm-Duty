@@ -2791,3 +2791,6 @@ body.fx-thermal.predator .predator-hud { background: repeating-linear-gradient(0
 
 /* Con el trigo mágico hablando en el mapa: sin los carteles de los campos (menos el de la parcela a la venta, a la que salta) */
 body.magic .field-sign:not(.for-sale) { visibility: hidden; }
+/* El aviso que se queda (el clic del lazo en el tutorial): fijo, latiendo a saltos */
+.stage.hold.show { animation: stageHoldBeat 1s steps(2) infinite; opacity: 1; z-index: 40; }
+@keyframes stageHoldBeat { 0% { transform: scale(1); } 50% { transform: scale(1.06); } }

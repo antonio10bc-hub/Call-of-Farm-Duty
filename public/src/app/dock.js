@@ -300,7 +300,7 @@ function placeBubbles() {
         placeAt(l.sign, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
         // (el prado de los patos: sus botones debajo y, con el primer pato, su cabeza en el cartel)
         if (l.care) {
-            const open = state.ducks.open;
+            const open = state.ducks.open && caughtN() > 0; // (los botones, desde que hay un pato en el estanque)
             l.care.classList.toggle('hidden', !open);
             l.care.classList.toggle('busy', !!pond.care.act);
             if (open) placeAt(l.care, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);

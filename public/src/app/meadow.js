@@ -5,7 +5,7 @@ import { $, G, M, music, renderer, sfx, state } from './ctx.js';
 import { FP_FOG, NO_FOG, dayNight, farm, farmFx, farmParticles, farmScene, farmSky, rig, rigFocus } from './world.js';
 import { sniper } from './snipe.js';
 import { prologue } from './prologue.js';
-import { costHtml, fmt, ico, killPop, medal, openBarn, setHtml, stage, updateCounts } from './hud.js';
+import { RAINBOW, costHtml, fmt, ico, killPop, medal, openBarn, setHtml, stage, stageHide, stageHold, updateCounts } from './hud.js';
 import { _b, refreshSigns } from './dock.js';
 import { goRange, goSnipe } from './range.js';
 import { keys, lockMouse, locked } from './input.js';
@@ -117,14 +117,72 @@ function duckIntro() {
         L('I AM GLAD TO SEE YOU AGAIN!', '¡ME ALEGRO DE VOLVER A VERTE!'),
         L('YOUR LAST CHALLENGE: FIND EVERY KIND OF DUCK ON THE ISLANDS.', 'TU ÚLTIMO RETO: ENCONTRAR TODOS LOS TIPOS DE PATOS DE LAS ISLAS.'),
         L('FOR THAT, TAKE THIS SPECIAL TOOL: THE LASSO.', 'PARA ESO, TOMA ESTA HERRAMIENTA ESPECIAL: EL LAZO.'),
-    ], { 2: () => sfx.play('unlock') }, () => {
+    ], { 2: giveLasso }, () => {
         prologue.size = 1.8;
-        const p = ahead(9);
-        pond.spawnAt(p.x, p.z);
+        // (el pato: uno cualquiera de rareza azul, con su columna de luz encima)
+        const p = ahead(9), pool = TIER_DUCKS[0], w = pond.spawnAt(p.x, p.z, pool[(Math.random() * pool.length) | 0]);
         G.tut.step = 'lasso';
-        stage(L('LEFT CLICK', 'CLIC IZQUIERDO'), L('TO THROW THE LASSO', 'PARA LANZAR EL LAZO'), false, true);
+        if (w) {
+            w.tut = true;
+            G.tut.w = w;
+            G.tut.col = lightColumn([RARITY[0].color], 16, 0.45, 0.2);
+        }
+        stageHold(L('LEFT CLICK', 'CLIC IZQUIERDO'), L('TO THROW THE LASSO', 'PARA LANZAR EL LAZO'));
         duckHud(HINT_LASSO());
     });
+}
+// El trigo te da el lazo: brota a su lado girando, vuela a tu mano y estalla en destellos
+function giveLasso() {
+    sfx.play('unlock');
+    const m = prologue.magic;
+    if (!m) return;
+    const lasso = pond.loop.clone(), a = m.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), hand = new THREE.Vector3();
+    lasso.visible = true;
+    lasso.position.copy(a);
+    farmScene.add(lasso);
+    let t = 0, last = performance.now();
+    const step = (now) => {
+        t += Math.min(0.05, (now - last) / 1000);
+        last = now;
+        hand.set(0.35, -0.35, -0.6).applyQuaternion(rig.camera.quaternion).add(rig.camera.position);
+        const grow = Math.min(1, t / 0.5), k = Math.max(0, Math.min(1, (t - 0.9) / 0.6));
+        lasso.scale.setScalar((0.2 + grow * 0.8) * (1 - k * 0.6));
+        lasso.position.lerpVectors(a, hand, k * k);
+        lasso.position.y += Math.sin(k * Math.PI) * 0.8;
+        lasso.rotation.y = t * 7;
+        lasso.rotation.x = 0.5 + Math.sin(t * 3) * 0.3;
+        if (Math.random() < 0.7) farmParticles.spawn(lasso.position.x + (Math.random() - 0.5) * 0.6, lasso.position.y + (Math.random() - 0.5) * 0.6, lasso.position.z + (Math.random() - 0.5) * 0.6, 0, 0.4, 0, 0.08, 0.5, RAINBOW[(Math.random() * RAINBOW.length) | 0], 0);
+        if (k < 1) return requestAnimationFrame(step);
+        for (let i = 0; i < 18; i++) farmParticles.spawn(hand.x, hand.y, hand.z, (Math.random() - 0.5) * 3, Math.random() * 2.5, (Math.random() - 0.5) * 3, 0.07, 0.6, RAINBOW[i % RAINBOW.length], 4);
+        sfx.play('tick');
+        farmScene.remove(lasso);
+    };
+    requestAnimationFrame(step);
+}
+// Una columna de luz (de un color o de colorines, por tramos) que se ve desde cualquier sitio
+function lightColumn(colors, h, wd, op = 0.3) {
+    const g = new THREE.Group(), n = colors.length, seg = h / n;
+    colors.forEach((c, i) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(wd, seg, wd), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+        b.position.y = seg * (i + 0.5);
+        g.add(b);
+    });
+    farmScene.add(g);
+    return g;
+}
+function dropColumn(g) {
+    if (!g) return;
+    farmScene.remove(g);
+    g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+}
+// Donde el trigo espera en el desierto: sobre su aterrizaje, algo en alto para verlo bien (o en el lago si aún no hay islas)
+function desertSpot() {
+    if (!state.ducks.wilds) {
+        const I = nearIsland();
+        return { x: I.x, y: I.y + 1, z: I.z };
+    }
+    const I = wilds.landing(WILD_BIOMES.find((b) => b.id === 'desert').i);
+    return { x: I.x, y: I.y + 3, z: I.z };
 }
 // La isla más cercana (donde aterrizar en ella), o el lago si aún no están
 function nearIsland() {
@@ -137,6 +195,8 @@ function nearIsland() {
 G.guide = null;
 function updateWheatTut() {
     const T = G.tut;
+    if (T.col && T.w && T.step === 'lasso') T.col.position.set(T.w.x, T.w.m.g.position.y, T.w.z);
+    if (T.col && T.step !== 'lasso' && prologue.magic) T.col.position.copy(prologue.magic.root.position);
     if (T.step === 'wheat' && T.t > 1.4 && !ride.lasso) {
         closeDuckMenus();
         T.step = 'talk';
@@ -145,9 +205,10 @@ function updateWheatTut() {
             L('WITH THIS YOU CAN REACH OTHER ISLANDS.', 'CON ESTO PODRÁS LLEGAR A OTRAS ISLAS.'),
             L('LOOK, FOLLOW ME!', 'MIRA, ¡SÍGUEME!'),
         ], {}, () => {
-            const I = nearIsland();
+            const I = desertSpot();
             prologue.size = 1.8;
-            prologue.flyTo({ x: I.x, y: I.y + 1, z: I.z }, 4);
+            prologue.flyTo(I, 7);
+            T.col = lightColumn([...RAINBOW, ...RAINBOW, ...RAINBOW], 80, 2.4, 0.4);
             T.step = 'follow';
             G.guide = prologue.magic && prologue.magic.root.position;
             stage(L('PRESS SPACE', 'PULSA ESPACIO'), L('TO FLY', 'PARA VOLAR'), false, true);
@@ -158,6 +219,8 @@ function updateWheatTut() {
     if (T.step === 'follow' && m && !prologue.fly && Math.hypot(m.root.position.x - ride.x, m.root.position.z - ride.z) < 12) {
         T.step = 'end';
         G.guide = null;
+        dropColumn(T.col);
+        T.col = null;
         const q = m.root.position;
         ride.yaw = Math.atan2(-(q.x - ride.x), -(q.z - ride.z)); // (mirándolo)
         ride.pitch = Math.max(-0.6, Math.min(0.6, Math.atan2(q.y + 1 - ride.y, Math.hypot(q.x - ride.x, q.z - ride.z))));
@@ -247,7 +310,15 @@ function duckArrow() {
     el.querySelector('b').textContent = `${Math.round(Math.hypot(to.x - ride.x, to.y - ride.y, to.z - ride.z))}m`;
 }
 function throwLasso() {
-    if (ride.throw(rig.camera)) sfx.play('whoosh');
+    if (!ride.throw(rig.camera)) return;
+    sfx.play('whoosh');
+    // (en el tutorial, el primer lazo: se va el aviso y el pato sale corriendo; al segundo ya no huye)
+    const T = G.tut;
+    if (T && T.step === 'lasso' && !T.ran) {
+        T.ran = true;
+        stageHide();
+        if (T.w) pond.tutRun(T.w, ride);
+    }
 }
 function mountDuck(id) {
     const def = DUCK_BY_ID[id];
@@ -343,8 +414,11 @@ function duckEvents(evs) {
             if (fresh || d.tier >= 2) duckReveal(d, fresh);
             if (fresh && caughtN() === DUCKS.length) stage(L(`ALL ${DUCKS.length} DUCKS!`, `¡LOS ${DUCKS.length} PATOS!`), L('THE GREATEST DUCK WRANGLER', 'EL MAYOR CAZADOR DE PATOS'));
             if (pond.solo) pond.soloMode(false);
-            if (G.tut && G.tut.step === 'lasso') G.tut = { step: 'wheat', t: 0, id: d.id }; // (el del tutorial con el trigo)
-            else if (!state.ducks.flown && !G.tut) G.tut = { step: 'wait', t: 0, id: d.id };
+            if (G.tut && G.tut.step === 'lasso') {
+                dropColumn(G.tut.col);
+                stageHide();
+                G.tut = { step: 'wheat', t: 0, id: d.id }; // (el del tutorial con el trigo)
+            } else if (!state.ducks.flown && !G.tut) G.tut = { step: 'wait', t: 0, id: d.id };
         } else if (e.type === 'start') {
             const col = e.c.color;
             stage(e.c.name, L('GO!', '¡YA!'), true);

@@ -1151,11 +1151,13 @@ export class DuckPond extends VoxelModel {
     }
 
     // Un pato fuera ya, en (x, z), quieto un buen rato (el del tutorial: delante del que caza)
-    spawnAt(x, z) {
-        const solo = this.solo;
+    spawnAt(x, z, def) {
+        const solo = this.solo, wo = this.wildsOpen;
         this.solo = false;
-        const w = this.spawn();
+        this.wildsOpen = false; // (cualquier escondite vale: no va a usarlo)
+        const w = this.spawn(def);
         this.solo = solo;
+        this.wildsOpen = wo;
         if (!w) return null;
         if (w.spot) w.spot.n--;
         w.spot = null;
@@ -1273,6 +1275,16 @@ export class DuckPond extends VoxelModel {
         this.walk(w, dt, player);
     }
 
+    // El del tutorial, al primer lazo: sale corriendo (sin dejarse coger) y se queda quieto más allá
+    tutRun(w, from) {
+        const dx = w.x - from.x, dz = w.z - from.z, d = Math.hypot(dx, dz) || 1;
+        let to = { x: w.x + (dx / d) * 8 + (-dz / d) * (Math.random() - 0.5) * 6, z: w.z + (dz / d) * 8 + (dx / d) * (Math.random() - 0.5) * 6 };
+        if (!PW.walk(to.x, to.z)) to = this.nearFree(to.x, to.z);
+        Object.assign(w, { tx: to.x, tz: to.z, flee: 1, safe: 1.6, wait: 99 });
+        w.y += 0.8;
+        if (this.onFx) this.onFx('puff', w.x, w.y, w.z);
+    }
+
     // Un lazo que no basta: se suelta con un salto, huye del que caza y queda más cansado
     escape(w, from) {
         w.tired++;
@@ -1334,7 +1346,7 @@ export class DuckPond extends VoxelModel {
         const g = w.m.g;
         if (!w.def) w.t += dt;
         const rs = w.def ? w.def.rarity.speed : 1;
-        if (player) {
+        if (player && !w.tut) { // (el del tutorial no huye solo: tutRun)
             const dx = w.x - player.x, dz = w.z - player.z, d = Math.hypot(dx, dz);
             if (d < 9 + (w.def ? w.def.tier * 2 : 0)) {
                 w.flee = 1;
@@ -1349,7 +1361,7 @@ export class DuckPond extends VoxelModel {
             const nx = w.x + (dx / d) * sp * dt, nz = w.z + (dz / d) * sp * dt;
             if (PW.walk(nx, nz)) { w.x = nx; w.z = nz; } else { w.tx = w.x; w.tz = w.z; w.wait = 0; }
             w.ry = Math.atan2(-dz, dx);
-        } else if ((w.wait -= dt) <= 0) {
+        } else if (!w.tut && (w.wait -= dt) <= 0) {
             const to = { x: w.x + (Math.random() - 0.5) * 10, z: w.z + (Math.random() - 0.5) * 10 };
             if (PW.walk(to.x, to.z)) { w.tx = to.x; w.tz = to.z; }
             w.wait = 1 + Math.random() * 4;
