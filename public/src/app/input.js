@@ -7,7 +7,7 @@ import { sniper } from './snipe.js';
 import { prologue, prologueLocked } from './prologue.js';
 import { medal, ndcOf, ray, updateCounts } from './hud.js';
 import { allView, ride, wildsWorld } from './ducks.js';
-import { buyLand, buyTurrets, careClick, dismount, duckMenuOpen, exitDucks, openDuckMenu, reloadTurret, select, syncMusic, throwLasso, upgradeField } from './meadow.js';
+import { buyLand, buyTurrets, dismount, duckMenuOpen, exitDucks, openDuckMenu, reloadTurret, select, syncMusic, throwLasso, upgradeField } from './meadow.js';
 import { inCine } from './shop.js';
 import { openMerchant } from './merchant.js';
 import { openWell, upgradeHouse } from './well.js';
@@ -121,8 +121,7 @@ addEventListener('pointerdown', (e) => {
     if (isUi(e) || inCine() || prologueLocked()) return;
     if (G.mode === 'farm' && ride.mode) {
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, look: true });
-        if (ride.mode === 'lasso' && locked() && e.button === 0) throwLasso(); // (con el ratón ya bloqueado, el clic lanza el lazo, o pulsa un botón de la caseta)
-        else if (ride.mode === 'lasso' && e.button === 0 && careClick(e)) return; // (sin bloquear: tocar un botón de la caseta)
+        if (ride.mode === 'lasso' && locked() && e.button === 0) throwLasso(); // (con el ratón ya bloqueado, el clic lanza el lazo)
         return lockMouse();
     }
     if (G.mode === 'farm') {

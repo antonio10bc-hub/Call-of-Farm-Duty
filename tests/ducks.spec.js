@@ -215,27 +215,22 @@ test('patos: cada pato vuela distinto, lazos según la rareza, suerte garantizad
     expect(errors).toEqual([]);
 });
 
-test('patos: los botones de la caseta dan de comer y un juguete a los del estanque (y les salen corazones)', { tag: '@full' }, async ({ page }) => {
+test('patos: los botones bajo el cartel del prado dan de comer y un juguete a los del estanque (y les salen corazones)', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await inMeadow(page);
     await page.evaluate(() => {
         for (const w of [...game.pond.ducks]) game.pond.remove(w);
         game.pond.spawnT = 1e9;
         game.pond.setShow(game.DUCKS.slice(0, 3));
+        game.exitDucks();
     });
-    // Apunta la mira (el centro de la pantalla) al botón i y hace clic
-    const press = async (i) => {
-        // (primero se coloca: los botones giran hacia quien mira; luego se apunta)
-        await page.evaluate(() => { const g = game.pond.care.btnG.position; Object.assign(game.ride, { x: g.x + 9, z: g.z + 9 }); });
-        await frames(page, 3);
-        await page.evaluate((i) => {
-            const c = game.pond.care, b = c.btns[i].cap.getWorldPosition(new (game.rig.camera.position.constructor)()), r = game.ride;
-            Object.assign(r, { yaw: Math.atan2(r.x - b.x, r.z - b.z), pitch: Math.atan2(b.y - r.y - 1.6, Math.hypot(b.x - r.x, b.z - r.z)) });
-        }, i);
-        await expect.poll(() => page.evaluate((i) => game.pond.care.aimed === game.pond.care.btns[i], i)).toBe(true);
-        await expect(page.locator('#duck-hint')).toContainText(i ? 'JUGUETE' : 'COMER');
-        await page.mouse.click(640, 360);
-    };
+    // En el mapa, bajo el cartel del prado (ya con la cabeza de un pato: hay patos atrapados), sus dos botones
+    await page.evaluate(() => { game.state.ducks.caught.d0 = 1; });
+    await expect(page.locator('#sign-land-se .duck-ico')).toBeVisible();
+    await expect(page.locator('.pond-care-btn')).toHaveCount(2);
+    await expect(page.locator('.pond-care-btn[data-care="food"]')).toBeVisible();
+    // (el cartel puede quedar bajo la barra de abajo según la cámara: se pulsa sin el ratón)
+    const press = (i) => page.evaluate((k) => document.querySelector(`.pond-care-btn[data-care="${k}"]`).click(), i ? 'toy' : 'food');
     await press(0);
     expect(await page.evaluate(() => [game.pond.care.act.kind, game.pond.show.every((s) => s.care)])).toEqual(['food', true]);
     // Picotean (cabeza abajo), les salen corazones y vuelven a nadar

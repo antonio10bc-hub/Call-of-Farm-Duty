@@ -1,24 +1,17 @@
-// El estanque de exhibición, protagonista del prado: farolillos en su orilla, destellos en el agua,
-// en medio una isla con su fuente y un pato de oro y, colgados sobre la caseta, dos botones (dar de comer y dar un juguete). Al pulsarlos, a los
-// patos del estanque les llega comida (picotean) o una pelota (nadan tras ella y saltan) y les
-// salen corazones. Sin menús: se apunta al botón y se hace clic
+// El estanque de exhibición, protagonista del prado: farolillos en su orilla, destellos en el agua
+// y en medio una isla con su fuente y un pato de oro. Con los botones de la interfaz (bajo el cartel
+// del prado: dar de comer y dar un juguete), a los patos del estanque les llega comida (picotean) o
+// una pelota (nadan tras ella y saltan) y les salen corazones
 import * as THREE from 'three';
 import { box } from '../render/materials.js';
 import { PAL } from '../content/palette.js';
 import { groundAt } from './valley.js';
 
 export const FOOD = 'food', TOY = 'toy';
-const WOOD = 0x9a6a3a, BEAK = 0xf08a1e;
+const BEAK = 0xf08a1e;
 const T = { food: 3.4, toy: 4.6 }; // (lo que dura cada cosa hasta los corazones; luego, un rato más)
 const END = 1; // (de los corazones al final)
 const BALL_R = 5; // (la pelota da vueltas a la isla a esta distancia del centro)
-// Los iconos de los botones, en píxeles (de arriba abajo): un cuenco con grano y una pelota de playa
-const ICON = {
-    food: ['.y.y.y.', '..y.y..', 'bbbbbbb', '.bbbbb.', '..bbb..'],
-    toy: ['..rwu..', '.rrwuu.', 'rrrwuuu', '.rrwuu.', '..rwu..'],
-};
-const ICON_C = { y: 0xffd23f, b: WOOD, r: 0xe8402e, w: 0xf6f3ea, u: 0x4aa8e0 };
-const CAP = { food: BEAK, toy: 0xff7aa8 };
 const step = (k, n) => Math.floor(k * n) / n; // (a saltos, como las animaciones del juego)
 
 export class PondCare {
@@ -27,8 +20,6 @@ export class PondCare {
         this.root = new THREE.Group();
         pond.root.add(this.root);
         this.g = null;
-        this.btns = [];
-        this.aimed = null;
         this.act = null; // { kind, t, done: Set, ball }
         this.bits = []; // migas y pelota en el aire: { m, from, to, t, dur, apex, land }
         this.hearts = []; // { g, t, x, y, z }
@@ -89,70 +80,25 @@ export class PondCare {
             return { x: P.x + Math.cos(a) * d, z: P.z + Math.sin(a) * d, ph: (i * 0.37) % 1, w: 0.3 + (i % 3) * 0.15 };
         });
         g.add(this.glints);
-        // Los botones, colgados de un mástil sobre la caseta (giran hacia quien mira)
-        const gy = groundAt(h.x, h.z);
-        part(st, 0.22, 4.4, 0.22, PAL.woodDark, h.x, gy + 8.6, h.z);
+        // (lo que se lanza, sale de encima de la caseta)
+        this.from = new THREE.Vector3(h.x, groundAt(h.x, h.z) + 7, h.z);
         this.pond.bake([st]);
-        const bg = (this.btnG = new THREE.Group());
-        this.btnY = gy + 9.4;
-        bg.position.set(h.x, this.btnY, h.z);
-        g.add(bg);
-        part(bg, 6.4, 0.24, 0.24, PAL.woodDark, 0, 1.95, 0); // (el travesaño)
-        part(bg, 0.5, 0.5, 0.5, PAL.gold, 0, 2.05, 0); // (y su remate)
-        this.btns = [FOOD, TOY].map((kind, i) => {
-            const b = new THREE.Group(), P2 = (...a) => part(b, ...a);
-            b.position.x = (i ? 1 : -1) * 1.7;
-            bg.add(b);
-            for (const x of [-0.9, 0.9]) P2(0.08, 0.5, 0.08, 0xc8955a, x, 1.7, 0, false); // (las cuerdas)
-            P2(2.6, 3, 0.3, PAL.woodDark, 0, 0, 0); // (el tablero)
-            P2(2.2, 1.45, 0.12, PAL.cream, 0, 0.6, 0.2, false);
-            ICON[kind].forEach((row, r) => [...row].forEach((ch, c) => {
-                if (ch !== '.') P2(0.24, 0.24, 0.1, ICON_C[ch], (c - 3) * 0.24, 0.6 + (2 - r) * 0.24, 0.3, false);
-            }));
-            P2(1.8, 1.05, 0.24, 0x3a2a22, 0, -0.75, 0.24); // (el aro del botón)
-            const cap = new THREE.Group();
-            cap.position.set(0, -0.75, 0.42);
-            b.add(cap);
-            part(cap, 1.4, 0.72, 0.36, CAP[kind], 0, 0, 0);
-            part(cap, 0.7, 0.14, 0.06, 0xffffff, -0.18, 0.18, 0.2, false); // (su brillo)
-            // (el halo al apuntarle; de paso, lo que se toca: más grande que el tablero)
-            const halo = new THREE.Mesh(box(3.1, 3.5, 0.1), this.pond.glowMat(0xfff6b0, 0.6, true));
-            halo.position.z = -0.25;
-            halo.visible = false;
-            b.add(halo);
-            return { kind, b, cap, halo, press: 0, shake: 0 };
-        });
     }
 
     clear() {
         if (this.g) this.g.removeFromParent();
         for (const o of [...this.bits, ...this.hearts]) (o.m || o.g).removeFromParent();
         if (this.act?.ball) this.act.ball.removeFromParent();
-        Object.assign(this, { g: null, btns: [], aimed: null, act: null, bits: [], hearts: [] });
+        Object.assign(this, { g: null, act: null, bits: [], hearts: [] });
     }
 
-    // El botón al que apunta el rayo (o null)
-    aim(ray) {
-        let hit = null;
-        let best = 45; // (el más cercano, y no más lejos que esto)
-        if (ray && this.g) for (const b of this.btns) {
-            const d = ray.intersectObject(b.b, true)[0]?.distance ?? 1e9;
-            if (d < best) { best = d; hit = b; }
-        }
-        this.aimed = hit;
-        for (const b of this.btns) b.halo.visible = b === hit;
-        return hit;
-    }
-
-    // Clic con el rayo: null (no hay botón), 'busy' (aún con lo de antes), 'empty' (no hay patos)
-    // o el botón que se ha pulsado
-    click(ray) {
-        const b = this.aim(ray);
-        if (!b) return null;
-        if (this.act) { b.shake = 0.3; return 'busy'; }
-        b.press = 1;
-        this.start(b.kind);
-        return this.pond.show.length ? b.kind : 'empty';
+    // Dar de comer (FOOD) o un juguete (TOY), desde los botones de la interfaz: 'busy' (aún con lo
+    // de antes), 'empty' (no hay patos en el estanque) o lo que se ha dado
+    give(kind) {
+        if (!this.g) return null;
+        if (this.act) return 'busy';
+        this.start(kind);
+        return this.pond.show.length ? kind : 'empty';
     }
 
     // El sitio de un pato del estanque y hacia dónde mira (lo que hace updateShow)
@@ -162,7 +108,7 @@ export class PondCare {
     }
 
     start(kind) {
-        const from = new THREE.Vector3(this.btnG.position.x, this.btnY - 1, this.btnG.position.z), P = this.P, y = this.y0;
+        const from = this.from, P = this.P, y = this.y0;
         this.act = { kind, t: 0, done: new Set(), ball: null };
         const show = this.pond.show;
         if (kind === FOOD) {
@@ -242,18 +188,6 @@ export class PondCare {
             m.scale.y = k;
             m.position.y = this.y0 + 1.3 + k / 2;
         });
-        // Los botones: de cara a quien mira, con un leve vaivén; el apuntado, algo más grande
-        const bg = this.btnG;
-        if (eye) bg.rotation.y = Math.atan2(eye.x - bg.position.x, eye.z - bg.position.z);
-        bg.position.y = this.btnY + step((Math.sin(time * 1.6) + 1) / 2, 4) * 0.16;
-        for (const b of this.btns) {
-            b.press = Math.max(0, b.press - dt * 2.5);
-            b.shake = Math.max(0, b.shake - dt);
-            b.cap.position.z = 0.42 - (b.press > 0.6 ? 0.22 : 0);
-            b.b.scale.setScalar(b === this.aimed ? 1.08 : 1);
-            b.b.rotation.z = b.shake ? Math.sin(b.shake * 40) * 0.08 : 0;
-            b.cap.scale.setScalar(this.act ? 0.9 : 1); // (mientras tanto, apagado)
-        }
         this.updateAct(dt, time);
         // Migas y pelota por el aire (en parábola) y al caer al agua, salpicadura
         for (const b of this.bits) {

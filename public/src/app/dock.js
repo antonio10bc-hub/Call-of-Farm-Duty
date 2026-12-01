@@ -3,7 +3,7 @@
 import { armory, houseSign, ico, medal, merchantCan, merchantSign, signs, ufoSign, uiButton, updateCounts, vParcel, vWorld, wasReady } from './hud.js';
 import { $, G, merchantClock, sfx, state } from './ctx.js';
 import { farm, rig } from './world.js';
-import { ISLAND_SIGNS, islandSign, wilds, wildsWorld } from './ducks.js';
+import { ISLAND_SIGNS, caughtN, islandSign, pond, showPondSign, wilds, wildsWorld } from './ducks.js';
 import { enterDucks, refreshPanel, select } from './meadow.js';
 import { goRange, startUnlock } from './range.js';
 import { leaveMap } from './input.js';
@@ -290,9 +290,18 @@ function placeBubbles() {
     // Las parcelas que aún no tienen cultivo: su candado en el centro
     for (const l of SOON_LANDS) {
         l.sign.classList.toggle('hidden', !show);
+        if (!show && l.care) l.care.classList.add('hidden');
         if (!show) continue;
         farm.world((l.rect[0] + l.rect[2]) / 2, 2.2, (l.rect[1] + l.rect[3]) / 2, _b).project(rig.camera);
         placeAt(l.sign, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
+        // (el prado de los patos: sus botones debajo y, con el primer pato, su cabeza en el cartel)
+        if (l.care) {
+            const open = state.ducks.open;
+            l.care.classList.toggle('hidden', !open);
+            l.care.classList.toggle('busy', !!pond.care.act);
+            if (open) placeAt(l.care, (_b.x * 0.5 + 0.5) * innerWidth, (-_b.y * 0.5 + 0.5) * innerHeight);
+            if (open && l.sign._duck !== caughtN() > 0) showPondSign(false);
+        }
     }
 }
 // Las parcelas de PRONTO (sin cultivo aún): bloqueadas, con su candado como un terreno; tocarlas

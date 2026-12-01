@@ -62,6 +62,21 @@ const SPRITES = {
         rows: ['....KKKK....', '..KKYYYYKK..', '.KYLYHYHYOK.', '.KLYHHHHMOK.', 'KYLHHEHHMMOK', 'KYHHHHHHHMOK', 'KHHHHYHHHMOK', 'KHNHYYYHHMOK', '.KHYYYYHHMK.', '.KYYYYYHHMK.', '..KKOOHHMK..', '....KKKK....'],
         pal: { K: INK, Y: '#ffd23f', L: '#fff3a0', O: '#d9a42e', H: '#8a5a2e', M: '#4a2a16', N: '#2a1a0e', E: '#fff3d6' },
     },
+    // La cabeza de un pato (el cartel del prado, ya con patos): blanca, con su ojo y el pico naranja
+    duck: {
+        rows: ['...KKKK.....', '..KWWWWK....', '.KWWWWWWK...', '.KWWWWNWK...', '.KWWWWWWKKK.', '.KSWWWWWOOOK', '.KSWWWWWKKK.', '..KSWWWK....', '...KSWK.....', '..KSWWWK....', '.KSSWWWWK...', '.KKKKKKKK...'],
+        pal: { K: INK, W: '#fffdf6', S: '#d8d4c8', N: INK, O: '#f08a1e' },
+    },
+    // Pelota de playa (dar un juguete a los patos)
+    ball: {
+        rows: ['...KKKK...', '.KKRWWBKK.', '.KRRWWBBK.', 'KRLRWWBBBK', 'KRLRWWBBBK', 'KRRRWWBBBK', 'KDRRWWBBEK', '.KDRWWBEK.', '.KKDWWEKK.', '...KKKK...'],
+        pal: { K: INK, R: '#e8402e', D: '#b02a1e', W: '#f6f3ea', B: '#4aa8e0', E: '#2e78b0', L: '#ff9a8a' },
+    },
+    // Cuenco de madera con grano (dar de comer a los patos)
+    feed: {
+        rows: ['..........', '...Y..Y...', '..YOY.YOY.', '.YYYYOYYY.', 'KKKKKKKKKK', 'KHHLHHHHHK', '.KHHHHHHK.', '.KDHHHHDK.', '..KKKKKK..', '..........'],
+        pal: { K: INK, Y: '#ffd23f', O: '#e8b830', H: '#c8955a', L: '#e8c08a', D: '#9a6a3a' },
+    },
     // Barril rojo (desbloqueo) y candado (terreno bloqueado)
     barrel: {
         rows: ['.KKKKKK.', 'KRRRRRRK', 'KKKKKKKK', 'KRWRRRRK', 'KYYYYYYK', 'KRWRRRRK', 'KKKKKKKK', 'KRRRRRDK', '.KKKKKK.'],

@@ -167,35 +167,7 @@ function duckArrow() {
     el.querySelector('b').textContent = `${Math.round(Math.hypot(to.x - ride.x, to.y - ride.y, to.z - ride.z))}m`;
 }
 function throwLasso() {
-    if (careClick()) return;
     if (ride.throw(rig.camera)) sfx.play('whoosh');
-}
-// Los botones sobre la caseta (dar de comer, dar un juguete): se apunta con la mira (o, sin el
-// ratón bloqueado, se tocan) y al apuntarles, la pista dice qué hacen
-const careRay = new THREE.Raycaster(), CENTER = new THREE.Vector2();
-const CARE_TIP = { food: () => L('CLICK: FEED THE POND DUCKS', 'CLIC: DAR DE COMER A LOS PATOS'), toy: () => L('CLICK: GIVE THE DUCKS A TOY', 'CLIC: DAR UN JUGUETE A LOS PATOS') };
-function careRayAt(p) {
-    careRay.setFromCamera(p ? new THREE.Vector2((p.clientX / innerWidth) * 2 - 1, -(p.clientY / innerHeight) * 2 + 1) : CENTER, rig.camera);
-    return careRay;
-}
-function careClick(p = null) {
-    if (ride.mode !== 'lasso') return false;
-    const r = pond.care.click(careRayAt(p));
-    if (!r) return false;
-    if (r === 'busy') sfx.play('deny');
-    else {
-        sfx.play('ui');
-        if (r === 'empty') stage(L('THE POND IS EMPTY', 'EL ESTANQUE ESTÁ VACÍO'), L('CATCH DUCKS TO FILL IT', 'ATRAPA PATOS PARA LLENARLO'));
-    }
-    return true;
-}
-let careTip = null;
-function careAim() {
-    const b = ride.mode === 'lasso' && !G.tut && !duckMenuOpen() ? pond.care.aim(careRayAt(null)) : pond.care.aim(null);
-    const tip = b ? CARE_TIP[b.kind]() : null;
-    if (tip === careTip) return;
-    careTip = tip;
-    if (ride.mode === 'lasso' && !G.tut) $('duck-hint').textContent = tip || HINT_LASSO();
 }
 function mountDuck(id) {
     const def = DUCK_BY_ID[id];
@@ -789,4 +761,4 @@ function syncMusic() {
     music.start(wantedTheme());
 }
 
-export { duckMenuOpen, NO_KEYS, careClick, careAim, enterDucks, updateEntryCine, exitDucks, setDuckView, duckHud, duckArrow, throwLasso, mountDuck, dismount, updateTut, duckReveal, duckEvents, openDuckMenu, closeDuckMenus, closeSheets, select, refreshPanel, updateAmbient, updateLandTour, buyLand, buyTurrets, autoHarvest, turretShot, reloadTurret, upgradeField, revealUnlocked, updateStreak, updatePredator, startMusic, syncMusic };
+export { duckMenuOpen, NO_KEYS, enterDucks, updateEntryCine, exitDucks, setDuckView, duckHud, duckArrow, throwLasso, mountDuck, dismount, updateTut, duckReveal, duckEvents, openDuckMenu, closeDuckMenus, closeSheets, select, refreshPanel, updateAmbient, updateLandTour, buyLand, buyTurrets, autoHarvest, turretShot, reloadTurret, upgradeField, revealUnlocked, updateStreak, updatePredator, startMusic, syncMusic };

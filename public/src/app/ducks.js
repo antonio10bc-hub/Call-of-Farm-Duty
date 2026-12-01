@@ -3,7 +3,7 @@
 import { SOON_LANDS, _b, placeAt } from './dock.js';
 import { G, INK, M, renderer, sfx, state } from './ctx.js';
 import { ambient, farm, farmParticles, farmScene, rig, rigFocus } from './world.js';
-import { RAINBOW, medal, stage, uiButton } from './hud.js';
+import { RAINBOW, ico, medal, stage, uiButton } from './hud.js';
 import { closeSheets, enterDucks, select } from './meadow.js';
 import { inCine } from './shop.js';
 import { townCine } from './well.js';
@@ -147,9 +147,31 @@ function cleanPond() {
     farm.ownLand('se', false); // (sin sombra)
     farm.landPosts.se.root.visible = false; // (sin poste: lo dice el cartel)
 }
+// (una interrogación hasta atrapar el primer pato; luego, la cabeza de un pato)
 function showPondSign(pop) {
-    SE_LAND.sign.className = `field-sign secret${pop ? ' pop' : ''}${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
-    SE_LAND.sign.innerHTML = `<span class="q">?</span><span>${L('DUCK MEADOW', 'PRADO DE LOS PATOS')}</span>`;
+    const duck = (SE_LAND.sign._duck = caughtN() > 0);
+    SE_LAND.sign.className = `field-sign secret${duck ? ' duck' : ''}${pop ? ' pop' : ''}${SE_LAND.sign.classList.contains('hidden') ? ' hidden' : ''}`;
+    SE_LAND.sign.innerHTML = `${duck ? ico('duck') : '<span class="q">?</span>'}<span>${L('DUCK MEADOW', 'PRADO DE LOS PATOS')}</span>`;
+}
+// Bajo el cartel: dar un juguete y dar de comer a los patos del estanque (sin menús: comen o
+// juegan y les salen corazones)
+const careBar = document.createElement('div');
+careBar.className = 'pond-care hidden';
+for (const [kind, icon, tip] of [['toy', 'ball', L('GIVE THE DUCKS A TOY', 'DAR UN JUGUETE A LOS PATOS')], ['food', 'feed', L('FEED THE DUCKS', 'DAR DE COMER A LOS PATOS')]]) {
+    const b = uiButton('pond-care-btn', () => giveCare(kind));
+    b.innerHTML = ico(icon);
+    b.title = tip;
+    b.dataset.care = kind;
+    careBar.appendChild(b);
+}
+document.getElementById('bubbles').appendChild(careBar);
+SE_LAND.care = careBar;
+function giveCare(kind) {
+    const r = pond.care.give(kind);
+    if (!r) return;
+    if (r === 'busy') return sfx.play('deny');
+    sfx.play('ui');
+    if (r === 'empty') stage(L('THE POND IS EMPTY', 'EL ESTANQUE ESTÁ VACÍO'), L('CATCH DUCKS TO FILL IT', 'ATRAPA PATOS PARA LLENARLO'));
 }
 if (state.ducks.open) {
     cleanPond();

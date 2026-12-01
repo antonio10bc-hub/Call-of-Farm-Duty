@@ -2475,6 +2475,19 @@ button:focus-visible, summary:focus-visible {
 #bubbles .field-sign.island.rare { --sign: #ffd23f; animation: readyHop .8s steps(2) infinite; }
 #bubbles .field-sign.island.mythic { --sign: #e8402e; animation: readyHop .6s steps(2) infinite; }
 #bubbles .field-sign.island.rare > span.q:not(.ico):not(.pips), #bubbles .field-sign.island.mythic > span.q:not(.ico):not(.pips) { color: #fff3d6; }
+/* (con patos atrapados, la interrogación pasa a ser la cabeza de un pato) */
+#bubbles .field-sign.secret.duck > .ico { width: 30px; height: 30px; }
+.duck-ico { --ico: var(--px-duck); }
+.ball-ico { --ico: var(--px-ball); }
+.feed-ico { --ico: var(--px-feed); }
+/* Bajo el cartel del prado: dar un juguete y dar de comer a los patos del estanque */
+.pond-care { position: absolute; display: flex; gap: 4px; transform: translate(-50%, -30px); }
+.pond-care.hidden { display: none; }
+.pond-care-btn { width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--wood); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink), inset 0 -3px 0 rgba(42, 26, 14, .35), inset 0 2px 0 rgba(255, 255, 255, .25); cursor: pointer; }
+.pond-care-btn .ico { width: 20px; height: 20px; }
+.pond-care-btn:hover { background: #c8902a; }
+.pond-care-btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+.pond-care.busy .pond-care-btn { filter: saturate(.4) brightness(.85); }
 .field-sign.secret.pop { animation: secretPop .6s steps(6); }
 @keyframes secretPop { 0% { transform: translate(-50%, calc(-100% - 46px)) scale(.2); } 60% { transform: translate(-50%, calc(-100% - 46px)) scale(1.5); } 100% { transform: translate(-50%, calc(-100% - 46px)) scale(1); } }
 body.ducking .farm-ui, body.ducking .bubbles, body.ducking .album-btn, body.ducking .daytime { visibility: hidden; }
