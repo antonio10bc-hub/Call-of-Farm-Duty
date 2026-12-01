@@ -2655,3 +2655,112 @@ body.fx-thermal.predator .predator-hud { background: repeating-linear-gradient(0
 .duck-reveal .duck-hero { position: relative; display: grid; place-items: center; width: 200px; height: 140px; }
 .duck-reveal .duck-hero .duck-pic { scale: 5; filter: drop-shadow(1px 1px 0 rgba(42, 26, 14, .6)); animation: duckHop .6s steps(3) infinite; }
 @keyframes duckHop { 50% { translate: 0 -3px; } }
+
+/* ---------- La Patodex: una consola de dos pantallas (rojo granero, tinta y LCD verdoso) ---------- */
+.dex { --red: #c8402e; --red-d: #a83224; --red-l: #e86a4e; --lcd: #c8d8a0; --lcd-d: #a8b880; --scr: #3a3a3a; perspective: 1600px; }
+.dex-con { display: flex; align-items: stretch; width: min(1160px, 100%); height: min(660px, 100%); font-family: var(--font); color: var(--ink); filter: drop-shadow(0 6px 0 var(--ink)); }
+.dex-half { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; background: var(--red); border: 4px solid var(--ink); box-shadow: inset -6px -6px 0 var(--red-d), inset 5px 5px 0 var(--red-l); }
+.dex-l { flex: 1.05; }
+.dex-r { flex: 1; }
+.dex-hinge { flex: none; width: 14px; margin: 44px 0; background: var(--red-d) repeating-linear-gradient(transparent 0 36px, var(--ink) 36px 40px); border-block: 4px solid var(--ink); }
+.dex-top { display: flex; align-items: center; gap: 10px; }
+.dex-top b { margin-left: auto; font-size: 13px; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
+.dex-top .album-x { margin-left: 8px; }
+.dex-lens { width: 38px; height: 38px; border: 4px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #bfeaff 0 20%, #3a8ae8 22%); box-shadow: 0 3px 0 var(--ink); }
+.dex-led { width: 12px; height: 12px; border: 3px solid var(--ink); border-radius: 50%; background: var(--c); }
+.dex.dex-in .dex-lens { animation: dex-blink .9s steps(2) 2 .5s; }
+@keyframes dex-blink { 50% { background: radial-gradient(circle at 35% 35%, #fff 0 30%, #9fdcff 32%); } }
+/* El marco oscuro y la pantalla de cristal líquido (con líneas de barrido) */
+.dex-bezel { flex: 1; display: flex; min-height: 0; padding: 10px; background: var(--scr); border: 4px solid var(--ink); }
+.dex-bezel-l { border-radius: 0 0 0 26px; }
+.dex-screen { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--lcd) repeating-linear-gradient(transparent 0 2px, rgba(42, 26, 14, .06) 2px 3px); border: 3px solid var(--ink); box-shadow: inset 0 0 0 3px var(--lcd-d); transform-origin: center; }
+.dex-head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.dex-head #dex-count { margin-left: auto; font-size: 9px; }
+.dex-arrow { width: 26px; height: 24px; padding: 0; font-family: var(--font); font-size: 9px; color: var(--ink); background: var(--cream); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.dex-arrow:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.dex-card { flex: 1; display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow-y: auto; }
+.dex-stage { position: relative; flex: 1 1 190px; min-height: 120px; max-height: 250px; overflow: hidden; border: 3px solid var(--ink); background: linear-gradient(var(--sky) 0 64%, var(--g1) 64% 70%, var(--g2) 70%); }
+.dex-shadow { position: absolute; left: 50%; bottom: 14%; width: 44%; height: 12px; translate: -50% 0; background: rgba(42, 26, 14, .3); }
+.dex-big { position: absolute; inset: 0 0 17%; display: flex; align-items: flex-end; justify-content: center; line-height: 0; }
+.dex-big .duck-pic { zoom: var(--z, 4.5); }
+.duck-pic.none i { background: #6a5a48 !important; border-color: #4a3a2a; box-shadow: none; }
+.dex-big .duck-pic { animation: duckHop .8s steps(2) infinite; }
+.dex-big .duck-pic.none { animation: none; }
+.dex-name { font-size: 11px; line-height: 1.5; color: var(--c, var(--ink)); text-shadow: 1px 1px 0 var(--ink); }
+.dex-name:not([style]) { text-shadow: none; }
+.dex-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.dex-tag { padding: 4px 6px; font-size: 7px; background: #fffaf0; border: 2px solid var(--ink); }
+.dex-kind { font-size: 7px; line-height: 1.9; }
+.dex-stats { display: grid; grid-template-columns: auto 1fr 18px; gap: 6px 10px; align-items: center; font-size: 7px; }
+.dex-stats i { height: 11px; border: 2px solid var(--ink); background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--ink) calc(10% - 2px) 10%), linear-gradient(90deg, #5aa83a var(--v), #fffaf0 var(--v)); }
+.dex-stats b { font-weight: normal; text-align: right; }
+/* Los botones A (montar) y B (al estanque) */
+.dex-acts { display: flex; justify-content: flex-end; gap: 14px; }
+.dex-key { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; font-family: var(--font); font-size: 9px; color: var(--cream); text-shadow: 1px 1px 0 var(--ink); background: var(--red-d); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.dex-key i { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; font-style: normal; font-size: 11px; color: var(--ink); text-shadow: none; background: var(--k); border: 3px solid var(--ink); border-radius: 50%; }
+.dex-a { --k: #7dd84a; }
+.dex-b { --k: var(--yellow); }
+.dex-key.on { background: #6a4524; }
+.dex-key:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.dex-key:disabled { opacity: .55; cursor: default; }
+/* La derecha: filtros, bioma, la lista (lo más alto posible) y los contadores */
+.dex-filters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dex-filters button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 2px; font-family: var(--font); font-size: 7px; color: var(--ink); background: var(--cyan); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.dex-filters button.on { background: var(--yellow); }
+.dex-filters button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.dex-biomes { display: flex; align-items: center; gap: 8px; font-size: 8px; color: var(--cream); text-shadow: 1px 1px 0 var(--ink); }
+.dex-biomes span { flex: 1; text-align: center; }
+.dex-list { position: relative; gap: 0; padding: 4px 0; overflow-y: auto; overscroll-behavior: contain; }
+.dex-list::-webkit-scrollbar { width: 12px; }
+.dex-list::-webkit-scrollbar-track { background: var(--lcd-d); }
+.dex-list::-webkit-scrollbar-thumb { background: var(--ink); border: 3px solid var(--lcd-d); }
+.dex-row { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 8px; font-family: var(--font); font-size: 7px; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.dex-row em { flex: none; width: 34px; font-style: normal; }
+.dex-row span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dex-row .duck-pic { flex: none; zoom: .6; }
+.dex-row.none { color: #6a7a4a; }
+.dex-row:hover { background: rgba(42, 26, 14, .1); }
+.dex-row.on { color: var(--yellow); background: var(--ink); }
+.dex-row.on em::before { content: '▶'; position: absolute; translate: -9px 0; }
+.dex-dot { flex: none; display: inline-block; width: 8px; height: 8px; border: 2px solid var(--ink); background: var(--c); }
+.dex-pond { flex: none; width: 8px; height: 8px; background: #4ad8f0; border: 2px solid var(--ink); border-radius: 50%; }
+.dex-ball { flex: none; width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: linear-gradient(#c8402e 0 45%, var(--ink) 45% 60%, #fffaf0 60%); }
+.dex-ball.no { background: none; border-color: #8a9a6a; }
+.dex-row.on .dex-dot, .dex-row.on .dex-ball { border-color: var(--yellow); }
+.dex-empty { margin: auto; font-size: 8px; }
+.dex-info { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.dex-lcd { padding: 8px 10px; font-size: 8px; line-height: 1.7; background: #1e1e1e; border: 3px solid var(--ink); }
+.dex-green { font-size: 18px; line-height: 1.2; color: #7dd84a; text-align: right; }
+.dex-green small { font-size: 8px; }
+.dex-amber { color: #ffcc33; }
+.dex-wide { grid-column: 1 / -1; font-size: 7px; }
+.dex-tiers { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; }
+.dex-tiers .dex-dot { margin-right: 5px; vertical-align: -1px; border-color: #1e1e1e; }
+/* Al abrirla: la consola sube (cerrada), la tapa derecha se despliega y las pantallas se encienden */
+.dex.dex-in { animation: dex-dim .2s steps(3); }
+.dex.dex-in .dex-con { animation: dex-up .32s steps(5); }
+.dex.dex-in .dex-r, .dex.dex-in .dex-hinge { transform-origin: left center; animation: dex-unfold .36s steps(6) .26s backwards; }
+.dex.dex-in .dex-screen { animation: dex-on .4s steps(5) .55s backwards; }
+.dex.dex-in .dex-big { animation: dex-pop .3s steps(3) .9s backwards; }
+@keyframes dex-dim { from { background: rgba(42, 26, 14, 0); } }
+@keyframes dex-up { from { transform: translateY(70vh) rotate(-4deg); } 70% { transform: translateY(-14px); } }
+@keyframes dex-unfold { from { transform: rotateY(-120deg); filter: brightness(.6); } }
+@keyframes dex-on { 0% { transform: scaleY(.03); background: #f6ffe0; filter: brightness(2); } 40% { transform: scaleY(.03) scaleX(1); } 70% { transform: scaleY(1); filter: brightness(1.6); } }
+@keyframes dex-pop { from { transform: translateY(30%) scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dex.dex-in, .dex.dex-in * { animation: none !important; } }
+/* En pantallas bajas o estrechas: menos marco; en vertical, una pantalla encima de la otra */
+@media (max-height: 560px) { .dex-half { padding: 8px; gap: 8px; } .dex-lens { width: 26px; height: 26px; } .dex-big { --z: 3; } .dex-stage { min-height: 80px; } .dex-hinge { margin: 24px 0; } }
+@media (max-width: 760px) {
+    .dex-con { flex-direction: column; height: 100%; }
+    .dex-hinge { display: none; }
+    .dex-l { flex: none; }
+    .dex-r { flex: 1; min-height: 0; }
+    .dex-stage { flex: none; height: 110px; }
+    .dex-big { --z: 3; }
+    .dex-bezel { padding: 6px; }
+}
+/* El botón de la Patodex (abajo, a la derecha del álbum) */
+.dex-btn .dex-btn-ico { position: relative; width: 20px; height: 24px; background: #c8402e; border: 2px solid var(--ink); }
+.dex-btn .dex-btn-ico::before { content: ''; position: absolute; left: 2px; right: 2px; top: 3px; height: 8px; background: #c8d8a0; border: 2px solid var(--ink); }
+.dex-btn .dex-btn-ico::after { content: ''; position: absolute; left: 4px; bottom: 2px; width: 4px; height: 4px; background: #ffcc33; border: 2px solid var(--ink); border-radius: 50%; }
+.dex-btn.hidden { display: none; }

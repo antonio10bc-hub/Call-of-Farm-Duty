@@ -99,6 +99,11 @@ function updateClock() {
     // (y el álbum del pueblo, a su derecha)
     const d = el.getBoundingClientRect();
     if (d.width) placeAt($('btn-album'), d.right + 8, d.top);
+    // (y la Patodex, a la derecha del álbum, en cuanto se han desbloqueado los patos)
+    const x = $('btn-dex');
+    x.classList.toggle('hidden', !state.ducks.open);
+    const a = $('btn-album').getBoundingClientRect(), r = a.width ? a : d;
+    if (r.width && state.ducks.open) placeAt(x, r.right + 8, r.top);
 }
 
 // ---------- Granja (mapa) ----------

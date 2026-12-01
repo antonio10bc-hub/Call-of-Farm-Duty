@@ -72,6 +72,8 @@
     <div id="daytime" class="daytime"></div>
     <!-- Álbum del pueblo: una foto por cada nivel que sube (a la derecha del reloj del día) -->
     <button id="btn-album" class="album-btn" aria-label="Town album" data-es-aria="Álbum del pueblo"><i class="photo-ico"></i></button>
+    <!-- La Patodex: los patos, desde cualquier sitio (cuando ya se han desbloqueado) -->
+    <button id="btn-dex" class="album-btn dex-btn hidden" aria-label="Patodex"><i class="dex-btn-ico"></i></button>
     <!-- La foto del nivel: el visor (sus esquinas) y la polaroid que vuela al álbum -->
     <div id="viewfinder" class="viewfinder hidden"><i></i><i></i><i></i><i></i><b></b></div>
     <div id="album" class="album hidden" role="dialog" aria-labelledby="album-title">
@@ -99,12 +101,34 @@
             <button id="duck-throw" class="duck-key duck-lasso-only" data-es="LAZO">LASSO</button>
         </div>
     </div>
-    <!-- La colección de patos (los 100) y, con uno ya atrapado, MONTAR (solo desde el prado) -->
-    <div id="duck-book" class="album duck-menu hidden" role="dialog" aria-labelledby="duck-book-title">
-        <div class="album-card">
-            <div class="album-head"><b id="duck-book-title" data-es="PATOS">DUCKS</b><span id="duck-book-sum" class="duck-sum"></span><button id="duck-book-close" class="album-x" aria-label="Close" data-es-aria="Cerrar">×</button></div>
-            <div id="duck-detail" class="duck-detail"></div>
-            <div id="duck-grid" class="duck-grid"></div>
+    <!-- La Patodex: la colección de patos (los 104) en una consola de dos pantallas; con uno ya atrapado, MONTAR (solo desde el prado) -->
+    <div id="duck-book" class="album duck-menu dex hidden" role="dialog" aria-labelledby="duck-book-title">
+        <div class="dex-con">
+            <div class="dex-half dex-l">
+                <div class="dex-top"><i class="dex-lens"></i><i class="dex-led" style="--c:#e8402e"></i><i class="dex-led" style="--c:#ffcc33"></i><i class="dex-led" style="--c:#7dd84a"></i><b id="duck-book-title">PATODEX</b><button id="duck-book-close" class="album-x" aria-label="Close" data-es-aria="Cerrar">×</button></div>
+                <div class="dex-bezel dex-bezel-l"><div class="dex-screen">
+                    <div class="dex-head"><button id="dex-prev" class="dex-arrow" aria-label="Previous" data-es-aria="Anterior">◀</button><b id="dex-num"></b><span id="dex-count"></span><button id="dex-next" class="dex-arrow" aria-label="Next" data-es-aria="Siguiente">▶</button></div>
+                    <div id="dex-card" class="dex-card"></div>
+                </div></div>
+                <div class="dex-acts">
+                    <button id="dex-fav" class="dex-key dex-b"><i>B</i><span>TO POND</span></button>
+                    <button id="dex-ride" class="dex-key dex-a"><i>A</i><span data-es="MONTAR">RIDE</span></button>
+                </div>
+            </div>
+            <i class="dex-hinge"></i>
+            <div class="dex-half dex-r">
+                <div class="dex-filters">
+                    <button data-show="all" data-es="TODOS">ALL</button><button data-show="got" data-es="ATRAPADOS">CAUGHT</button><button data-show="miss" data-es="FALTAN">MISSING</button><button data-show="pond" data-es="ESTANQUE">POND</button>
+                    <button data-tier="0"></button><button data-tier="1"></button><button data-tier="2"></button><button data-tier="3"></button>
+                </div>
+                <div class="dex-biomes"><button id="dex-biome-prev" class="dex-arrow" aria-label="Previous biome" data-es-aria="Bioma anterior">◀</button><span id="dex-biome"></span><button id="dex-biome-next" class="dex-arrow" aria-label="Next biome" data-es-aria="Bioma siguiente">▶</button></div>
+                <div class="dex-bezel"><div id="dex-list" class="dex-screen dex-list"></div></div>
+                <div class="dex-info">
+                    <div id="dex-pos" class="dex-lcd dex-green"></div>
+                    <div id="dex-got" class="dex-lcd dex-amber"></div>
+                    <div class="dex-lcd dex-amber dex-wide"><div id="dex-tiers" class="dex-tiers"></div><div id="dex-pity"></div></div>
+                </div>
+            </div>
         </div>
     </div>
     <!-- Los circuitos: el mejor tiempo de cada uno y sus últimos intentos -->

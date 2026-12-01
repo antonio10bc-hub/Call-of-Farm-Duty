@@ -96,8 +96,8 @@ test('patos: bomba y prado, lazo, aprender a volar y circuito de aros', { tag: '
     await tap('#duck-times-close');
     // La colección: los 104, uno atrapado
     await page.keyboard.press('e');
-    await expect(page.locator('#duck-grid > *')).toHaveCount(104);
-    await expect(page.locator('#duck-book-sum')).toHaveText(/\/48 .*\/32 .*\/16 .*\/8$/); // (menos cuanto más rara: 6, 4, 2 y 1 por bioma)
+    await expect(page.locator('#dex-list .dex-row')).toHaveCount(104);
+    await expect(page.locator('#dex-tiers')).toHaveText(/\/48.*\/32.*\/16.*\/8$/); // (menos cuanto más rara: 6, 4, 2 y 1 por bioma)
     await tap('#duck-book-close');
     // Bajarse (vuelve al prado) y salir al mapa
     await tap('#duck-exit');
@@ -203,14 +203,14 @@ test('patos: cada pato vuela distinto, lazos según la rareza, suerte garantizad
     expect(await page.evaluate(() => [game.pond.show.length, game.pond.show[0].def.id === window._leg.def.id])).toEqual([1, true]);
     await page.evaluate(() => { game.state.ducks.caught.d0 = 1; game.state.ducks.caught.d1 = 1; });
     await page.keyboard.press('e');
-    await tap('#duck-grid [data-duck="d1"]');
-    await expect(page.locator('#duck-detail .duck-stats i')).toHaveCount(3);
-    await tap('#duck-fav');
+    await tap('#dex-list [data-duck="d1"]');
+    await expect(page.locator('#dex-card .dex-stats i')).toHaveCount(3);
+    await tap('#dex-fav');
     expect(await page.evaluate(() => [game.state.ducks.fav, game.pond.show.map((s) => s.def.id)])).toEqual([['d1'], ['d1']]);
     // Los que faltan, en silueta y con su pista (especie, rareza y probabilidad)
-    await tap('#duck-grid [data-duck="d99"]');
-    await expect(page.locator('#duck-detail')).toContainText('???');
-    await expect(page.locator('#duck-detail')).toContainText('%');
+    await tap('#dex-list [data-duck="d99"]');
+    await expect(page.locator('#dex-card')).toContainText('???');
+    await expect(page.locator('#dex-card')).toContainText('%');
     await tap('#duck-book-close');
     expect(errors).toEqual([]);
 });
