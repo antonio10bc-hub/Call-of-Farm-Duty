@@ -41,10 +41,11 @@ function openWell() {
     void el.offsetWidth;
     el.classList.add('in');
     frameWell();
+    if (G.onWellOpen) G.onWellOpen(); // (la primera vez, el trigo mágico: app/story.js)
 }
 // La cámara, con el pozo en el centro de lo que deja libre su hoja (a la derecha)
-function frameWell() {
-    const w = toWorld(135, 17), el = $('well');
+function frameWell(x = 135, z = 17) {
+    const w = toWorld(x, z), el = $('well');
     const dock = el.classList.contains('hidden') ? 0 : el.offsetWidth;
     const shift = (dock / innerWidth) * rig.halfWidth * rig.zoomTarget;
     rigFocus(w.x - Math.cos(rig.yaw) * shift, w.z + Math.sin(rig.yaw) * shift, w.y);
@@ -385,4 +386,4 @@ function openStreaks() {
     $('streaks').classList.remove('hidden');
 }
 
-export { openWell, renderWell, wellCine, townCine, townShow, updateFireworks, updateTownCine, updateWellCine, refreshHousePanel, upgradeHouse, openStreaks };
+export { frameWell, openWell, renderWell, wellCine, townCine, townShow, updateFireworks, updateTownCine, updateWellCine, refreshHousePanel, upgradeHouse, openStreaks };

@@ -78,6 +78,23 @@ export class Killstreaks {
 
     // El blanco vivo con más vecinos a menos de r (donde más se recoge de una vez). inView: si hay
     // alguno dentro de la vista, solo entre esos (la granada se ve volar hasta él)
+    sideSpot(side) {
+        const cam = this.sn.camera, v = new THREE.Vector3(), want = { left: -0.45, right: 0.45, center: 0 }[side];
+        cam.updateMatrixWorld();
+        let best = null, bestD = Infinity;
+        for (const s of this.sn.field.targets) {
+            if (!s.alive || !s.landed) continue;
+            v.set(s.x, s.y, s.z).project(cam);
+            if (v.z >= 1 || Math.abs(v.y) > 0.8) continue;
+            const d = Math.abs(v.x - want);
+            if (d < bestD) {
+                bestD = d;
+                best = s;
+            }
+        }
+        return best;
+    }
+
     bestSpot(r, inView = false) {
         const alive = this.sn.field.targets.filter((s) => s.alive && s.landed);
         let pool = alive;
@@ -102,8 +119,10 @@ export class Killstreaks {
     // Salen de delante de la cámara, abajo a la derecha (como lanzadas con la mano) para que se
     // vean salir; son gordas, brillan y dejan estela de humo y chispas. Cada tipo con su color:
     // fragmentación verde, racimo gris con bandas amarillas, incendiaria roja con brillo naranja
-    throwGrenade(type = 'frag') {
-        const t = this.bestSpot(type === 'fire' ? KS.fire.radius : KS.grenade.radius, true);
+    // side: 'left', 'right' o 'center': a lo que se ve en ese lado de la pantalla (el prólogo:
+    // una a cada lado y la última al centro)
+    throwGrenade(type = 'frag', side = null) {
+        const t = (side && this.sideSpot(side)) || this.bestSpot(type === 'fire' ? KS.fire.radius : KS.grenade.radius, true);
         if (!t) return;
         const [body, band, shine] = { frag: [0x5a7a3a, 0x3a5a2a, 0xffe03a], cluster: [0x7a7a6a, 0xffd23f, 0xffe03a], fire: [0xc8402e, 0x8a2a1e, 0xff9a1f] }[type];
         const g = new THREE.Group();

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { CROPS } from '../content/crops.js';
 import { FARM, FIELD_BY_ID, worldToPlace, PLACES } from '../content/farm.js';
-import { MERCHANTS } from '../content/merchants.js';
+import { MERCHANTS, TOWN } from '../content/merchants.js';
 import { Settings } from '../core/Settings.js';
 import { L } from '../core/I18n.js';
 
@@ -37,7 +37,13 @@ const costHtml = (cost) => Object.entries(cost).map(([c, n]) => `<span class="up
 // ---------- Progresión ----------
 // Lo que ya está abierto (lo nuevo lo anuncian los regalos del trigo mágico: ver «La historia»)
 function refreshGates() {
-    for (const c of Object.values(clocks)) c.locked = !state.open('merchant');
+    // (el mercader, tras su llamada, solo; con el pueblo nacido (nv.1), los otros 2 primeros; y
+    // con nuevos vecinos (nv.2), el resto: así hay siempre adornos de sobra para subir de nivel)
+    const lv = state.villageLevel;
+    for (const [id, c] of Object.entries(clocks)) {
+        const movedIn = state.gatesOff || id === 'm0' || lv >= (TOWN.firstIds.includes(id) ? 1 : TOWN.first);
+        c.locked = !state.open('merchant') || !movedIn;
+    }
     // El granero y lo suyo (el silo, el tractor y todo el recinto): sin abrir no está (solo su
     // cartel para abrirlo)
     for (const id of ['barn', 'silo', 'tractor']) farm.byId[id].root.visible = state.open('barn');

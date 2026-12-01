@@ -231,7 +231,7 @@ test('debug: la historia, cada momento uno a uno', { tag: '@full' }, async ({ pa
     await openFarm(page);
     await page.locator('#btn-debug').click();
     await tab(page, 'HISTORIA');
-    await expect(page.locator('#dbg-story .unlock-one')).toHaveCount(15);
+    await expect(page.locator('#dbg-story .unlock-one')).toHaveCount(14);
     for (const name of ['NACE EL PUEBLO', 'FINAL SECRETO']) {
         await page.locator('#dbg-story .unlock-one', { hasText: name }).click();
         await expect(page.locator('#debug')).toBeHidden();

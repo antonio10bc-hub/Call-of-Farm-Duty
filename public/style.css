@@ -2788,3 +2788,6 @@ body.fx-thermal.predator .predator-hud { background: repeating-linear-gradient(0
 .chapter-bar .chapter-text { display: flex; flex-direction: column; gap: 4px; font-size: 8px; }
 .chapter-bar .chapter-text span { font-size: 6px; color: #e8c870; }
 .chapter-bar .unlock-one { font-size: 7px; }
+
+/* Con el trigo mágico hablando en el mapa: sin los carteles de los campos (menos el de la parcela a la venta, a la que salta) */
+body.magic .field-sign:not(.for-sale) { visibility: hidden; }

@@ -1,6 +1,6 @@
 // En el prado: el lazo y los patos montados
 // (parte de lo que era main.js; el orden de los imports de app/ mantiene el orden de arranque)
-import { caughtN, circuitOpen, ease, pond, ride, showDucks, wildsWorld } from './ducks.js';
+import { caughtN, circuitOpen, ease, pond, ride, showDucks, wilds, wildsWorld } from './ducks.js';
 import { $, G, M, music, renderer, sfx, state } from './ctx.js';
 import { FP_FOG, NO_FOG, dayNight, farm, farmFx, farmParticles, farmScene, farmSky, rig, rigFocus } from './world.js';
 import { sniper } from './snipe.js';
@@ -92,7 +92,36 @@ function updateEntryCine(dt) {
         ride.pitch = -0.1;
         setDuckView(true);
         duckHud(HINT_LASSO());
+        // La primera vez: un solo pato y el trigo mágico, rapidito
+        if (!state.gatesOff && caughtN() === 0) {
+            pond.soloMode(true, c.at);
+            whisper([L('USE THE LASSO!', '¡USA EL LAZO!'), L('CATCH THAT DUCK.', 'ATRAPA ESE PATO.')]);
+        }
     }
+}
+// El trigo mágico, solo con su bocadillo (sin salir: en primera persona), unas frases rápidas
+let whisperT = 0;
+function whisper(lines, i = 0) {
+    clearTimeout(whisperT);
+    if (i >= lines.length) return prologue.hooks.say(null);
+    prologue.hooks.say(lines[i]);
+    sfx.play('secret');
+    whisperT = setTimeout(() => whisper(lines, i + 1), 2600);
+}
+// Tras el primer vuelo, te lleva a otra isla: la flecha apunta a la más cercana hasta llegar
+G.guide = null;
+function guideToIsland() {
+    if (!state.ducks.wilds) return;
+    const I = WILD_BIOMES.map((b) => ({ b, p: wilds.landing(b.i) })).sort((a, c) => Math.hypot(a.p.x - ride.x, a.p.z - ride.z) - Math.hypot(c.p.x - ride.x, c.p.z - ride.z))[0];
+    G.guide = { x: I.p.x, y: I.p.y + 2, z: I.p.z, name: I.b.name };
+    whisper([L('WELL DONE! NOW FOLLOW ME.', '¡BIEN HECHO! AHORA SÍGUEME.'), L('FLY TO THE ARROW: I WANT TO SHOW YOU ANOTHER ISLAND.', 'VUELA HACIA LA FLECHA: QUIERO ENSEÑARTE OTRA ISLA.')]);
+}
+function updateGuide() {
+    const g = G.guide;
+    if (!g || Math.hypot(g.x - ride.x, g.z - ride.z) > 14) return;
+    G.guide = null;
+    sfx.play('achievement');
+    whisper([`${g.name}!`, L('EVERY ISLAND HAS ITS OWN DUCKS. GO GET THEM ALL!', 'CADA ISLA TIENE SUS PROPIOS PATOS. ¡A POR TODOS!')]);
 }
 function exitDucks() {
     if (!ride.mode || G.tut) return;
@@ -146,7 +175,8 @@ const _arrow = new THREE.Vector3(), _ndc = new THREE.Vector3();
 function duckArrow() {
     const el = $('duck-arrow'), r = ride.run;
     let to = null, color = 0xffffff;
-    if (r && pond.active) { to = pond.active.rings[r.k]; color = CIRCUITS[r.i].color; }
+    if (G.guide && !r) { to = G.guide; color = 0xffe03a; }
+    else if (r && pond.active) { to = pond.active.rings[r.k]; color = CIRCUITS[r.i].color; }
     else if (ride.mode === 'ride' && !G.tut) {
         const i = CIRCUITS.findIndex((c, k) => circuitOpen(k) && !state.ducks.best[c.id]);
         if (i >= 0) { to = pond.starts[i].at; color = CIRCUITS[i].color; }
@@ -188,6 +218,7 @@ function dismount() {
 G.tut = null; // { step: 'wait' | 'takeoff' | 'fly' | 'land', t, id }
 const TUT_FLY = CONFIG.test ? 1 : 6;
 function updateTut(dt) {
+    updateGuide();
     if (!G.tut) return;
     G.tut.t += dt;
     if (G.tut.step === 'wait' && G.tut.t > 1.4 && !ride.lasso) {
@@ -216,9 +247,10 @@ function tutEvent(e) {
         G.tut = null;
         state.ducks.flown = true;
         state.save();
-        stage(L('YOU CAN FLY!', '¡YA SABES VOLAR!'), L('LOOK FOR THE GLOWING RINGS', 'BUSCA LOS AROS BRILLANTES'));
+        stage(L('YOU CAN FLY!', '¡YA SABES VOLAR!'), '');
         sfx.play('achievement');
         duckHud(HINT_RIDE());
+        if (!state.gatesOff) setTimeout(guideToIsland, 1800);
     }
 }
 const fmtTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
@@ -261,6 +293,7 @@ function duckEvents(evs) {
             medal(`${d.name} · ${d.rarity.name}${fresh ? L(' · NEW!', ' · ¡NUEVO!') : ''}`, 'reward');
             if (fresh || d.tier >= 2) duckReveal(d, fresh);
             if (fresh && caughtN() === DUCKS.length) stage(L(`ALL ${DUCKS.length} DUCKS!`, `¡LOS ${DUCKS.length} PATOS!`), L('THE GREATEST DUCK WRANGLER', 'EL MAYOR CAZADOR DE PATOS'));
+            if (pond.solo) pond.soloMode(false);
             if (!state.ducks.flown && !G.tut) G.tut = { step: 'wait', t: 0, id: d.id };
         } else if (e.type === 'start') {
             const col = e.c.color;
@@ -583,7 +616,9 @@ function buyTurrets(id, force = false) {
     farm.setTurrets(id);
     const f = farm.fields[id].rect;
     select(null);
+    // (lejos y quieta: que se vea el campo entero, con los sacos cayendo en sus 4 esquinas)
     rig.focus(f.cx, f.cz + 1);
+    rig.zoomTarget = Math.max(rig.zoomTarget, 1.6);
     sfx.play('whoosh');
     updateCounts();
 }
@@ -744,6 +779,8 @@ G.hushed = false; let wasNight = null;
 function wantedTheme() {
     if (G.mode === 'toSnipe') return themeOf(goSnipe.unlock || goSnipe.practice ? 'range' : G.snipeField ? FIELD_BY_ID[G.snipeField].crop : 'wheat');
     if (G.mode === 'snipe') return themeOf(sniper.unlocking || sniper.practice ? 'range' : sniper.crop);
+    // (el trigo mágico: en el prólogo y mientras está en el mapa, su música)
+    if (G.mode === 'prologue' || (prologue.active && prologue.phase === 'map')) return THEMES.magic;
     if (wellCine || !$('well').classList.contains('hidden')) return THEMES.well;
     if (townCine || !$('merchant').classList.contains('hidden')) return THEMES.village;
     return THEMES.farm;

@@ -500,14 +500,15 @@ export class Prologue {
         this.show = { t: 0, look: null };
         const ks = sn.ks, f = sn.field;
         // Todas las granadas, una detrás de otra; el bombardero; y la bomba nuclear
-        const throwAt = (type) => () => {
-            ks.throwGrenade(type);
+        const throwAt = (type, side) => () => {
+            ks.throwGrenade(type, side);
             const g = ks.grenades[ks.grenades.length - 1];
             if (g) this.show.look = { x: g.x, y: 0.5, z: g.z };
         };
-        this.after(1.0, throwAt('frag'));
-        this.after(1.6, throwAt('cluster'));
-        this.after(2.2, throwAt('fire'));
+        // (una a la izquierda, otra a la derecha y la última al centro)
+        this.after(1.0, throwAt('frag', 'left'));
+        this.after(1.6, throwAt('cluster', 'right'));
+        this.after(2.2, throwAt('fire', 'center'));
         this.after(3.0, () => {
             // El bombardero entra siempre por la torre de tu izquierda y cruza en diagonal (es
             // como mejor se ve)
@@ -566,7 +567,7 @@ export class Prologue {
         this.hooks.flash(0xffffff, 1);
         this.hooks.cine(true);
         this.place(15, 18); // (delante del granero)
-        this.after(3.0, () => this.talk([LINES.legend, LINES.price, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 2: () => this.hooks.openBarn() }));
+        this.after(3.0, () => this.talk([LINES.legend, LINES.price, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 1: () => this.after(1.6, () => this.hooks.wellGlow()), 2: () => this.hooks.openBarn() }));
     }
 
     // El trigo mágico, en el mapa en (x, z) (coordenadas de parcela); grow: brota desde el suelo
@@ -607,6 +608,16 @@ export class Prologue {
         this.place(x, z, true, w);
         this.hooks.sfx.play('secret');
         this.after(1.1, () => this.talk(lines, () => this.goAway(then), on));
+    }
+
+    // En mitad de una visita, salta a otro sitio de la granja (vuelve a brotar allí)
+    hop(x, z, w = toWorld(x, z)) {
+        const m = this.magic;
+        if (!m) return;
+        m.root.position.set(w.x, w.y, w.z);
+        m.root.scale.setScalar(0.0001);
+        this.grow = 0;
+        this.hooks.sfx.play('secret');
     }
 
     updateMap(dt, time, particles) {

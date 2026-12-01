@@ -1097,7 +1097,7 @@ export class DuckPond extends VoxelModel {
         const near = this.lastAt, tb = !def && near ? PW.biome(near.x, near.z) : null;
         def = def || rollDuck((t) => count(t) < RARITY[t].cap, Math.random, this.has, this.force(), tb == null ? null : (d) => d.biome === tb);
         const free = (this.spots || []).filter((s) => s.n < s.cap);
-        if (!def || !free.length || this.ducks.length >= MAX) return null;
+        if (!def || !free.length || this.ducks.length >= (this.solo ? 1 : MAX)) return null;
         // (sale en un escondite de su bioma; si está lleno, sale otro de la misma rareza de un bioma
         // con sitio). Los del prado son de todos, hasta que se abren las islas (y ya no son de nadie)
         const fits = (s, d) => (s.b == null ? !this.wildsOpen : s.b === d.biome);
@@ -1138,6 +1138,18 @@ export class DuckPond extends VoxelModel {
             if (p.kind === 'cave') o.mouth = { x: p.x, z: p.z, ry: p.ry ?? 0 };
             this.spots.push({ kind: p.kind, o, b: p.duckB, cap: p.kind === 'bush' ? 1 : 2, n: 0, wild: true });
         }
+    }
+
+    // La primera vez en el prado (sin ningún pato aún): uno solo, el más cercano a near, y sin la
+    // bandada del lago (que no se caza): solo lo que se puede coger. Al atrapar el primero, todo vuelve
+    soloMode(on, near = null) {
+        this.solo = on;
+        for (const w of this.flock) w.m.g.visible = !on;
+        if (!on) return;
+        const d = (w) => (near ? Math.hypot(w.x - near.x, w.z - near.z) : 0);
+        const keep = [...this.ducks].sort((a, b) => d(a) - d(b))[0];
+        for (const w of [...this.ducks]) if (w !== keep) this.remove(w);
+        if (!this.ducks.length) this.spawn();
     }
 
     remove(w, fx = false) {

@@ -47,20 +47,18 @@ const CHAPTERS = [
         before: () => {}, done: (S) => S.buyTurrets('wheat', true) },
     { id: 'wish', name: L('FIRST WISH', 'PRIMER DESEO'), hint: L('MAKE A WISH AT THE WELL', 'PIDE UN DESEO EN EL POZO'),
         before: (S) => { S.arsenal.wishes = 0; }, done: (S) => { S.arsenal.wishes = 1; } },
-    ...[[1, L('VILLAGE BORN', 'NACE EL PUEBLO')], [2, L('NEW NEIGHBOURS', 'NUEVOS VECINOS')], [5, L('HALF A VILLAGE', 'MEDIO PUEBLO')], [10, L('CITY', 'CIUDAD')]].map(([lv, name]) => ({
+    ...[[1, L('VILLAGE BORN', 'NACE EL PUEBLO')], [2, L('NEW NEIGHBOURS', 'NUEVOS VECINOS')], [5, L('HALF A VILLAGE', 'MEDIO PUEBLO')]].map(([lv, name]) => ({
         id: `town${lv}`, name, hint: L('BUY A DECORATION FROM THE MERCHANT', 'COMPRA UN ADORNO AL MERCADER'), m0: true,
         before: (S) => setVillage(S, lv * 5 - 1), done: (S) => setVillage(S, lv * 5),
     })),
-    { id: 'full', name: L('VILLAGE COMPLETE + DUCKS', 'PUEBLO COMPLETO + PATOS'), hint: L('BUY THE LAST DECORATION', 'COMPRA EL ÚLTIMO ADORNO'), m0: true,
-        before: (S) => setVillage(S, ALL_DECOR.length - 1), done: (S) => { setVillage(S, ALL_DECOR.length); S.ducks.open = true; } },
-    { id: 'wilds', name: L('THE ISLANDS', 'LAS ISLAS'), hint: L('WATCH', 'MIRA'),
-        before: () => {}, done: (S) => { S.ducks.wilds = true; } },
+    { id: 'full', name: L('CITY: VILLAGE COMPLETE + DUCKS + ISLANDS', 'CIUDAD: PUEBLO COMPLETO + PATOS + ISLAS'), hint: L('BUY THE LAST DECORATION', 'COMPRA EL ÚLTIMO ADORNO'), m0: true,
+        before: (S) => setVillage(S, ALL_DECOR.length - 1), done: (S) => { setVillage(S, ALL_DECOR.length); S.ducks.open = true; S.ducks.wilds = true; } },
     { id: 'flown', name: L('FIRST FLIGHT', 'PRIMER VUELO'), hint: L('CATCH A DUCK IN THE MEADOW AND FLY', 'ATRAPA UN PATO EN EL PRADO Y VUELA'),
         before: () => {}, done: (S) => { S.ducks.flown = true; S.ducks.caught[DUCKS[0].id] = 1; } },
     { id: 'ending', name: L('SECRET ENDING', 'FINAL SECRETO'), hint: L('WATCH', 'MIRA'),
         before: (S) => { for (const d of DUCKS) S.ducks.caught[d.id] = S.ducks.caught[d.id] || 1; }, done: () => {} },
 ];
-const STORY_OF = (c) => (c.id === 'house' ? ['sold', 'house'] : c.id === 'prologue' ? [] : [c.id]);
+const STORY_OF = (c) => (c.id === 'house' ? ['sold', 'house'] : c.id === 'full' ? ['full', 'wilds'] : c.id === 'prologue' ? [] : [c.id]);
 
 // Ir al capítulo i: la partida de verdad, guardada aparte (solo la primera vez); una nueva,
 // preparada; y a recargar (sin que la de ahora se vuelva a guardar encima)

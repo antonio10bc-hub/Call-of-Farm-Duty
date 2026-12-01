@@ -191,8 +191,9 @@ export class FarmState {
                     if (!w.unlocked) Object.assign(w, { unlocked: true, plantedAt: Date.now() - growMs('wool'), left: this.sheaves('wool') }); // (sin guardar a medio cargar)
                 }
                 // La historia (las partidas de antes: lo que ya habrían visto, por cómo van)
-                if (d.story && typeof d.story === 'object') for (const k of STORY) if (d.story[k]) this.story[k] = true;
-                else {
+                if (d.story && typeof d.story === 'object') {
+                    for (const k of STORY) if (d.story[k]) this.story[k] = true;
+                } else {
                     const w = this.fields.wheat, t = this.fields.wool, met = t.unlocked && this.maxed('wool');
                     Object.assign(this.story, { crop: w.unlocked && w.level >= 1, alien: w.unlocked && w.level >= 2, box: w.unlocked && this.maxed('wheat'), merchant: met, sold: met, house: met });
                 }
