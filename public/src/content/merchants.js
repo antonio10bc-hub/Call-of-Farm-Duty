@@ -150,7 +150,7 @@ export const VILLAGE_LEVELS = [
 export const villageLevel = (n) => Math.min(VILLAGE_LEVELS.length - 1, Math.floor(n / PER_LEVEL));
 // Lo que cuesta cada objeto: su precio (gold) por el de su nivel del pueblo (el de ahora): los
 // primeros niveles salen baratos y, del 5 al 10, cada uno cuesta mucho más
-export const TOWN_PRICE = [1, 1.4, 2, 2.8, 4, 7, 10, 14, 19, 25];
+export const TOWN_PRICE = [1, 1.4, 2, 2.8, 4, 6.5, 9, 12.5, 16.5, 21];
 const nice = (n) => (n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10);
 export const decorPrice = (d, owned) => nice(d.gold * TOWN_PRICE[Math.min(TOWN_PRICE.length - 1, villageLevel(owned))]);
 // Qué construye el pueblo y en qué nivel

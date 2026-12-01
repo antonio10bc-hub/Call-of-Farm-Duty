@@ -323,11 +323,11 @@ export const FARM = {
 // mercader): la recarga entera de cada campo (su reload) vale reload veces lo que el mercader
 // paga por lo que recoge con ella (ammo matas), nunca menos de reloadMin; a medio gastar, la
 // parte que falta, al menos 1.
-export const TURRETS = { every: 4, cool: 0.7, burst: 6, rate: 0.075, aim: 0.35, mast: 2.4, hop: 7, ammo: 60, reload: 0.3, reloadMin: 3 };
+export const TURRETS = { every: 4, cool: 0.7, burst: 6, rate: 0.075, aim: 0.35, mast: 2.4, hop: 7, ammo: 60, reload: 0.15, reloadMin: 1 };
 
 // Lo que sube cada mejora de un campo (growth veces la anterior) y lo que cuesta su torreta
 // (turret veces su última mejora). Redondeado a números bonitos
-export const CLIMB = { growth: 2.6, turret: 1.5 };
+export const CLIMB = { growth: 2.6, turret: 1.2 };
 const nice = (n) => (n < 20 ? Math.round(n) : n < 100 ? Math.round(n / 5) * 5 : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 50) * 50);
 const climbCost = (f, k) => {
     const g = Math.pow(f.climb.growth || CLIMB.growth, k - 1), c = {};

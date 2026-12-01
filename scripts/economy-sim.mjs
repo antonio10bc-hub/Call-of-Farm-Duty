@@ -66,7 +66,7 @@ let A = profileOf('medio');
 const FIELDS = FARM.fields, FB = Object.fromEntries(FIELDS.map((f) => [f.id, f]));
 const SALE = FARM.lands.filter((l) => l.sale || l.price);
 const fieldCost = (f, to) => (f.levels[to] && f.levels[to].cost) || f.cost || {};
-const landPrice = (S, id) => (FARM.landPrices ? FARM.landPrices[Object.values(S.lands).filter(Boolean).length] : SALE.find((l) => l.id === id).price);
+const landPrice = (S, id) => (FARM.landPrices ? FARM.landPrices[Math.min(FARM.landPrices.length - 1, Object.values(S.lands).filter(Boolean).length)] : SALE.find((l) => l.id === id).price);
 const decorPrice = (S, d) => (MS.decorPrice ? MS.decorPrice(d, S.village.length) : d.gold);
 const wishCost = (S) => { const base = WELL.step !== undefined ? WELL.cost + WELL.step * S.wished : WELL.cost; return S.perks.tech ? Math.round(base * TOWN_PERKS.tech.wish) : base; };
 const reloadCost = (f) => f.reload || TURRETS.reload;
@@ -139,8 +139,9 @@ function sim(seed) {
             }
             if (did) continue;
             // Desbloqueos de la historia
-            if (!S.fields.tomato.on && maxed('wheat')) { unlock('tomato'); did = true; continue; }
-            if (!S.merchantOpen && S.fields.tomato.on && maxed('tomato')) { S.merchantOpen = true; S.firstVisit = S.t; mile('mercaderes'); }
+            // (la historia: con el trigo al máximo se abren las ovejas; con las ovejas al máximo, el mercader)
+            if (!S.fields.wool.on && maxed('wheat')) { unlock('wool'); did = true; continue; }
+            if (!S.merchantOpen && S.fields.wool.on && maxed('wool')) { S.merchantOpen = true; S.firstVisit = S.t; mile('mercaderes'); }
             // Parcelas (la más barata primero)
             if (S.landsOpen) {
                 const free = SALE.filter((l) => !S.lands[l.id]);
@@ -343,7 +344,7 @@ const msAt = (runs, n) => med(runs.map((r) => (r.ms.find((m) => m[0] === n) || [
 
 if (process.argv.includes('--all')) {
     // Comparativa: los hitos clave de cada arquetipo (horas de juego y días)
-    const KEY = [['wheat nivel 5', 'Trigo al máx.'], ['tomato nivel 5', 'Rodeo al máx.'], ['primera venta: parcelas a la venta', 'Primera venta'], ['pueblo nivel 1', 'Pueblo 1'], ['pueblo nivel 5', 'Pueblo 5'], ['sunflower abierto', 'Última parcela'], ['granjas al máximo', 'Granjas al máx.'], ['pueblo nivel 8', 'Pueblo 8'], ['pueblo nivel 10', 'Pueblo 10']];
+    const KEY = [['wheat nivel 5', 'Trigo al máx.'], ['wool nivel 5', 'Ovejas al máx.'], ['primera venta: parcelas a la venta', 'Primera venta'], ['pueblo nivel 1', 'Pueblo 1'], ['pueblo nivel 5', 'Pueblo 5'], ['sunflower abierto', 'Última parcela'], ['granjas al máximo', 'Granjas al máx.'], ['pueblo nivel 8', 'Pueblo 8'], ['pueblo nivel 10', 'Pueblo 10']];
     const ids = Object.keys(PROFILES), all = Object.fromEntries(ids.map((id) => [id, runAll(id)]));
     const json = {};
     console.log('Hito'.padEnd(16) + ids.map((id) => PROFILES[id].name.padStart(18)).join(''));

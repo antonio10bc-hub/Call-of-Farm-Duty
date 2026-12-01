@@ -183,7 +183,7 @@ test('torreta: con el campo al máximo, la mejora extra pone una torreta que va 
     await page.evaluate(() => { for (let i = 0; i < 4; i++) { game.state.wheat = 1e4; game.upgradeField('wheat'); } game.state.wheat = 0; game.select({ field: 'wheat' }); });
     await expect(page.locator('#upgrade-label')).toHaveText('TORRETA');
     await expect(page.locator('#panel-upgrade')).toBeDisabled();
-    await page.evaluate(() => { game.state.wheat = 90; });
+    await page.evaluate(() => { game.state.wheat = 70; });
     await expect(page.locator('#panel-upgrade')).toBeEnabled();
     await page.locator('#panel-upgrade').click();
     expect(await page.evaluate(() => [game.state.fields.wheat.turrets, !!game.farm.fields.wheat.turret, game.farm.fields.wheat.bases.length, game.state.wheat, game.state.fields.wheat.ammo])).toEqual([true, true, 4, 0, 60]);
@@ -214,13 +214,13 @@ test('torreta: con el campo al máximo, la mejora extra pone una torreta que va 
     const stopped = await page.evaluate(() => game.state.wheat);
     await page.evaluate(() => game.select({ field: 'wheat' }));
     await expect(page.locator('#upgrade-label')).toHaveText('RECARGAR');
-    await expect(page.locator('#upgrade-cost')).toContainText('3');
+    await expect(page.locator('#upgrade-cost')).toContainText('1');
     await expect(page.locator('#panel-upgrade')).toBeDisabled();
     expect(await page.evaluate(() => game.state.wheat)).toBe(stopped);
     await page.evaluate(() => { game.state.items.gold = 7; game.select({ field: 'wheat' }); });
     await expect(page.locator('#panel-upgrade')).toBeEnabled();
     await page.locator('#panel-upgrade').click();
-    expect(await page.evaluate(() => [game.state.fields.wheat.ammo, game.state.items.gold])).toEqual([60, 4]);
+    expect(await page.evaluate(() => [game.state.fields.wheat.ammo, game.state.items.gold])).toEqual([60, 6]);
     await expect(page.locator('#upgrade-label')).toHaveText('AUTOMÁTICO');
     await expect(page.locator('#sign-wheat')).not.toHaveClass(/turret-empty/);
     await expect.poll(() => page.evaluate(() => game.farm.fields.wheat.turret.off)).toBe(false);
@@ -455,15 +455,15 @@ test('pozo de los deseos: se echa una moneda de oro y sale una pieza de la armer
     await page.locator('#well-wish').click();
     await expect(page.locator('.well-card')).toBeVisible({ timeout: 15_000 });
     expect(await page.evaluate(() => [game.state.items.gold, game.state.arsenal.owned.length])).toEqual([15 * 11 + 5, 1]);
-    // Puede repetir: la repetida no se suma y devuelve el 25% de lo que costó
+    // Puede repetir: la repetida no se suma y devuelve la mitad de lo que costó
     const got = await page.evaluate(() => {
         const S = game.state, p0 = S.arsenal.owned[0].split(':'), pool = S.wishPool(), i = pool.findIndex((p) => p.kind === p0[0] && p.id === p0[1]);
-        S.items.gold = 18; // (el segundo deseo: 15 + 3 por la pieza que ya tiene)
+        S.items.gold = 17; // (el segundo deseo: 15 + 2 por la pieza que ya tiene)
         const total = pool.reduce((n, p) => n + p.tier.w, 0), before = pool.slice(0, i).reduce((n, p) => n + p.tier.w, 0);
         const r = S.wish(() => (before + 0.01) / total); // (la que ya tiene)
         return [r.dup, r.refund, S.items.gold, S.arsenal.owned.length];
     });
-    expect(got).toEqual([true, 5, 5, 1]);
+    expect(got).toEqual([true, 9, 9, 1]);
     expect(errors).toEqual([]);
 });
 
@@ -576,11 +576,11 @@ test('recargar todas las torretas desde la fila de cultivos: las que dé el oro,
         const S = game.state;
         for (const id of ['wheat', 'tomato']) { S.unlock(id, Date.now(), true); S.fields[id].turrets = true; S.fields[id].ammo = 0; }
         while (game.revealUnlocked());
-        S.items.gold = 4; // (da para una entera, no para las dos)
+        S.items.gold = 4; // (da para la del trigo (1), no para la del rodeo (18))
         game.updateCounts();
     });
     await page.locator('#dock-fields').click();
     await page.locator('#pop-reload-all').click();
-    expect(await page.evaluate(() => [game.state.fields.wheat.ammo > 0 || game.state.fields.tomato.ammo > 0, game.state.fields.wheat.ammo > 0 && game.state.fields.tomato.ammo > 0, game.state.items.gold])).toEqual([true, false, 1]);
+    expect(await page.evaluate(() => [game.state.fields.wheat.ammo > 0 || game.state.fields.tomato.ammo > 0, game.state.fields.wheat.ammo > 0 && game.state.fields.tomato.ammo > 0, game.state.items.gold])).toEqual([true, false, 3]);
     expect(errors).toEqual([]);
 });
