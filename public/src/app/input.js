@@ -265,8 +265,9 @@ addEventListener('keydown', (e) => {
     if (G.mode === 'farm' && ride.mode) {
         if (G.tut) return; // (aprendiendo a volar: ni bajarse ni menús)
         if (k === 'escape') return ride.mode === 'ride' ? dismount() : exitDucks();
-        if (k === 'e') return openDuckMenu('duck-book');
-        if (k === 't') return openDuckMenu('duck-times');
+        // E (patos) y T (circuitos): la misma tecla abre y cierra su menú (cerrar, como su botón)
+        const menu = k === 'e' ? 'duck-book' : k === 't' ? 'duck-times' : null;
+        if (menu) return $(menu).classList.contains('hidden') ? openDuckMenu(menu) : $(`${menu}-close`).click();
         if (k === 'q') return dismount();
         if (k === 'x' && ride.run) { ride.stopRun(); sfx.play('deny'); }
         return;
