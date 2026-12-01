@@ -436,6 +436,10 @@ export class Sfx {
             // ----- El pozo de los deseos (gacha) y sus rarezas -----
             case 'wishCoin': this.bell(N.E6, 0.05, pan, 0, 0.4); this.drip(900, 0.08, pan, 0.55); this.noise(0.4, 0.08, 1200, pan, 0.55, { to: 300 }); break; // la moneda cae al agua
             case 'charge': for (let i = 0; i < 12; i++) this.bell(N.F5 * Math.pow(2, i / 12), 0.012 + i * 0.002, pan, i * 0.13, 0.35); this.noise(1.6, 0.05, 600, pan, 0, { to: 4000, attack: 1.2 }); break; // el pozo se carga
+            // Ha salido un pato legendario (un tilín dorado, claro y lejano) o un mítico (más grave y
+            // misterioso, con un golpe sordo): sin decir dónde, solo que hay algo que buscar
+            case 'duckLegend': for (let i = 0; i < 5; i++) this.bell([N.A5, N.C6, N.E6, N.A6, N.E6][i], 0.05, pan, i * 0.11, 1.6); this.swish(1.1, 0.025, 2500, 7000, pan, 0.1); break;
+            case 'duckMythic': this.thud(0.16, pan, 0, 60, 0.9); for (let i = 0; i < 6; i++) this.bell([N.D5, N.F5, N.A5, N.C6 * 1.06, N.A5, N.D6][i], 0.045, pan, 0.15 + i * 0.15, 2); this.noise(1.6, 0.03, 500, pan, 0.1, { attack: 0.6, to: 1800 }); break;
             case 'tierCommon': this.arp('mallet', [N.C5, N.F5], 0.1, 0.07, pan, 0, 0.5); break;
             case 'tierRare': this.arp('mallet', [N.F4, N.C5, N.F5, N.A5], 0.08, 0.07, pan, 0, 0.6); this.bell(N.C6, 0.05, pan, 0.3, 1.3); break;
             case 'tierEpic': this.thud(0.14, pan, 0, 80, 0.6); this.arp('mallet', [N.F4, N.A4, N.C5, N.F5, N.A5, N.C6], 0.07, 0.07, pan, 0, 0.7); this.arp('bell', [N.F6, N.A6, N.C7], 0.1, 0.05, pan, 0.42, 1.6); this.swish(1.2, 0.05, 1500, 7000, pan, 0.2); break;

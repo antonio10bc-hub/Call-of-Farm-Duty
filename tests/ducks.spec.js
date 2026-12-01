@@ -171,16 +171,16 @@ test('patos: cada pato vuela distinto, lazos según la rareza, suerte garantizad
     })).toEqual([true, true, true]);
     // (el prado sin patos ni nuevos que salgan: solo los que pone la prueba)
     await page.evaluate(() => { for (const w of [...game.pond.ducks]) game.pond.remove(w); game.pond.spawnT = 1e9; });
-    // La suerte garantizada: sin legendarios en 40, sale uno (con su columna de luz y su aviso); sin míticos en 120, uno mítico
+    // La suerte garantizada: sin legendarios en 40, sale uno (sin columna de luz ni aviso escrito: solo su sonido); sin míticos en 120, uno mítico
     const forced = (dry) => page.evaluate((dry) => {
         Object.assign(game.state.ducks, dry);
         for (const w of [...game.pond.ducks]) game.pond.remove(w);
         const w = game.pond.spawn();
         return [w.def.tier, !!w.beam];
     }, dry);
-    expect(await forced({ dryL: 40, dryM: 0 })).toEqual([2, true]);
-    await expect(page.locator('#medals')).toContainText('LEGENDARIO');
-    expect(await forced({ dryL: 0, dryM: 120 })).toEqual([3, true]);
+    expect(await forced({ dryL: 40, dryM: 0 })).toEqual([2, false]);
+    await expect(page.locator('#medals')).not.toContainText('LEGENDARIO');
+    expect(await forced({ dryL: 0, dryM: 120 })).toEqual([3, false]);
     // Un legendario necesita dos lazos: con el primero se suelta (más cansado) y con el segundo se atrapa
     await page.evaluate(() => {
         Object.assign(game.state.ducks, { dryL: 0, dryM: 0 });
@@ -361,7 +361,7 @@ test('tierras salvajes: con las islas abiertas, el MAPA encuadra todo el mundo y
     expect(errors).toEqual([]);
 });
 
-test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por el valle; circuitos entre islas; el cartel avisa de un legendario', { tag: '@full' }, async ({ page }) => {
+test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por el valle; circuitos entre islas; el cartel no delata a un legendario', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?test');
     await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
@@ -400,7 +400,7 @@ test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por e
     await page.evaluate(() => { game.dayNight.force = 'night'; });
     await expect.poll(() => page.evaluate(() => game.wilds.weather.children.filter((m) => m.visible && m.material && m.material.opacity > 0.2 && m.material.blending === 2).length)).toBeGreaterThanOrEqual(2);
     expect(await page.evaluate(() => [game.wilds.isles.every((g) => g.children.length > 0)])).toEqual([true]);
-    // Un legendario en la selva: su cartel avisa
+    // Un legendario en la selva: su cartel no lo delata (hay que buscarlo)
     await page.evaluate(async () => {
         const { BIOMES } = await import('/src/content/ducks.js'), jb = BIOMES.findIndex((b) => b.id === 'jungle');
         game.state.ducks.wilds = true;
@@ -410,6 +410,7 @@ test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por e
         game.dayNight.force = 'day';
         document.querySelector('#btn-map').click();
     });
-    await expect(page.locator('#sign-island-jungle')).toHaveClass(/rare/);
+    await expect(page.locator('#sign-island-jungle')).toBeVisible();
+    await expect(page.locator('#sign-island-jungle')).not.toHaveClass(/rare/);
     expect(errors).toEqual([]);
 });

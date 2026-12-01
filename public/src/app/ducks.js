@@ -88,15 +88,10 @@ const SE_LAND = SOON_LANDS.find((l) => l.id === 'se');
 // el ente baja a ella
 const DUCK_B_OF = (I) => BIOMES.findIndex((b) => b.id === I.duck);
 // (su texto: cuántas especies de su bioma se tienen y su nombre)
-// y, si en ella ha salido un legendario o un mítico, el aviso (el cartel bota, de su color)
 function islandSign(S) {
-    let rare = -1;
-    for (const w of pond.ducks) if (w.def.tier >= 2 && w.def.tier > rare && wildAt(w.x, w.z) === S.I.i) rare = w.def.tier;
-    const mine = DUCKS.filter((d) => d.biome === S.b), tag = rare === 3 ? L(' · MYTHIC!', ' · ¡MÍTICO!') : rare === 2 ? L(' · LEGENDARY!', ' · ¡LEGENDARIO!') : '';
-    const html = `<span class="q">${mine.filter((d) => state.ducks.caught[d.id]).length}/${mine.length}</span><span>${S.I.name}${tag}</span>`;
+    const mine = DUCKS.filter((d) => d.biome === S.b);
+    const html = `<span class="q">${mine.filter((d) => state.ducks.caught[d.id]).length}/${mine.length}</span><span>${S.I.name}</span>`;
     if (S.html !== html) S.sign.innerHTML = S.html = html;
-    S.sign.classList.toggle('rare', rare === 2);
-    S.sign.classList.toggle('mythic', rare === 3);
 }
 const ISLAND_SIGNS = WILD_BIOMES.map((I) => {
     const [x, z] = FARM.valley.toXZ(I.at[0], I.at[1]);
@@ -124,11 +119,9 @@ pond.has = (id) => !!state.ducks.caught[id];
 pond.care.onEvent = (e) => (e === 'love' ? sfx.quack() : sfx.play({ splash: 'drop', eat: 'pop', boing: 'boing' }[e]));
 pond.onSparkle = (x, y, z, c) => farmParticles.spawn(x, y, z, 0, 0.5, 0, 0.12, 0.6, c, 0, SHAPE.star);
 pond.force = () => (state.ducks.dryM >= PITY.mythic ? 3 : state.ducks.dryL >= PITY.legendary ? 2 : null);
-// Un legendario o un mítico en el prado: se avisa (si se está en él)
+// Un legendario o un mítico en el prado: solo su sonido (si se está en él), sin decir dónde
 pond.onRare = (w) => {
-    if (!ride.mode) return;
-    medal(w.def.tier === 3 ? L('A MYTHIC DUCK APPEARED! FOLLOW ITS LIGHT', '¡HA SALIDO UN PATO MÍTICO! SIGUE SU LUZ') : L('A LEGENDARY DUCK APPEARED! FOLLOW ITS LIGHT', '¡HA SALIDO UN PATO LEGENDARIO! SIGUE SU LUZ'), 'reward');
-    sfx.play('secret');
+    if (ride.mode) sfx.play(w.def.tier === 3 ? 'duckMythic' : 'duckLegend');
 };
 // El estanque de exhibición: los elegidos en la colección o, si no hay, las últimas especies atrapadas
 const showDucks = () => {

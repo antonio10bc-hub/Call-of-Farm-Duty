@@ -1117,14 +1117,8 @@ export class DuckPond extends VoxelModel {
         this.ducks.push(w);
         this.place(w, 0);
         if (this.onFx) this.onFx(spot.kind, w.x, w.y + 0.6, w.z);
-        if (def.tier >= 2) {
-            // (un legendario o un mítico: una columna de luz de su color encima, que lo delata aunque
-            // esté escondido)
-            w.beam = new THREE.Mesh(box(1, 1, 1), this.glowMat(parseInt(def.rarity.color.slice(1), 16), 0.28));
-            w.beam.scale.set(0.5, 40, 0.5);
-            this.root.add(w.beam);
-            if (this.onRare) this.onRare(w);
-        }
+        // (un legendario o un mítico: solo suena su aviso; dónde está, hay que buscarlo)
+        if (def.tier >= 2 && this.onRare) this.onRare(w);
         return w;
     }
 
@@ -1146,7 +1140,6 @@ export class DuckPond extends VoxelModel {
         w.spot = null;
         if (fx && this.onFx) this.onFx('puff', w.x, w.y + 0.5, w.z);
         w.m.g.removeFromParent();
-        if (w.beam) w.beam.removeFromParent();
         this.ducks = this.ducks.filter((d) => d !== w);
     }
 
@@ -1206,10 +1199,6 @@ export class DuckPond extends VoxelModel {
         // (los épicos o más raros sueltan destellos de su color a su alrededor)
         const sp = w.def && Settings.art && Settings.artRarity ? SPARKLE[w.def.tier] : 0;
         if (sp && this.onSparkle && w.m && w.m.g.visible && Math.random() < dt * sp) this.onSparkle(w.x + (Math.random() - 0.5) * 1.4, w.y + 0.4 + Math.random() * 1.2, w.z + (Math.random() - 0.5) * 1.4, RARITY_INK[w.def.tier]);
-        if (w.beam) {
-            w.beam.visible = !w.pull;
-            w.beam.position.set(w.x, w.y + 20.5, w.z);
-        }
         if (w.pull) return;
         w.t += dt;
         w.safe = Math.max(0, w.safe - dt);
