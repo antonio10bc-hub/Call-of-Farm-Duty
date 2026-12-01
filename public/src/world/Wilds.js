@@ -334,7 +334,6 @@ export class Wilds extends VoxelModel {
         this.weather = new THREE.Group();
         this.root.add(this.weather);
         this.buildValley(falls);
-        this.buildStones();
         this.buildFalls(falls);
         this.props = buildIslandProps(this, D, this.isles, this.weather);
         this.buildCover();
@@ -377,37 +376,6 @@ export class Wilds extends VoxelModel {
         this.root.add(g);
     }
 
-    // ---------- Las piedras flotantes: del borde del valle a cada isla ----------
-    // Islotes diminutos en fila (hierba arriba, tierra y roca en punta debajo), del color del valle al
-    // de la isla, que hacen un arco y se mecen: el archipiélago se lee unido
-    buildStones() {
-        const g = (this.stonesG = new THREE.Group()), VB = { u0: -14, u1: VW + 14, v0: -32, v1: VH + 12 };
-        const TOP = { glacier: 0xf2f5fa, peaks: 0x9ab85a, volcano: 0x463a3a, desert: 0xe8c47e, coast: 0xf4e2b0, swamp: 0x4a6a3a, jungle: 0x2e8a3a, shrooms: 0xd8a040 };
-        const VALLEY_TOP = 0x6cc04a, cl = (x, a, b) => Math.max(a, Math.min(b, x));
-        this.stones = [];
-        for (const I of WILD_BIOMES) {
-            const pv = [cl(I.at[0], VB.u0, VB.u1), cl(I.at[1], VB.v0, VB.v1)];
-            const a = Math.atan2(pv[1] - I.at[1], pv[0] - I.at[0]), r = edgeR(I, a) * 0.96, pi = [I.at[0] + Math.cos(a) * r, I.at[1] + Math.sin(a) * r];
-            const [vx, vz] = toXZ(pv[0], pv[1]), kv = cellIndex(vx, vz), hv = kv >= 0 && G.inside[kv] ? G.h[kv] : 0;
-            const d = Math.hypot(pi[0] - pv[0], pi[1] - pv[1]), n = Math.max(2, Math.floor(d / 9));
-            for (let j = 0; j < n; j++) {
-                const t = (j + 0.5) / n, u = pv[0] + (pi[0] - pv[0]) * t + (hash(I.i, j, 71) - 0.5) * 4, v = pv[1] + (pi[1] - pv[1]) * t + (hash(I.i, j, 72) - 0.5) * 4;
-                const [x, z] = toXZ(u, v), y = hv + (I.E - hv) * t + Math.sin(t * Math.PI) * 3 - 0.5, w = 2.6 + hash(I.i, j, 73) * 1.6;
-                const sg = new THREE.Group();
-                sg.position.set(x, y, z);
-                sg.rotation.y = hash(I.i, j, 74) * 6;
-                const top = mixHex(VALLEY_TOP, TOP[I.id], t), C = CLIFF[I.id];
-                this.part(sg, w, 0.5, w * 0.9, top, 0, 0, 0);
-                this.part(sg, w * 0.9, 0.8, w * 0.8, C.soil, 0, -0.65, 0);
-                this.part(sg, w * 0.6, 1, w * 0.55, C.rock[0], 0.1, -1.55, 0);
-                this.part(sg, w * 0.3, 1, w * 0.28, C.rock[1], -0.05, -2.5, 0.05);
-                g.add(sg);
-                this.stones.push({ g: sg, y, ph: hash(I.i, j, 75) * 6 });
-            }
-        }
-        this.root.add(g);
-    }
-
     // ---------- La revelación (la cinemática) ----------
     // El manto de nubes que tapa donde van las islas: cúmulos grandes sobre cada una (se abren
     // hacia fuera cuando su isla sube)
@@ -433,7 +401,7 @@ export class Wilds extends VoxelModel {
         this.show(true);
         this.rise = WILD_BIOMES.map(() => -1); // (lo que lleva subido cada isla: -1, aún no empieza)
         for (const g of this.isles) { g.position.y = SINK; g.visible = false; }
-        this.fallMesh.visible = this.weather.visible = this.stonesG.visible = false;
+        this.fallMesh.visible = this.weather.visible = false;
         this.cover.mesh.visible = true;
         this.layoutCover();
     }
@@ -443,7 +411,7 @@ export class Wilds extends VoxelModel {
     endReveal() {
         this.rise = null;
         for (const g of this.isles) { g.position.y = 0; g.visible = true; }
-        this.fallMesh.visible = this.weather.visible = this.stonesG.visible = true;
+        this.fallMesh.visible = this.weather.visible = true;
         this.cover.mesh.visible = false;
     }
     layoutCover() {
@@ -505,7 +473,6 @@ export class Wilds extends VoxelModel {
             }
         });
         m.instanceMatrix.needsUpdate = true;
-        for (const S of this.stones) S.g.position.y = S.y + Math.sin(time * 0.7 + S.ph) * 0.35; // (se mecen)
         if (this.props && this.props.update) this.props.update(dt, time, night);
     }
 

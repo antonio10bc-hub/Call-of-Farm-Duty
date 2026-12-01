@@ -346,7 +346,7 @@ test('tierras salvajes: de noche se encienden sus luces y la aurora; piedras flo
     // De noche: las luces y la aurora, encendidas
     await page.evaluate(() => { game.dayNight.force = 'night'; });
     await expect.poll(() => page.evaluate(() => game.wilds.weather.children.filter((m) => m.visible && m.material && m.material.opacity > 0.2 && m.material.blending === 2).length)).toBeGreaterThanOrEqual(2);
-    expect(await page.evaluate(() => [game.wilds.stones.length > 8, game.wilds.isles.every((g) => g.children.length > 0)])).toEqual([true, true]);
+    expect(await page.evaluate(() => [game.wilds.isles.every((g) => g.children.length > 0)])).toEqual([true]);
     // Un legendario en la selva: su cartel avisa
     await page.evaluate(async () => {
         const { BIOMES } = await import('/src/content/ducks.js'), jb = BIOMES.findIndex((b) => b.id === 'jungle');
