@@ -3,7 +3,7 @@
 //   - Cada archivo del juego se asocia a las pruebas de su área (MAP).
 //   - Si cambia una prueba, se ejecuta ese archivo; si cambian las utilidades o la
 //     configuración de las pruebas, todos.
-//   - Lo que es de todo el juego (main.js, index.html, style.css, core/...) ejecuta las @smoke.
+//   - Lo que es de todo el juego (main.js, app/ctx.js, app/loop.js, index.html, style.css, core/...) ejecuta las @smoke.
 import { execSync, spawnSync } from 'node:child_process';
 
 const ref = process.argv[2] || 'HEAD';
@@ -27,6 +27,13 @@ const MAP = [
     [/^public\/src\/render\/well\.js$/, ['map']],
     [/^public\/src\/game\/(Walkers|Turrets|MysteryBox)\.js$/, ['sniper', 'killstreaks']],
     [/^public\/src\/(game\/DuckRide|world\/DuckPond|content\/ducks)\.js$/, ['ducks']],
+    // Los módulos de app/ (lo que era main.js) con un área clara
+    [/^public\/src\/app\/(snipe|range)\.js$/, ['sniper', 'killstreaks', 'range']],
+    [/^public\/src\/app\/(ducks|meadow)\.js$/, ['ducks']],
+    [/^public\/src\/app\/(merchant|well)\.js$/, ['map', 'progress']],
+    [/^public\/src\/app\/(prologue|story)\.js$/, ['prologue', 'progress']],
+    [/^public\/src\/app\/(loadout|debug)\.js$/, ['map', 'debug']],
+    [/^public\/src\/app\/shop\.js$/, ['ufo', 'map']],
 ];
 
 const files = new Set();
