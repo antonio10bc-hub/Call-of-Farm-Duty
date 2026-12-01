@@ -1,4 +1,5 @@
 import { L } from '../core/I18n.js';
+import { createDuckView } from './DuckView.js';
 import { DUCKS, DUCK_BY_ID, RARITY, BIOMES, TIER_DUCKS, PITY, KIND_NAME, sizeName } from '../content/ducks.js';
 
 // La Patodex: la colección de patos como una consola portátil de dos pantallas. A la izquierda,
@@ -21,10 +22,11 @@ const SCENE = { snow: ['#cfe6f4', '#f6f3ea', '#dfe8ee'], peaks: ['#b8cde0', '#9a
 // Los filtros: qué se ve (todos, atrapados, los que faltan o los del estanque) y de qué rareza
 const SHOW = [['all', L('ALL', 'TODOS')], ['got', L('CAUGHT', 'ATRAPADOS')], ['miss', L('MISSING', 'FALTAN')], ['pond', L('POND', 'ESTANQUE')]];
 
-export function createPatodex({ root, state, sfx, canRide, onRide, onFav }) {
+export function createPatodex({ root, state, sfx, canRide, onRide, onFav, model }) {
     const $ = (id) => root.querySelector(`#${id}`);
     const f = { show: 'all', tier: -1, biome: -1 };
     let sel = null;
+    const view = model ? createDuckView(model) : null; // (el pato en 3D en la ficha)
     // (los botones de rareza: su color y su nombre corto)
     const SHORT = [L('RARE', 'RARO'), L('EPIC', 'ÉPICO'), L('LEGEND.', 'LEGEND.'), L('MYTHIC', 'MÍTICO')];
     root.querySelectorAll('[data-tier]').forEach((b) => (b.innerHTML = `<i class="dex-dot" style="--c:${RARITY[+b.dataset.tier].color}"></i>${SHORT[+b.dataset.tier]}`));
@@ -56,6 +58,9 @@ export function createPatodex({ root, state, sfx, canRide, onRide, onFav }) {
         $('dex-num').textContent = num(d);
         $('dex-count').textContent = got ? `x${D.caught[d.id] || 0}` : '';
         $('dex-card').innerHTML = card(d);
+        // (el pato de verdad, en 3D, en vez del dibujo plano; si no hay WebGL, se queda el dibujo)
+        const stg = root.querySelector('.dex-stage');
+        if (view && view.show(d, stg, has(d))) stg.classList.add('is-3d');
         // (los botones: montar, solo en el prado; al estanque, solo los que se tienen)
         const ride = $('dex-ride'), fav = $('dex-fav'), inPond = D.fav.includes(d.id);
         ride.disabled = !has(d) || !canRide();
@@ -94,6 +99,8 @@ export function createPatodex({ root, state, sfx, canRide, onRide, onFav }) {
     }
 
     root.addEventListener('click', (e) => {
+        // (pulsar fuera de la consola, en el juego de detrás, la cierra)
+        if (e.target === root || e.target.classList.contains('dex-con')) return $('duck-book-close').click();
         const t = e.target.closest('button');
         if (!t || !root.contains(t)) return;
         if (t.dataset.duck) return pick(t.dataset.duck);

@@ -314,7 +314,7 @@ function duckEvents(evs) {
 }
 // La colección: la Patodex (ui/Patodex.js), con su ficha, su lista y sus filtros
 const FAV_N = 6;
-const dex = createPatodex({ root: $('duck-book'), state, sfx, canRide: () => !!ride.mode, onRide: (id) => mountDuck(id), onFav: (id) => toggleFav(id) });
+const dex = createPatodex({ root: $('duck-book'), state, sfx, canRide: () => !!ride.mode, onRide: (id) => mountDuck(id), onFav: (id) => toggleFav(id), model: (def) => pond.model(def) });
 const renderDuckBook = () => dex.render();
 $('btn-dex').addEventListener('click', (e) => { e.stopPropagation(); sfx.unlock(); openDuckMenu('duck-book'); }); // (como tapBtn: input.js aún no está listo aquí)
 function toggleFav(id) {
