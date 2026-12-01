@@ -584,3 +584,28 @@ test('recargar todas las torretas desde la fila de cultivos: las que dé el oro,
     expect(await page.evaluate(() => [game.state.fields.wheat.ammo > 0 || game.state.fields.tomato.ammo > 0, game.state.fields.wheat.ammo > 0 && game.state.fields.tomato.ammo > 0, game.state.items.gold])).toEqual([true, false, 3]);
     expect(errors).toEqual([]);
 });
+
+test('zoom con la rueda desde la vista de MAPA: el punto bajo el ratón no se mueve de él', { tag: '@full' }, async ({ page }) => {
+    await openFarm(page);
+    await page.mouse.move(900, 250);
+    await page.evaluate(() => document.getElementById('btn-map').click());
+    await expect.poll(() => page.evaluate(() => Math.abs(game.rig.zoom - game.rig.zoomTarget))).toBeLessThan(1e-3);
+    // El punto del suelo bajo el ratón
+    const P = await page.evaluate(() => {
+        const c = game.rig.camera;
+        const v = c.position.clone().set(900 / innerWidth * 2 - 1, 1 - 250 / innerHeight * 2, 0.5).unproject(c).sub(c.position).normalize();
+        const t = (game.rig.y - c.position.y) / v.y;
+        return [c.position.x + v.x * t, game.rig.y, c.position.z + v.z * t];
+    });
+    const at = () => page.evaluate((P) => {
+        const v = game.rig.camera.position.clone().set(...P).project(game.rig.camera);
+        return Math.hypot((v.x * 0.5 + 0.5) * innerWidth - 900, (0.5 - v.y * 0.5) * innerHeight - 250);
+    }, P);
+    for (let i = 0; i < 6; i++) {
+        await page.mouse.wheel(0, -100);
+        await frames(page, 2);
+        expect(await at()).toBeLessThan(8); // (también a mitad del zoom, no solo al acabar)
+    }
+    await expect.poll(() => page.evaluate(() => Math.abs(game.rig.zoom - game.rig.zoomTarget))).toBeLessThan(1e-3);
+    expect(await at()).toBeLessThan(8);
+});

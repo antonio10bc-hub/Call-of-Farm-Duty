@@ -50,6 +50,7 @@ export class CameraRig {
     }
 
     focus(x, z, y = this.fy) {
+        this.anchor = null; // (otro movimiento: deja de acercarse hacia el ratón)
         this.fx = x;
         this.fz = z;
         this.fy = y;
@@ -61,6 +62,15 @@ export class CameraRig {
         this.zoom = this.zoomTarget;
         this.yaw = this.yawTarget;
         this.y = this.fy;
+        this.anchor = null;
+    }
+
+    // Acercar hacia un punto del suelo (px, pz): mientras dura el zoom, lo que mira se mueve con
+    // la distancia (en la misma proporción), así ese punto no se mueve de la pantalla en ningún fotograma
+    zoomAt(px, pz) {
+        this.anchor = { px, pz, ox: (this.x - px) / this.zoom, oz: (this.z - pz) / this.zoom };
+        this.fx = px + this.anchor.ox * this.zoomTarget;
+        this.fz = pz + this.anchor.oz * this.zoomTarget;
     }
 
     // Los límites encogen con el zoom: de cerca se puede centrar algo pegado al borde.
@@ -84,9 +94,16 @@ export class CameraRig {
 
     update(dt) {
         const k = this.cfg.follow;
-        this.x = damp(this.x, this.clampX(this.fx), k, dt);
-        this.z = damp(this.z, this.clampZ(this.fz), k, dt);
         this.zoom = damp(this.zoom, this.zoomTarget, 4, dt);
+        const a = this.anchor;
+        if (a) {
+            this.x = a.px + a.ox * this.zoom;
+            this.z = a.pz + a.oz * this.zoom;
+            if (Math.abs(this.zoom - this.zoomTarget) < 1e-4) this.anchor = null;
+        } else {
+            this.x = damp(this.x, this.clampX(this.fx), k, dt);
+            this.z = damp(this.z, this.clampZ(this.fz), k, dt);
+        }
         this.y = damp(this.y, this.fy, 3, dt);
         this.yaw = damp(this.yaw, this.yawTarget, 4, dt);
 

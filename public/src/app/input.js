@@ -89,13 +89,16 @@ function zoomBy(k, at = null) {
     if (mapView && k < 1) leaveMap(false);
     if (!at || rig.zoomTarget === old) return;
     // (el punto del suelo bajo el ratón, a la altura a la que mira la cámara, tal como se ve ahora
-    // (aunque aún vaya de camino): lo que mira se acerca a él o se aleja de él en la misma proporción
-    // que la distancia, y así acaba bajo el ratón)
+    // (aunque aún vaya de camino): la cámara se acerca a él o se aleja de él en la misma proporción
+    // que la distancia, fotograma a fotograma, y así no se mueve de debajo del ratón)
     ray.setFromCamera(ndcOf(at.x, at.y), rig.camera);
     _zp.constant = -rig.y;
     if (!ray.ray.intersectPlane(_zp, _zv)) return;
-    const s = rig.zoomTarget / rig.zoom; // (y lo que aún le faltaba por moverse, se mantiene)
-    focusTo(_zv.x + (rig.x - _zv.x) * s + (rig.fx - rig.x), _zv.z + (rig.z - _zv.z) * s + (rig.fz - rig.z));
+    rig.zoomAt(_zv.x, _zv.z);
+    // (si el sitio al que llegaría se sale del valle, se va al más cercano de dentro, sin ancla)
+    const fx = rig.fx, fz = rig.fz;
+    focusTo(fx, fz);
+    if (Math.hypot(rig.fx - fx, rig.fz - fz) < 1e-3) rig.zoomAt(_zv.x, _zv.z);
 }
 
 function isUi(e) {
