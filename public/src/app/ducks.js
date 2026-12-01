@@ -226,7 +226,7 @@ function updateDuckCine(dt) {
     if (at(5.2, 'fly')) {
         pond.takeOff(lakeFlock(), { x: POND_AT.x, y: gy + 17, z: POND_AT.z });
         sfx.quack();
-        stage(L('THE DUCKS!', '¡LOS PATOS!'), L('...IS THAT A BOMB?', '...¿ESO ES UNA BOMBA?'), true);
+        stage(L('THE DUCKS!', '¡LOS PATOS!'), L('...IS THAT A BOMB?', '...¿ESO ES UNA BOMBA?'), true, false, true);
     }
     const f = pond.flight && pond.updateFlight(k, G.time, 5);
     if (f && !c.done.has('over')) {

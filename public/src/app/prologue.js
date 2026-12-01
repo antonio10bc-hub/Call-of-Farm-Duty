@@ -69,29 +69,32 @@ const prologueHooks = {
     // recinto) y luego aparece solo
     openBarn: () => {
         rig.focus(BARN_DEF.x, BARN_DEF.z + 1);
-        rig.zoomTarget = 2.6;
+        rig.zoomTarget = 3.4;
         setTimeout(() => openBarn(true), 1100);
     },
-    // Un destello rápido sobre el pozo de los deseos (al decir que hay más herramientas): la vista
-    // va un momento a él y vuelve
+    // Una pista sobre el pozo de los deseos (al decir que hay más herramientas): un par de
+    // «pings» sutiles (un anillo que se abre en el suelo y unas chispas), sin mover la vista
     wellGlow() {
-        const w = farm.well.root.getWorldPosition(new THREE.Vector3()), back = { x: rig.fx, z: rig.fz, y: rig.fy };
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(2.4, 40, 2.4), new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-        beam.position.set(w.x, w.y + 20, w.z);
-        farmScene.add(beam);
-        rigFocus(w.x, w.z, w.y);
-        sfx.play('unlock');
-        const t0 = performance.now();
-        const step = () => {
-            const t = (performance.now() - t0) / 1000;
-            beam.material.opacity = t < 0.15 ? t / 0.15 : Math.max(0, 1 - (t - 0.15) / 0.9);
-            beam.scale.set(1 + t * 0.6, 1, 1 + t * 0.6);
-            if (Math.random() < 0.7) farmParticles.burst(w.x, w.y + 1.5, w.z, 4, [0xffe03a, 0xffffff, 0x7dff4a, 0x23e0d6], { speed: 3, up: 4, size: 0.12, ttl: 0.7 });
-            if (t < 1.1) return requestAnimationFrame(step);
-            farmScene.remove(beam);
-            if (rig.fx === w.x && rig.fz === w.z) rigFocus(back.x, back.z, back.y); // (si nadie ha movido la vista entretanto)
-        };
-        requestAnimationFrame(step);
+        const w = farm.well.root.getWorldPosition(new THREE.Vector3());
+        const ping = (delay) => setTimeout(() => {
+            const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 24, 1), new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(w.x, w.y + 0.15, w.z);
+            farmScene.add(ring);
+            farmParticles.burst(w.x, w.y + 1.4, w.z, 8, [0xffe03a, 0xffffff], { speed: 1.2, up: 2.2, size: 0.1, ttl: 0.7 });
+            sfx.play('tick');
+            const t0 = performance.now();
+            const step = () => {
+                const t = (performance.now() - t0) / 900;
+                ring.scale.setScalar(0.6 + t * 3.4);
+                ring.material.opacity = Math.max(0, 0.9 * (1 - t));
+                if (t < 1) return requestAnimationFrame(step);
+                farmScene.remove(ring);
+            };
+            requestAnimationFrame(step);
+        }, delay);
+        ping(0);
+        ping(450);
     },
     cine(on) {
         document.body.classList.toggle('cine', on);
@@ -125,7 +128,7 @@ const prologueHooks = {
         farm.skipIntro(); // (el mapa ya montado: sin que el suelo se vaya poniendo)
         // (el trigo, delante del granero, bien en el centro y con la vista abierta para verlo entero)
         rig.focus(BARN_DEF.x, BARN_DEF.z + 2);
-        rig.zoomTarget = 1.9;
+        rig.zoomTarget = 2.6; // (que se vea también el pozo: el trigo da una pista sobre él)
         rig.snap();
         startMusic();
     },

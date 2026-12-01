@@ -222,7 +222,17 @@ function medal(text, cls = '') {
 }
 
 // small: el aviso pequeño (para lo que pasa a menudo: las idas y venidas de los mercaderes)
-function stage(name, sub, small = false, big = false) {
+// (en mitad de una cinemática solo salen sus propios carteles: los avisos sueltos, los pequeños,
+// se callan; cine: true, uno pequeño que sí es de la cinemática)
+let stageUntil = 0;
+const stageBusy = () => performance.now() < stageUntil;
+function stageHide() {
+    $('stage').classList.remove('show');
+    stageUntil = 0;
+}
+function stage(name, sub, small = false, big = false, cine = false) {
+    if (small && !cine && document.body.classList.contains('cine')) return;
+    stageUntil = performance.now() + (big ? 2700 : 2200);
     $('stage-name').textContent = name;
     $('stage-sub').textContent = sub;
     const el = $('stage');
@@ -363,4 +373,4 @@ G.mTown = false; // en la hoja de los mercaderes, el pueblo (la primera entrada 
 // (algo que hacer con él: un encargo que se puede entregar o algo que se puede comprar)
 const merchantCan = (id) => farm.village.byId[id].open && (state.ordersFor(clocks[id].visit, id).some((o) => state.canDeliver(o)) || state.stock(clocks[id].visit, id).some((d) => state.canBuy(clocks[id].visit, d, id)));
 
-export { ray, ndcOf, setHtml, ico, costHtml, refreshGates, RAINBOW, reveals, magicReveal, openBarn, updateBarnFx, syncArtUi, updateCounts, banner, medal, stage, popPlus, killPop, merchantDeal, flyItem, showCorner, updateBoxHud, fmt, signs, wasReady, uiButton, armory, houseSign, ufoSign, merchantSign, vWorld, vParcel, merchantCan };
+export { stageBusy, stageHide, ray, ndcOf, setHtml, ico, costHtml, refreshGates, RAINBOW, reveals, magicReveal, openBarn, updateBarnFx, syncArtUi, updateCounts, banner, medal, stage, popPlus, killPop, merchantDeal, flyItem, showCorner, updateBoxHud, fmt, signs, wasReady, uiButton, armory, houseSign, ufoSign, merchantSign, vWorld, vParcel, merchantCan };

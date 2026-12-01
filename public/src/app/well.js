@@ -178,7 +178,7 @@ function updateTownCine(dt) {
     if (at(0.9, 'show')) {
         syncMerchantLife(true, c.before); // (sale, con su bote)
         const lv = farm.village.firstLevel(c.id);
-        stage(D.name, c.none ? L(`YOU WILL SEE IT AT VILLAGE LEVEL ${lv}`, `SE VERÁ CON EL PUEBLO EN NIVEL ${lv}`) : WHERE[D.where], true);
+        stage(D.name, c.none ? L(`YOU WILL SEE IT AT VILLAGE LEVEL ${lv}`, `SE VERÁ CON EL PUEBLO EN NIVEL ${lv}`) : WHERE[D.where], true, false, true);
         sfx.play('decorIn');
     }
     // Si sube de nivel, más despacio y de fiesta: el pueblo entero; lo nuevo, cada cosa de su cubo de
@@ -220,6 +220,8 @@ function updateTownCine(dt) {
         townCine = null;
         syncMerchantLife(false);
         if (!c.menu) return; // (se añadió sin el menú: botón + OBJETO)
+        // (si ahora habla el trigo mágico, el menú vuelve cuando acabe: app/story.js)
+        if (G.townStoryNext && G.townStoryNext()) return void (G.reopenMenu = G.mTown ? 'town' : G.curM);
         openMerchant(G.mTown ? 'town' : G.curM);
         G.mView = c.view; // (en la pestaña de antes)
         renderMerchant();

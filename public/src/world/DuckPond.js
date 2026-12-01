@@ -1097,7 +1097,7 @@ export class DuckPond extends VoxelModel {
         const near = this.lastAt, tb = !def && near ? PW.biome(near.x, near.z) : null;
         def = def || rollDuck((t) => count(t) < RARITY[t].cap, Math.random, this.has, this.force(), tb == null ? null : (d) => d.biome === tb);
         const free = (this.spots || []).filter((s) => s.n < s.cap);
-        if (!def || !free.length || this.ducks.length >= (this.solo ? 1 : MAX)) return null;
+        if (!def || !free.length || this.ducks.length >= (this.solo ? 0 : MAX)) return null; // (en el tutorial, solo el suyo: spawnAt)
         // (sale en un escondite de su bioma; si está lleno, sale otro de la misma rareza de un bioma
         // con sitio). Los del prado son de todos, hasta que se abren las islas (y ya no son de nadie)
         const fits = (s, d) => (s.b == null ? !this.wildsOpen : s.b === d.biome);
@@ -1146,10 +1146,22 @@ export class DuckPond extends VoxelModel {
         this.solo = on;
         for (const w of this.flock) w.m.g.visible = !on;
         if (!on) return;
-        const d = (w) => (near ? Math.hypot(w.x - near.x, w.z - near.z) : 0);
-        const keep = [...this.ducks].sort((a, b) => d(a) - d(b))[0];
-        for (const w of [...this.ducks]) if (w !== keep) this.remove(w);
-        if (!this.ducks.length) this.spawn();
+        for (const w of [...this.ducks]) this.remove(w);
+        if (near) this.spawnAt(near.x, near.z);
+    }
+
+    // Un pato fuera ya, en (x, z), quieto un buen rato (el del tutorial: delante del que caza)
+    spawnAt(x, z) {
+        const solo = this.solo;
+        this.solo = false;
+        const w = this.spawn();
+        this.solo = solo;
+        if (!w) return null;
+        if (w.spot) w.spot.n--;
+        w.spot = null;
+        Object.assign(w, { state: 'out', x, z, y: PW.ground(x, z), tx: x, tz: z, life: 9999, wait: 99 });
+        w.m.g.position.set(w.x, w.y, w.z);
+        return w;
     }
 
     remove(w, fx = false) {

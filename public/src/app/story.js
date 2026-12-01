@@ -4,7 +4,7 @@ import './debug.js';
 import { $, G, merchantClock, sfx, state } from './ctx.js';
 import { BARN_DEF, farm, rig, rigFocus } from './world.js';
 import { prologue } from './prologue.js';
-import { magicReveal, refreshGates, reveals, stage, updateCounts, vParcel } from './hud.js';
+import { magicReveal, refreshGates, reveals, stage, stageBusy, stageHide, updateCounts, vParcel } from './hud.js';
 import { select } from './meadow.js';
 import { leaveMap, tapBtn } from './input.js';
 import { inCine } from './shop.js';
@@ -15,7 +15,7 @@ import { VILLAGE } from '../content/merchants.js';
 import { DUCKS } from '../content/ducks.js';
 import { MEADOW } from '../world/DuckPond.js';
 import { groundAt } from '../world/valley.js';
-import { FARM } from '../content/farm.js';
+import { FARM, toWorld } from '../content/farm.js';
 import { L } from '../core/I18n.js';
 
 // ---------- La historia: los regalos del trigo mágico y la llamada del mercader ----------
@@ -248,7 +248,7 @@ function ready(k) {
     return G.time - since[k] >= (S.after || 0);
 }
 function checkStory() {
-    if (state.gatesOff || storyBusy || G.mode !== 'farm' || inCine() || prologue.active || farm.introT < 2.5 || reveals.length) return;
+    if (state.gatesOff || storyBusy || G.mode !== 'farm' || inCine() || prologue.active || farm.introT < 2.5 || reveals.length || stageBusy()) return;
     // Los del pueblo: tras su cinemática y su foto, también con el menú del mercader abierto
     if (!townCine && !wellCine && !G.duckCine && !G.wildsCine && !document.body.classList.contains('photo') && !menuOpen(['merchant'])) {
         // (solo el más alto que toque: los de debajo se dan por vistos, para no encadenar visitas)
@@ -268,6 +268,8 @@ function checkStory() {
     if (later) return magicVisit(later);
 }
 const TOWN_STEPS = ['town1', 'town2', 'town5', 'full'];
+// (al acabar la foto del pueblo: si el trigo tiene algo que decir, el menú espera a que acabe)
+G.townStoryNext = () => !state.gatesOff && TOWN_STEPS.some((k) => !state.story[k] && STORY[k].when());
 const LATER = ['turret', 'flown', 'wilds', 'ending'];
 // El pozo: la primera vez que se abre, el trigo sale a su lado (con la hoja abierta)
 G.onWellOpen = () => {
@@ -279,8 +281,9 @@ function magicVisit(step) {
     const S = STORY[step], r = S.at();
     storyBusy = true;
     // (con el menú del mercader abierto, se aparta mientras habla y luego vuelve)
-    const merchantMenu = !$('merchant').classList.contains('hidden') ? G.curM : null;
-    if (merchantMenu) $('merchant').classList.add('hidden');
+    const merchantMenu = G.reopenMenu || (!$('merchant').classList.contains('hidden') && TOWN_STEPS.includes(step) ? G.curM : null);
+    G.reopenMenu = null;
+    $('merchant').classList.add('hidden');
     if (!S.frame) select(null);
     leaveMap(false);
     // (el trigo flota alto: la vista algo por detrás, o algo más arriba en el prado, para que se
@@ -304,22 +307,27 @@ function magicVisit(step) {
         };
     }
     for (const [i, to] of Object.entries(S.hop || {})) {
-        const gift = on[i];
-        on[i] = () => {
-            const p = to();
-            prologue.hop(p.cx, p.cz);
-            rig.focus(p.cx, p.cz - 1.5);
-            if (gift) gift();
+        on[i] = {
+            then: on[i],
+            hop: () => {
+                const p = to();
+                rig.focus(p.cx, p.cz - 1.5);
+                return toWorld(p.cx, p.cz);
+            },
         };
     }
-    prologue.visit(r.cx, r.cz, S.lines, on, () => {
+    stageHide();
+    // (si la vista viene de lejos, el trigo brota cuando ya ha llegado)
+    const tw = r.world || toWorld(r.cx, r.cz), far = Math.hypot(rig.fx - tw.x, rig.fz - tw.z) > 15 && !S.frame;
+    if (far) prologue.hooks.cine(true);
+    setTimeout(() => prologue.visit(r.cx, r.cz, S.lines, on, () => {
         storyBusy = false;
         if (merchantMenu) openMerchant(merchantMenu);
         else if (!S.frame) rig.zoomTarget = 1;
         updateCounts();
         if (S.stage) setTimeout(() => stage(...S.stage), 200);
         if (step === 'full') maybeDuckSecret(); // (y ya, la cinemática de los patos, que esperaba a esta visita)
-    }, r.world);
+    }, r.world), far ? 1400 : 0);
 }
 
 // La llamada del mercader: suena hasta que se contesta; habla, cuelga y viene por primera vez

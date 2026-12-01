@@ -54,7 +54,7 @@ function updateMerchant(dt) {
     if (mk !== marketOn) {
         marketOn = mk;
         farm.village.setMarket(mk);
-        if (mk && G.mode === 'farm' && farm.introT > 2) {
+        if (mk && G.mode === 'farm' && farm.introT > 2 && !document.body.classList.contains('cine')) {
             stage(L('MARKET DAY!', '¡DÍA DE MERCADO!'), L('ALL THE MERCHANTS, PAYING MORE', 'TODOS LOS MERCADERES, PAGANDO MÁS'));
             sfx.play('market');
         }

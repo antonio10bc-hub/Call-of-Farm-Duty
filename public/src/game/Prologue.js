@@ -54,6 +54,9 @@ export class Prologue {
         this.camera.rotation.order = 'YXZ';
     }
 
+    // (su tamaño en el mapa; en primera persona, en el prado, más pequeño)
+    size = 1.8;
+
     get active() {
         return !!this.phase;
     }
@@ -89,12 +92,15 @@ export class Prologue {
     // Tocar con un bocadillo abierto: completa la línea si aún se escribe; si no, la siguiente
     next() {
         const T = this.talking;
-        if (!T) return false;
+        if (!T || T.wait) return false;
         if (this.hooks.sayFinish()) return true;
         this.hooks.sfx.play('ui');
         if (++T.i < T.lines.length) {
+            const h = T.on[T.i];
+            // (un salto: se calla, desaparece, la vista va al sitio nuevo, brota allí y sigue)
+            if (h && h.hop) return this.hopThen(T, h);
             this.hooks.say(T.lines[T.i]);
-            if (T.on[T.i]) T.on[T.i]();
+            if (h) h();
             return true;
         }
         this.talking = null;
@@ -567,7 +573,7 @@ export class Prologue {
         this.hooks.flash(0xffffff, 1);
         this.hooks.cine(true);
         this.place(15, 18); // (delante del granero)
-        this.after(3.0, () => this.talk([LINES.legend, LINES.price, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 1: () => this.after(1.6, () => this.hooks.wellGlow()), 2: () => this.hooks.openBarn() }));
+        this.after(3.0, () => this.talk([LINES.legend, LINES.price, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 1: () => this.after(1.2, () => this.hooks.wellGlow()), 2: () => this.hooks.openBarn() }));
     }
 
     // El trigo mágico, en el mapa en (x, z) (coordenadas de parcela); grow: brota desde el suelo
@@ -576,7 +582,7 @@ export class Prologue {
         this.magic = new MagicWheat(this.theme.outline);
         this.magic.base = 3.2;
         this.magic.root.position.set(w.x, w.y, w.z);
-        this.magic.root.scale.setScalar(grow ? 0.0001 : 1.8);
+        this.magic.root.scale.setScalar(grow ? 0.0001 : this.size);
         this.grow = grow ? 0 : 1;
         this.farm.root.add(this.magic.root);
         this.leaving = 0;
@@ -600,24 +606,64 @@ export class Prologue {
     // ---------- 5. Más tarde, en la partida: sus visitas (los regalos de la historia) ----------
     // Brota en el mapa en (x, z) con un rayo de colores, dice lines (on: { i: fn } al salir la
     // línea i: el regalo) y se va; al acabar, then()
-    visit(x, z, lines, on, then, w) {
+    // stay: al acabar no se va (se queda en el mapa, sin bloquear: para volar a otro sitio y hablar
+    // allí: flyTo y talkHere)
+    visit(x, z, lines, on, then, w, stay = false) {
         this.phase = 'map';
         this.locked = true;
         this.queue = [];
         this.hooks.cine(true);
         this.place(x, z, true, w);
         this.hooks.sfx.play('secret');
-        this.after(1.1, () => this.talk(lines, () => this.goAway(then), on));
+        this.after(1.1, () => this.talk(lines, () => {
+            if (!stay) return this.goAway(then);
+            this.locked = false;
+            this.hooks.cine(false);
+            then();
+        }, on));
     }
 
-    // En mitad de una visita, salta a otro sitio de la granja (vuelve a brotar allí)
-    hop(x, z, w = toWorld(x, z)) {
-        const m = this.magic;
-        if (!m) return;
-        m.root.position.set(w.x, w.y, w.z);
-        m.root.scale.setScalar(0.0001);
-        this.grow = 0;
+    // Vuela hasta w (en el mundo) en len s, con un arco
+    flyTo(w, len = 4) {
+        const p = this.magic && this.magic.root.position;
+        if (!p) return;
+        this.fly = { a: p.clone(), b: new THREE.Vector3(w.x, w.y, w.z), t: 0, len };
+        this.hooks.sfx.play('whoosh');
+    }
+
+    // Ya en el mapa (tras visit con stay): habla otra vez y se va
+    talkHere(lines, then) {
+        this.locked = true;
+        this.hooks.cine(true);
         this.hooks.sfx.play('secret');
+        this.talk(lines, () => this.goAway(then));
+    }
+
+    // En mitad de una visita, salta a otro sitio: se calla y desaparece girando; h.hop() mueve la
+    // vista y dice adónde (en el mundo); al rato brota allí y dice la frase (y h.then: su regalo)
+    hopThen(T, h) {
+        T.wait = true;
+        this.hooks.say(null);
+        this.vanish = 0.001;
+        this.hooks.sfx.play('whoosh');
+        let w = null;
+        this.after(0.5, () => (w = h.hop()));
+        this.after(2.1, () => {
+            const m = this.magic;
+            if (!m || !w) return;
+            this.vanish = 0;
+            m.root.position.set(w.x, w.y, w.z);
+            m.root.rotation.y = 0;
+            m.root.scale.setScalar(0.0001);
+            this.grow = 0;
+            this.hooks.sfx.play('secret');
+        });
+        this.after(2.8, () => {
+            T.wait = false;
+            this.hooks.say(T.lines[T.i]);
+            if (h.then) h.then();
+        });
+        return true;
     }
 
     updateMap(dt, time, particles) {
@@ -625,10 +671,24 @@ export class Prologue {
         if (!m) return;
         m.update(dt, time);
         // Brotando: crece desde el suelo con un rebote
+        if (this.fly) {
+            const F = this.fly, k = Math.min(1, (F.t += dt / F.len)), e = k * k * (3 - 2 * k);
+            m.root.position.lerpVectors(F.a, F.b, e);
+            m.root.position.y += Math.sin(k * Math.PI) * 6;
+            if (k >= 1) this.fly = null;
+        }
+        // Desapareciendo (un salto): se encoge girando
+        if (this.vanish > 0) {
+            this.vanish += dt;
+            const k = Math.max(0, 1 - this.vanish / 0.35);
+            m.root.scale.setScalar(Math.max(0.0001, this.size * k));
+            m.root.rotation.y += dt * 12;
+            return;
+        }
         if (this.grow < 1) {
             this.grow = Math.min(1, this.grow + dt * 1.4);
             const k = this.grow;
-            m.root.scale.setScalar(Math.max(0.0001, 1.8 * (1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2)));
+            m.root.scale.setScalar(Math.max(0.0001, this.size * (1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2)));
         }
         if (this.leaving > 0) {
             // Se va hacia arriba, cada vez más deprisa

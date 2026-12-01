@@ -53,7 +53,7 @@ const CHAPTERS = [
     })),
     { id: 'full', name: L('CITY: VILLAGE COMPLETE + DUCKS + ISLANDS', 'CIUDAD: PUEBLO COMPLETO + PATOS + ISLAS'), hint: L('BUY THE LAST DECORATION', 'COMPRA EL ÚLTIMO ADORNO'), m0: true,
         before: (S) => setVillage(S, ALL_DECOR.length - 1), done: (S) => { setVillage(S, ALL_DECOR.length); S.ducks.open = true; S.ducks.wilds = true; } },
-    { id: 'flown', name: L('FIRST FLIGHT', 'PRIMER VUELO'), hint: L('CATCH A DUCK IN THE MEADOW AND FLY', 'ATRAPA UN PATO EN EL PRADO Y VUELA'),
+    { id: 'flown', name: L('FIRST FLIGHT', 'PRIMER VUELO'), hint: L('GO DOWN TO THE DUCK MEADOW', 'BAJA AL PRADO DE LOS PATOS'),
         before: () => {}, done: (S) => { S.ducks.flown = true; S.ducks.caught[DUCKS[0].id] = 1; } },
     { id: 'ending', name: L('SECRET ENDING', 'FINAL SECRETO'), hint: L('WATCH', 'MIRA'),
         before: (S) => { for (const d of DUCKS) S.ducks.caught[d.id] = S.ducks.caught[d.id] || 1; }, done: () => {} },

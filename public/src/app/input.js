@@ -146,7 +146,7 @@ addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
     if (p && p.look) {
         // (sin ratón bloqueado: arrastrar mira)
-        if (!locked()) ride.look((e.clientX - p.x) * 1.5, (e.clientY - p.y) * 1.5);
+        if (!locked() && !prologueLocked()) ride.look((e.clientX - p.x) * 1.5, (e.clientY - p.y) * 1.5);
         p.x = e.clientX; p.y = e.clientY;
         return;
     }
@@ -192,7 +192,7 @@ addEventListener('mousedown', (e) => {
     }
 });
 addEventListener('mousemove', (e) => {
-    if (ride.mode && locked() && !duckMenuOpen()) ride.look(e.movementX, e.movementY);
+    if (ride.mode && locked() && !duckMenuOpen() && !prologueLocked()) ride.look(e.movementX, e.movementY);
     if (G.mode === 'snipe' && G.drag && !locked()) {
         sniper.look(e.clientX - G.drag.lx, e.clientY - G.drag.ly, S.lookMouse);
         G.drag.lx = e.clientX;

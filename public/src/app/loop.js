@@ -4,7 +4,7 @@ import { checkStory, updateCall } from './story.js';
 import { $, G, INK, S, renderer, scope, sfx, state } from './ctx.js';
 import { applyNight, dLight, farm, farmFx, farmParticles, farmScene, farmSky, kSmooth, rig, updateAtmosphere, updateClock } from './world.js';
 import { sniper } from './snipe.js';
-import { prologue } from './prologue.js';
+import { prologue, prologueLocked } from './prologue.js';
 import { updateBarnFx } from './hud.js';
 import { placeBubbles, refreshDock, refreshMerchantSign } from './dock.js';
 import { maybeWildsReveal, pond, ride, updateDuckCine, updateWildsCine, wilds } from './ducks.js';
@@ -117,7 +117,7 @@ function frame(now) {
         if (!G.duckCine) pond.updateCloud(dt);
         if (G.entryCine) updateEntryCine(dt);
         else if (G.mode === 'farm' && ride.mode) {
-            duckEvents(ride.update(dt, duckMenuOpen() ? NO_KEYS : keys, rig.camera));
+            duckEvents(ride.update(dt, duckMenuOpen() || prologueLocked() ? NO_KEYS : keys, rig.camera));
             updateTut(dt);
             duckHud();
             duckArrow();
