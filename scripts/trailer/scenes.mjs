@@ -69,6 +69,9 @@ const GEO = () => {
     Object.assign(G, { mx, mz, nx: -mz, nz: mx });
 };
 
+// (también las usan las escenas de redes: scripts/social/scenes.mjs)
+export { lateGame, enterField, aimShoot, nearest, GEO };
+
 // ---------- Escenas ----------
 export const SCENES = {};
 

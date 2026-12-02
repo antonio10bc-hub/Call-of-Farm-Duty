@@ -1,7 +1,7 @@
 // Graba las escenas del trailer: juega el juego de verdad con un reloj virtual (clock.js) y guarda
 // cada fotograma (1/30 s de juego) en JPG, más lo que suena en cada uno (sfx.json).
 //
-//   node scripts/trailer/record.mjs [--only hook,map] [--out trailer-out/scenes] [--size 1280x720] [--scale 1.5]
+//   node scripts/trailer/record.mjs [--scenes archivo.mjs] [--only hook,map] [--out trailer-out/scenes] [--size 1280x720] [--scale 1.5]
 //
 // Cada escena va en su carpeta (out/<escena>/00000.jpg...). Las escenas están en scenes.mjs.
 import { spawn } from 'node:child_process';
@@ -9,13 +9,14 @@ import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { SCENES } from './scenes.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2), opt = {};
 for (let i = 0; i < args.length; i++) opt[args[i].replace(/^--/, '')] = args[++i];
 const out = opt.out || 'trailer-out/scenes';
 const [W, H] = (opt.size || '1280x720').split('x').map(Number);
+// (--scenes otro.mjs: otro archivo de escenas, p. ej. las de redes en scripts/social/scenes.mjs)
+const { SCENES } = await import(opt.scenes ? new URL(opt.scenes, `file://${process.cwd()}/`).href : './scenes.mjs');
 const only = opt.only ? opt.only.split(',') : Object.keys(SCENES);
 const FPS = +(opt.fps || 60);
 
