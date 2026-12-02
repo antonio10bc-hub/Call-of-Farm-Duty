@@ -423,6 +423,22 @@ export class Sfx {
             case 'shutter': this.noise(0.04, 0.12, 4000, pan, 0, { type: 'highpass' }); this.thud(0.08, pan, 0.02, 160, 0.08); this.noise(0.05, 0.09, 3000, pan, 0.09, { type: 'highpass' }); this.tone('square', 1800, 1800, 0.03, 0.02, pan, 0.1); break; // clic de cámara
             case 'fwLaunch': this.tone('sine', 700, 2400, 0.55, 0.025, pan, 0, { attack: 0.05 }); this.noise(0.5, 0.025, 3000, pan, 0, { type: 'highpass', to: 5000 }); break; // sube un cohete (silbido)
             case 'fwBoom': this.thud(0.14, pan, 0, 70, 0.6); this.noise(0.7, 0.09, 1800, pan, 0, { to: 200 }); for (let i = 0; i < 6; i++) this.noise(0.05, 0.03, 5000, pan, 0.15 + Math.random() * 0.5, { type: 'highpass' }); break; // estalla (y chisporrotea)
+            // al espacio: un acorde que se abre despacio, con un soplo de aire (etéreo, sin campanas)
+            case 'ethereal':
+                [[N.F4 / 2, 0], [N.C5 / 2, 0.15], [N.A4, 0.3], [N.C5 * 1.5, 0.45], [N.F5, 0.6]].forEach(([f, d], i) => {
+                    this.tone('sine', f, f, 3.6 - d, 0.05, pan + (i % 2 ? 0.25 : -0.25), d, { attack: 1.1, vib: [4.5 + i * 0.4, 0.004] });
+                    this.tone('triangle', f * 1.003, f * 1.003, 3.4 - d, 0.02, pan, d + 0.05, { attack: 1.2, lp: 1800, lp1: 700 });
+                });
+                this.noise(3.2, 0.05, 900, pan, 0, { type: 'bandpass', q: 0.8, attack: 1.3, to: 3800 });
+                break;
+            // el arma en las manos: cerrojo atrás, golpe y ¡clac! (bien audible)
+            case 'gunGet':
+                this.noise(0.07, 0.32, 1500, pan, 0, { type: 'bandpass', q: 3 });
+                this.thud(0.22, pan, 0.02, 110, 0.16);
+                this.noise(0.06, 0.34, 2500, pan, 0.18, { type: 'bandpass', q: 5 });
+                this.tone('square', 1700, 1300, 0.05, 0.07, pan, 0.19);
+                this.thud(0.16, pan, 0.19, 170, 0.1);
+                break;
             case 'secret': for (let i = 0; i < 8; i++) this.bell([N.C6, N.D6, N.F6, N.G6, N.A6, N.C7, N.D6 * 2, N.F6 * 2][i], 0.035, pan, i * 0.07, 0.9); break; // magia, brillo, sorpresa
             case 'win': this.arp('mallet', [N.F4, N.C5, N.F5, N.A5], 0.09, 0.08, pan, 0, 0.6); this.arp('bell', [N.C6, N.F6], 0.18, 0.05, pan, 0.36, 1.5); this.thud(0.08, pan, 0.36, 100, 0.4); break; // campo terminado
             case 'go': this.swish(0.35, 0.08, 800, 4000, pan); this.arp('pluck', [N.C5, N.F5], 0.08, 0.08, pan, 0.15); break; // ¡al campo de tiro!

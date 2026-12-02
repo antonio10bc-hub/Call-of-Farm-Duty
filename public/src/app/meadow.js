@@ -106,6 +106,7 @@ const ahead = (d) => {
 };
 // El trigo, pequeño, delante de ti (a la altura de los ojos)
 function wheatHere(lines, on, then, stay = false) {
+    $('duck-hint').classList.add('hidden'); // (mientras habla, sin el cartel de los controles: vuelve con duckHud)
     const p = ahead(5);
     prologue.size = 0.6;
     prologue.visit(0, 0, lines, on, then, { x: p.x, y: ride.y - 1.1, z: p.z }, stay);
@@ -212,11 +213,13 @@ function updateWheatTut() {
             T.step = 'follow';
             G.guide = prologue.magic && prologue.magic.root.position;
             stage(L('PRESS SPACE', 'PULSA ESPACIO'), L('TO FLY', 'PARA VOLAR'), false, true);
-            duckHud(L('FLY TO THE MAGIC WHEAT · SPACE: CLIMB · W: FASTER', 'VUELA HASTA EL TRIGO MÁGICO · ESPACIO: SUBIR · W: MÁS RÁPIDO'));
+            duckHud(L('FLY TO THE MAGIC WHEAT AND LAND NEXT TO IT · SPACE: CLIMB · W: FASTER', 'VUELA HASTA EL TRIGO MÁGICO Y ATERRIZA A SU LADO · ESPACIO: SUBIR · W: MÁS RÁPIDO'));
         }, true);
     }
     const m = prologue.magic;
-    if (T.step === 'follow' && m && !prologue.fly && Math.hypot(m.root.position.x - ride.x, m.root.position.z - ride.z) < 12) {
+    // (la charla, solo al aterrizar a su lado: en el aire seguirías volando mientras habla)
+    if (T.step === 'follow' && m && !prologue.fly && !ride.air && Math.hypot(m.root.position.x - ride.x, m.root.position.z - ride.z) < 22) {
+        $('duck-hint').classList.add('hidden');
         T.step = 'end';
         G.guide = null;
         dropColumn(T.col);
@@ -264,7 +267,10 @@ function duckHud(hint) {
     ui.classList.toggle('ride', ride.mode === 'ride');
     ui.classList.toggle('tut', !!G.tut);
     $('duck-count').innerHTML = `<span>${L('DUCKS', 'PATOS')} ${caughtN()}/${DUCKS.length}</span>`;
-    if (hint !== undefined) $('duck-hint').textContent = hint;
+    if (hint !== undefined) {
+        $('duck-hint').textContent = hint;
+        $('duck-hint').classList.remove('hidden');
+    }
     const r = ride.run, el = $('duck-run');
     el.classList.toggle('hidden', !r);
     if (!r) return;
@@ -708,22 +714,13 @@ function updateAmbient(dt) {
     }
 }
 
-let landTour = null;
-function updateLandTour(dt) {
-    if (!landTour) return;
-    const T = landTour, k = Math.min(1, (T.t += dt) / 3.2), e = k * k * (3 - 2 * k);
-    rigFocus(T.a.x + (T.b.x - T.a.x) * e, T.a.z + (T.b.z - T.a.z) * e, T.a.y);
-    rig.zoomTarget = 2.6 - 1.25 * e;
-    if (k >= 1) landTour = null;
-}
 function buyLand(id) {
     const land = state.landOf(id);
     if (!land || !state.buyLand(land.id)) return sfx.play('deny');
     select(null);
     farm.ownLand(land.id);
-    // Un vuelo por la parcela mientras se retira la sombra: de lejos, toda; luego, hacia su poste
-    const [x0, z0, x1, z1] = land.rect, a = toWorld((x0 + x1) / 2, (z0 + z1) / 2), b = toWorld(land.post.x, land.post.z);
-    landTour = { t: 0, a, b };
+    // La cámara encuadra la parcela entera mientras se retira la sombra
+    const [x0, z0, x1, z1] = land.rect, a = toWorld((x0 + x1) / 2, (z0 + z1) / 2);
     rigFocus(a.x, a.z, a.y);
     rig.zoomTarget = 2.6;
     rig.shake(0.12);
@@ -922,4 +919,4 @@ function syncMusic() {
     music.start(wantedTheme());
 }
 
-export { duckMenuOpen, NO_KEYS, enterDucks, updateEntryCine, exitDucks, setDuckView, duckHud, duckArrow, throwLasso, mountDuck, dismount, updateTut, duckReveal, duckEvents, openDuckMenu, closeDuckMenus, closeSheets, select, refreshPanel, updateAmbient, updateLandTour, buyLand, buyTurrets, autoHarvest, turretShot, reloadTurret, upgradeField, revealUnlocked, updateStreak, updatePredator, startMusic, syncMusic };
+export { duckMenuOpen, NO_KEYS, enterDucks, updateEntryCine, exitDucks, setDuckView, duckHud, duckArrow, throwLasso, mountDuck, dismount, updateTut, duckReveal, duckEvents, openDuckMenu, closeDuckMenus, closeSheets, select, refreshPanel, updateAmbient, buyLand, buyTurrets, autoHarvest, turretShot, reloadTurret, upgradeField, revealUnlocked, updateStreak, updatePredator, startMusic, syncMusic };

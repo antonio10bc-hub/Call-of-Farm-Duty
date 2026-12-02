@@ -353,6 +353,7 @@ export class Prologue {
     toSpace() {
         this.say(null);
         this.locked = true;
+        this.hooks.sfx.play('ethereal');
         this.fade = { t: 0, len: 1.2, then: () => this.startSpace() };
     }
 
@@ -392,7 +393,6 @@ export class Prologue {
         this.particles = new Particles(s, 300);
         this.orbit = 0;
         this.hooks.flash(0xffffff, 1);
-        this.hooks.sfx.play('secret');
         this.after(1.4, () => this.talk([LINES.space, LINES.wow, LINES.notThis, LINES.back], () => {
             this.fade = { t: 0, len: 2.6, color: 0xffffff, then: () => this.startTower() };
         }));
@@ -477,7 +477,7 @@ export class Prologue {
                 sn.hideRifle = false;
                 sn.rifle.reload(0.6); // lo coloca con un vaivén
                 this.hooks.flash(0xffffff, 0.5);
-                this.hooks.sfx.play('reloaded');
+                this.hooks.sfx.play('gunGet');
                 this.after(0.8, () => this.talk([LINES.tool, LINES.aim], () => {
                     this.hooks.prompt('aim');
                     this.locked = false;
@@ -573,7 +573,7 @@ export class Prologue {
         this.hooks.flash(0xffffff, 1);
         this.hooks.cine(true);
         this.place(15, 18); // (delante del granero)
-        this.after(3.0, () => this.talk([LINES.legend, LINES.price, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 1: () => this.after(1.2, () => this.hooks.wellGlow()), 2: () => this.hooks.openBarn() }));
+        this.after(3.0, () => this.talk([LINES.legend, LINES.price, LINES.barn, LINES.now, LINES.luck, LINES.again], () => this.goAway(() => this.hooks.done()), { 1: () => this.after(1.2, () => this.talking && this.talking.i === 1 && this.hooks.wellGlow(true)), 2: () => { this.hooks.wellGlow(false); this.hooks.openBarn(); } }));
     }
 
     // El trigo mágico, en el mapa en (x, z) (coordenadas de parcela); grow: brota desde el suelo

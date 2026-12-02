@@ -36,11 +36,11 @@ export const PIECES = {
                 const a = (i / 16) * Math.PI * 2;
                 m.part(g, 1.0, 0.6, 0.5, i % 2 ? 0xe8c050 : GOLD2, Math.cos(a) * 2.3, 0.3, Math.sin(a) * 2.3).rotation.y = -a;
             }
-            const pool = m.part(g, 4.2, 0.08, 4.2, 0x5ac8ff, 0, 0.5, 0, false);
-            A(pool, (o, t) => (o.position.y = 0.5 + sin(t * 2) * 0.02));
+            // (el agua, quieta y bien por debajo de los bordes: de lejos no parpadea contra ellos)
+            m.part(g, 4.2, 0.08, 4.2, 0x5ac8ff, 0, 0.44, 0, false);
             m.part(g, 0.7, 1.4, 0.7, 0xe8c050, 0, 1.2, 0);
             m.part(g, 2.2, 0.26, 2.2, GOLD, 0, 1.95, 0);
-            m.part(g, 1.9, 0.06, 1.9, 0x8ad8ff, 0, 2.1, 0, false);
+            m.part(g, 1.9, 0.06, 1.9, 0x8ad8ff, 0, 2.13, 0, false);
             m.part(g, 0.4, 0.9, 0.4, 0xe8c050, 0, 2.5, 0);
             m.part(g, 1.1, 0.2, 1.1, GOLD, 0, 3.0, 0);
             const top = new THREE.Group();

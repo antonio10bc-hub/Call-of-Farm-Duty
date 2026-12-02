@@ -244,7 +244,7 @@ test('debug: la historia, cada momento uno a uno', { tag: '@full' }, async ({ pa
     }
     await page.locator('#dbg-story .unlock-one', { hasText: 'LLAMADA DEL MERCADER' }).click();
     await expect(page.locator('#call')).toBeVisible();
-    for (let i = 0; i < 5; i++) await page.locator('#call-btn').click();
+    for (let i = 0; i < 5; i++) await page.locator('#call-btn').click({ force: true }); // (sonando, tiembla: no está quieto)
     await expect(page.locator('#call')).toBeHidden();
     expect(await page.evaluate(() => !!game.state.story.merchant)).toBe(false);
     expect(errors).toEqual([]);

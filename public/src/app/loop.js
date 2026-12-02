@@ -8,7 +8,7 @@ import { prologue, prologueLocked } from './prologue.js';
 import { updateBarnFx } from './hud.js';
 import { placeBubbles, refreshDock, refreshMerchantSign } from './dock.js';
 import { maybeWildsReveal, pond, ride, updateDuckCine, updateWildsCine, wilds } from './ducks.js';
-import { NO_KEYS, autoHarvest, duckArrow, duckEvents, duckHud, duckMenuOpen, refreshPanel, syncMusic, updateAmbient, updateEntryCine, updateLandTour, updatePredator, updateStreak, updateTut } from './meadow.js';
+import { NO_KEYS, autoHarvest, duckArrow, duckEvents, duckHud, duckMenuOpen, refreshPanel, syncMusic, updateAmbient, updateEntryCine, updatePredator, updateStreak, updateTut } from './meadow.js';
 import { enterFarm, enterSnipe } from './range.js';
 import { keyInput, keys, pollPad } from './input.js';
 import { shopClouds } from './shop.js';
@@ -101,7 +101,6 @@ function frame(now) {
         }
         farmParticles.update(dt);
         farmParticles.sync();
-        updateLandTour(dt);
         updateWellCine(dt);
         updateTownCine(dt);
         updateDuckCine(dt);

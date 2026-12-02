@@ -35,9 +35,11 @@ export class MagicWheat extends VoxelModel {
         this.halo = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.haloMat);
         this.halo.position.y = 0.75;
         this.body.add(this.halo);
-        this.ringMat = this.own(new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0.6, depthWrite: false }));
+        // (algo levantado y con polygonOffset: sin pelearse con el suelo de lejos)
+        this.ringMat = this.own(new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
         this.ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 12, 1), this.ringMat);
         this.ring.rotation.x = -Math.PI / 2;
+        this.ring.position.y = 0.06;
         this.root.add(this.ring);
         this.base = 0;     // altura sobre la que flota
         this.float = true;

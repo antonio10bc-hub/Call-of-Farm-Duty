@@ -74,8 +74,15 @@ const prologueHooks = {
     },
     // Una pista sobre el pozo de los deseos (al decir que hay más herramientas): sus menhires
     // brillan en morado un momento, uno tras otro, y se apagan (sin mover la vista)
-    wellGlow() {
-        const W = farm.well, mat = new THREE.MeshBasicMaterial({ color: 0xb87dff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    // Las rocas del pozo brillan en morado, una tras otra y en bucle, hasta wellGlow(false)
+    wellGlow(on) {
+        const W = farm.well;
+        if (!on) {
+            if (W.glow) W.glow.stop = true;
+            return;
+        }
+        if (W.glow) return;
+        const mat = new THREE.MeshBasicMaterial({ color: 0xb87dff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
         const glows = (W.stonePts || []).map((p, i) => {
             const g = new THREE.Mesh(new THREE.BoxGeometry(0.8, p.h + 0.3, 0.6), mat.clone());
             g.position.set(p.x, (p.h + 0.3) / 2, p.z);
@@ -84,20 +91,23 @@ const prologueHooks = {
             W.root.add(g);
             return g;
         });
+        const G = (W.glow = { stop: false, end: 0 }), t0 = performance.now(), CYCLE = 1.6;
         sfx.play('tick');
-        const t0 = performance.now();
         const step = () => {
             const t = (performance.now() - t0) / 1000;
+            // (al pararlo: acaba la vuelta en la que va y se apaga)
+            if (G.stop && !G.end) G.end = (Math.floor(t / CYCLE) + 1) * CYCLE;
             for (const g of glows) {
-                const k = t - g.userData.delay;
-                g.material.opacity = k < 0 ? 0 : k < 0.15 ? (k / 0.15) * 0.75 : Math.max(0, 0.75 * (1 - (k - 0.15) / 0.6));
+                const k = ((t - g.userData.delay) % CYCLE + CYCLE) % CYCLE, first = t < g.userData.delay;
+                g.material.opacity = first || (G.end && t - g.userData.delay >= G.end) ? 0 : k < 0.15 ? (k / 0.15) * 0.75 : Math.max(0, 0.75 * (1 - (k - 0.15) / 0.6));
             }
-            if (t < 1.4) return requestAnimationFrame(step);
+            if (!G.end || t < G.end + 1) return requestAnimationFrame(step);
             for (const g of glows) {
                 g.removeFromParent();
                 g.geometry.dispose();
                 g.material.dispose();
             }
+            W.glow = null;
         };
         requestAnimationFrame(step);
     },
