@@ -20,6 +20,7 @@ import { buildIslandProps } from './wildProps.js';
 export const SEA_Y = -70; // (el mar de nubes, con las islas abiertas; antes, a ras del valle)
 const SINK = -120; // (de dónde suben las islas en la revelación: bajo el mar de nubes)
 const FALL_TO = -48; // (hasta dónde caen las cascadas: se deshacen antes del mar)
+const FALL_N = 9; // (los trozos de cada cascada: el de arriba, quieto, y los que corren)
 
 // La regla de la cámara: mira desde delante, así que las islas de detrás flotan más altas y las
 // de delante, más bajas (no tapan el valle).
@@ -429,16 +430,18 @@ export class Wilds extends VoxelModel {
         mesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Las cascadas: cortinas de cubitos que caen del borde al mar de nubes (de lava, las del volcán),
-    // con su espuma abajo; se mueven en update
+    // Las cascadas: cortinas de cubitos que caen del borde al mar de nubes (de lava, las del volcán).
+    // Cada una es una lámina del ancho de su celda pegada a la cara del acantilado: arriba, el agua
+    // que se asoma (quieta, a ras de su superficie: no sobresale) y debajo, trozos que corren hacia
+    // abajo, se separan un poco de la pared y se estrechan hasta deshacerse; se mueven en update
     buildFalls(falls) {
         this.falls = falls;
-        const n = falls.length * 6;
-        const water = new THREE.InstancedMesh(box(1, 1, 1), this.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })), Math.max(1, n));
+        const n = falls.length * FALL_N;
+        const water = new THREE.InstancedMesh(box(1, 1, 1), this.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false })), Math.max(1, n));
         water.frustumCulled = false;
         this.fallMesh = water;
         const c = new THREE.Color();
-        falls.forEach((f, i) => { for (let j = 0; j < 6; j++) water.setColorAt(i * 6 + j, c.setHex(f.lava ? (j % 2 ? 0xffa02e : 0xff7a2e) : j % 2 ? 0xcfeaff : 0x9fd4ff)); });
+        falls.forEach((f, i) => { for (let j = 0; j < FALL_N; j++) water.setColorAt(i * FALL_N + j, c.setHex(f.lava ? (j === 0 ? 0xffc23f : j % 2 ? 0xffa02e : 0xff7a2e) : j === 0 ? 0xe4f4ff : j % 2 ? 0xcfeaff : 0x9fd4ff)); });
         this.root.add(water);
     }
 
@@ -460,16 +463,22 @@ export class Wilds extends VoxelModel {
             this.layoutCover();
             return;
         }
-        const o = _o, m = this.fallMesh;
+        const o = _o, m = this.fallMesh, seg = FALL_N - 1;
         this.falls.forEach((f, i) => {
-            const len = f.y - FALL_TO;
-            for (let j = 0; j < 6; j++) {
-                // (cada trozo baja y vuelve a empezar arriba: la cortina corre)
-                const t = (time * 0.45 + j / 6 + hash(i, j, 5) * 0.2) % 1, y = f.y - t * len;
-                o.position.set(f.x + f.dx * (1 + t * 0.6), y, f.z + f.dz * (1 + t * 0.6));
-                o.scale.set(1.6 - t * 0.4, len / 5, 1.6 - t * 0.4);
+            const len = f.y - FALL_TO, h = (len / seg) * 1.15, alongX = f.dx === 0; // (la lámina, a lo largo del borde)
+            const put = (j, y0, y1, out, w, d) => {
+                o.position.set(f.x + f.dx * out, (y0 + y1) / 2, f.z + f.dz * out);
+                o.scale.set(alongX ? w : d, Math.max(0.01, y0 - y1), alongX ? d : w);
                 o.updateMatrix();
-                m.setMatrixAt(i * 6 + j, o.matrix);
+                m.setMatrixAt(i * FALL_N + j, o.matrix);
+            };
+            // (arriba: el agua que se asoma al borde, a ras de su superficie)
+            put(0, f.y, f.y - 1.6, 1.12, WC, 0.5);
+            for (let j = 1; j < FALL_N; j++) {
+                // (cada trozo baja y vuelve a empezar arriba: la cortina corre; nunca asoma por encima del borde)
+                const t = (time * 0.45 + j / seg + hash(i, j, 5) * 0.15) % 1, yc = f.y - t * len;
+                const y0 = Math.min(f.y - 0.4, yc + h / 2), y1 = Math.max(FALL_TO, yc - h / 2), k = Math.min(1, (f.y - y1) / len);
+                put(j, y0, y1, 1.15 + k * k * 2.2, WC * (1 - k * 0.55), 0.5 - k * 0.2);
             }
         });
         m.instanceMatrix.needsUpdate = true;
