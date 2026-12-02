@@ -4,7 +4,7 @@ import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { Settings } from '../core/Settings.js';
 import { PAL } from '../content/palette.js';
 import { PondCare } from './PondCare.js';
-import { pondVariant, lushVariant } from './PondVariants.js';
+import { pondVariant, lushVariant, bigLake, bigColor } from './PondVariants.js';
 // Contorno de cada rareza (art bible §1.3): raro agua, épico violeta, legendario oro, mítico rojo
 // granero con un segundo contorno de oro
 const RARITY_INK = [PAL.water, PAL.violet, PAL.gold, PAL.barn];
@@ -106,7 +106,9 @@ export const MEADOW = (() => {
     const deco = place(8, 2, (x, z) => ring(x, z, 1), () => ({ s: 0.7 + rnd() * 0.6, v: rnd(), k: (rnd() * 2) | 0, room: 0.9 }));
     return { ponds: [lake, ...pond2], hut, caves, trees, bushes, deco, all, entry };
 })();
-export const inWater = (x, z) => MEADOW.ponds.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
+export const inWater = (x, z) => MEADOW.ponds.some((p) => (p.big ? p.big.wet(x, z) : Math.hypot(x - p.x, z - p.z) < p.r));
+// (la propuesta 6: el lago grande con la forma del prado)
+const big = () => pondVariant() === 6 && bigLake(MEADOW, inZone, CELLS.map((k) => [cellX(k), cellZ(k)]));
 // Por dónde andan los patos y a qué altura (main.js lo amplía a las islas al abrirse las Tierras
 // Salvajes): ground(x, z), walk(x, z) y biome(x, z): el bioma de los patos que salen ahí (o null:
 // de todos, el prado antes de las islas)
@@ -146,6 +148,8 @@ const LAKE_W = [0x3a8ad0, 0x4a9ad8], LAKE_DEEP = 0x2e78c0, SHORE = [0xe8d49a, 0x
 // con su playita de arena) y el estanque pequeño
 export function lushColor(x, z) {
     if (regionAt(x, z) !== SE) return null;
+    big();
+    if (MEADOW.big) { const v = bigColor(MEADOW.ponds[0], x, z); if (v !== undefined) return v; return biomeGround('flowers', x, z); }
     const c = Math.floor(x), r = Math.floor(z);
     for (const p of MEADOW.ponds) {
         const d = Math.hypot(x - p.x, z - p.z), P = POOL.flowers;
@@ -716,6 +720,7 @@ export class DuckPond extends VoxelModel {
     // ---------- El prado limpio: cada bioma con su decorado ----------
     buildMeadow() {
         if (this.meadow) return;
+        big();
         const M = (this.meadow = new THREE.Group());
         const at = (x, z) => groundAt(x, z), id = (o) => BIOMES[o.b].id;
         const grp = (x, z, ry = 0) => {

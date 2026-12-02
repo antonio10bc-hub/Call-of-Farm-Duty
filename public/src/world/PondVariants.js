@@ -117,6 +117,7 @@ export function buildVariant(V, care, st, P, h, y0) {
             part(2.6, 0.5, 1.2, 0xe8402e, bx, y0 + 0.2, bz); part(2.2, 0.15, 0.8, PLANK, bx, y0 + 0.45, bz, false);
             break;
         }
+        case 6:
         case 3: { // Jardín: macetero de piedra a escalones lleno de flores y un puente arqueado
             part(5.4, 0.4, 5.4, 0xb8b2a8, P.x, y0 + 0.15, P.z);
             part(4.6, 0.3, 4.6, 0x7a4f2a, P.x, y0 + 0.45, P.z);
@@ -126,15 +127,36 @@ export function buildVariant(V, care, st, P, h, y0) {
             part(2, 0.3, 2, 0x4f9e3c, P.x, y0 + 1.7, P.z);
             for (let i = 0; i < 10; i++) part(0.35, 0.35, 0.35, FL[i % 4], P.x + Math.cos(i * 0.63) * 0.8, y0 + 1.95, P.z + Math.sin(i * 0.63) * 0.8, false);
             gold(P.x, y0 + 1.85, P.z, 2.2);
-            // (el puente arqueado: de la orilla de enfrente de la caseta a la isla)
-            const ux = (P.x - h.x) / Math.hypot(P.x - h.x, P.z - h.z), uz = (P.z - h.z) / Math.hypot(P.x - h.x, P.z - h.z);
-            for (let k = 0; k <= 16; k++) {
-                const t = k / 16, s = 3 + t * (P.r - 1.5), y = y0 + 0.3 + Math.sin(t * Math.PI) * 1.6;
+            // (el puente arqueado: de la orilla de enfrente de la caseta a la isla; en la 6, hacia la caseta)
+            const big = V === 6, sg = big ? -1 : 1, hd = Math.hypot(P.x - h.x, P.z - h.z);
+            const ux = (sg * (P.x - h.x)) / hd, uz = (sg * (P.z - h.z)) / hd, BL = big ? hd - 4 : P.r - 1.5, NK = big ? Math.round(BL * 1.4) : 16;
+            for (let k = 0; k <= NK; k++) {
+                const t = k / NK, s = 3 + t * BL, y = y0 + 0.3 + Math.sin(t * Math.PI) * (big ? 2.4 : 1.6);
                 const x = P.x + ux * s, z = P.z + uz * s;
                 part(0.7, 0.2, 2, k & 1 ? 0xd8b077 : 0xc89c64, x, y, z, false);
                 if (k % 4 === 0) for (const o of [-1, 1]) part(0.18, 0.9, 0.18, PAL.barn, x - uz * o, y + 0.5, z + ux * o);
             }
-            ring(16, () => P.r + 3.4, (x, y, z, i) => (i % 2 ? part(1, 0.8, 1, 0x3d8a34, x, y + 0.4, z) : lantern(x, y, z)));
+            if (big) {
+                // (flores en el bancal, y farolillos y setos por el borde de tierra, siguiendo la orilla)
+                const { dist } = P.big, FL = [0xff7aa8, 0xffd23f, 0xf6f3ea, 0xc8a0f0];
+                let n = 0;
+                for (let a = 0; a < Math.PI * 2; a += 0.025) {
+                    let r = P.r;
+                    while (r < 70 && dist(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r) > 8 - 0.7) r += 0.2;
+                    if (r >= 70) continue;
+                    const c = Math.cos(a), sn = Math.sin(a);
+                    n++;
+                    for (const k of [0.5, 1.2]) {
+                        const x = P.x + c * (r + k + (n % 3) * 0.12), z = P.z + sn * (r + k);
+                        if (Math.hypot(x - h.x, z - h.z) < 4.5) continue;
+                        part(0.36, 0.36, 0.36, FL[(n + (k > 1 ? 2 : 0)) % 4], x, groundAt(x, z) + 0.3, z, false);
+                    }
+                    if (n % 16) continue;
+                    const x = P.x + c * (r + 2.6), z = P.z + sn * (r + 2.6);
+                    if (Math.hypot(x - h.x, z - h.z) < 6) continue;
+                    if ((n / 16) % 2 < 1) lantern(x, groundAt(x, z), z); else part(1, 0.8, 1, 0x3d8a34, x, groundAt(x, z) + 0.4, z);
+                }
+            } else ring(16, () => P.r + 3.4, (x, y, z, i) => (i % 2 ? part(1, 0.8, 1, 0x3d8a34, x, y + 0.4, z) : lantern(x, y, z)));
             break;
         }
         case 4: { // Rocas y cascada: un risco a un lado con su salto de agua; isla de piedra
@@ -184,4 +206,56 @@ export function buildVariant(V, care, st, P, h, y0) {
             break;
         }
     }
+}
+
+// ---------- Propuesta 6: el lago grande, con la forma del prado (la 3, a lo grande) ----------
+// El agua es el prado encogido unos metros desde su borde (concéntrico a su forma); la punta norte
+// (menor z) se queda de césped, con la caseta en su orilla
+const BIG = { M: 8, ROCK: 0.7, BED: 2.2, SOIL: 2.8, NORTH: -40 };
+export function bigLake(MEADOW, zone, cells) {
+    if (MEADOW.big) return;
+    const L = MEADOW.ponds[0];
+    // (los obstáculos: lo que no es prado alrededor, y la raya del norte)
+    const xs = cells.map((c) => c[0]), zs = cells.map((c) => c[1]);
+    const x0 = Math.min(...xs) - 6, x1 = Math.max(...xs) + 6, z0 = Math.min(...zs) - 6, z1 = Math.max(...zs) + 6;
+    const out = [];
+    for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) if (!zone(x, z)) out.push([x, z]);
+    const cache = new Map();
+    const dist = (x, z) => {
+        const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
+        let d = cache.get(key);
+        if (d === undefined) {
+            d = z - BIG.NORTH;
+            for (const [a, b] of out) { const e = Math.hypot(a - x, b - z); if (e < d) d = e; }
+            cache.set(key, d);
+        }
+        return d;
+    };
+    const wet = (x, z) => zone(x, z) && dist(x, z) > BIG.M;
+    // (el centro y el radio útil: el punto más hondo y su distancia a la orilla)
+    let best = null;
+    for (const [x, z] of cells) { const d = dist(x, z); if (!best || d > best.d) best = { x, z, d }; }
+    Object.assign(L, { x: best.x, z: best.z, r: best.d - BIG.M, big: { dist, wet } });
+    // La caseta: en el césped del norte, en la orilla, mirando al norte (de espaldas al agua)
+    let hx = L.x, hz = BIG.NORTH - 3;
+    for (let k = 0; k < 40 && !zone(hx, hz); k++) hz -= 1;
+    const h = MEADOW.hut;
+    Object.assign(h, { x: hx, z: hz - 1, ry: Math.PI, out: { x: 0, z: -1 } });
+    MEADOW.entry = { x: hx + 6, z: hz - 8 };
+    // Fuera lo que quedaba en el agua o en el bancal
+    const dry = (o) => !zone(o.x, o.z) || dist(o.x, o.z) < BIG.M - BIG.SOIL - 0.6 || o.z < BIG.NORTH - 1;
+    for (const k of ['caves', 'trees', 'bushes', 'deco']) MEADOW[k] = MEADOW[k].filter(dry);
+    MEADOW.ponds = [L];
+    MEADOW.all = MEADOW.all.filter((o) => o === L || o.hut || dry(o));
+    MEADOW.big = true;
+}
+// Su suelo: agua (más honda lejos de la orilla), borde de piedra, bancal de flores y tierra
+export function bigColor(L, x, z) {
+    const d = L.big.dist(x, z), M = BIG.M, a = Math.atan2(z - L.z, x - L.x);
+    if (d > M + 7) return 0x2e78c0;
+    if (d > M) return chk(x, z, 0x3a8ad0, 0x4a9ad8);
+    if (d > M - BIG.ROCK) return 0xb8b2a8;
+    if (d > M - BIG.BED) return chk(x, z, 0x3d8a34, 0x4a9a3a); // (el bancal: verde oscuro, con sus flores encima)
+    if (d > M - BIG.SOIL) return 0x7a4f2a;
+    return undefined;
 }
