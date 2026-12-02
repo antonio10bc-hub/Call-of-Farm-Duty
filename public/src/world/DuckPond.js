@@ -1527,19 +1527,63 @@ export class DuckPond extends VoxelModel {
                 m.g.add(b);
             }
             this.root.add(m.g);
-            this.show.push({ def, m, a: (i / SHOW_N) * Math.PI * 2, r, r0: r, sp: (i % 2 ? 1 : -1) * (0.18 + (i % 3) * 0.05) });
+            const a = (i / SHOW_N) * Math.PI * 2, o = { def, m, a, r, r0: r, sp: (i % 2 ? 1 : -1) * (0.18 + (i % 3) * 0.05) };
+            // (cada uno va a su aire por el lago: de un sitio a otro, con paradas)
+            const p = this.swimTo(o) || { x: P.x + Math.cos(a) * r, z: P.z + Math.sin(a) * r };
+            Object.assign(o, { x: p.x, z: p.z, yaw: Math.random() * 6.28, tx: null, tz: null, wait: Math.random() * 2, v: 1 + Math.random() * 0.8 });
+            this.show.push(o);
         });
     }
 
+    // Un sitio del lago al que nadar (lejos de la orilla y de la isla), mejor cerca de donde está
+    swimTo(s) {
+        const P = MEADOW.ponds[0], ok = (x, z) => inWater(x, z) && Math.hypot(x - P.x, z - P.z) > 4.2 && (!P.big || P.big.dist(x, z) > 7.2);
+        for (let k = 0; k < 40; k++) {
+            const R = s.x == null || k > 25 ? 45 : 14, cx = s.x ?? P.x, cz = s.z ?? P.z;
+            const x = cx + (Math.random() - 0.5) * 2 * R, z = cz + (Math.random() - 0.5) * 2 * R;
+            if (ok(x, z)) return { x, z };
+        }
+        return null;
+    }
+
+    // Los del estanque: cada uno nada a su aire de un sitio a otro (gira poco a poco, se para un
+    // rato y sigue), sin chocarse; al darles comida o un juguete, lo de PondCare
     updateShow(dt, time) {
-        const P = MEADOW.ponds[0];
+        const P = MEADOW.ponds[0], y = P.y ?? groundAt(P.x, P.z);
         for (const s of this.show) {
-            if (this.care.pose(s, dt, time)) continue; // (comiendo o jugando)
-            s.r += (s.r0 - s.r) * Math.min(1, dt); // (vuelve a su vuelta)
-            s.a += dt * s.sp;
-            const x = P.x + Math.cos(s.a) * s.r, z = P.z + Math.sin(s.a) * s.r, dir = s.sp > 0 ? 1 : -1;
-            s.m.g.position.set(x, (P.y ?? groundAt(P.x, P.z)) + Math.sin(time * 2 + s.a) * 0.04, z);
-            s.m.g.rotation.set(0, Math.atan2(-Math.cos(s.a) * dir, -Math.sin(s.a) * dir), 0);
+            if (this.care.pose(s, dt, time)) {
+                // (al acabar, sigue desde donde se quedó)
+                const p = s.m.g.position;
+                Object.assign(s, { x: p.x, z: p.z, yaw: s.m.g.rotation.y, tx: null, wait: 0.5 + Math.random() });
+                continue;
+            }
+            if (s.tx == null || Math.hypot(s.tx - s.x, s.tz - s.z) < 0.6) {
+                if (s.tx != null) { s.tx = null; s.wait = Math.random() < 0.35 ? 0.3 : 1 + Math.random() * 3; }
+                s.wait -= dt;
+                if (s.wait <= 0) { const p = this.swimTo(s); if (p) { s.tx = p.x; s.tz = p.z; s.v = 0.9 + Math.random() * 1; } }
+            }
+            let spd = 0;
+            if (s.tx != null) {
+                // (gira hacia donde va y avanza más cuanto más de cara lo tiene)
+                const want = Math.atan2(-(s.tz - s.z), s.tx - s.x);
+                let d = ((want - s.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+                s.yaw += Math.max(-1, Math.min(1, d)) * Math.min(1, dt * 2.2);
+                spd = s.v * Math.max(0, Math.cos(d));
+            } else s.yaw += Math.sin(time * 0.7 + s.a * 5) * dt * 0.3; // (parado: se mece y mira alrededor)
+            let nx = s.x + Math.cos(s.yaw) * spd * dt, nz = s.z - Math.sin(s.yaw) * spd * dt;
+            // (se apartan de los demás)
+            for (const o of this.show) {
+                if (o === s) continue;
+                const ex = nx - o.x, ez = nz - o.z, e = Math.hypot(ex, ez);
+                if (e > 0.01 && e < 1.6) { nx += (ex / e) * (1.6 - e) * dt * 2; nz += (ez / e) * (1.6 - e) * dt * 2; }
+            }
+            if (inWater(nx, nz) && Math.hypot(nx - P.x, nz - P.z) > 3.6) { s.x = nx; s.z = nz; } else s.tx = null;
+            s.a = Math.atan2(s.z - P.z, s.x - P.x);
+            s.r = Math.hypot(s.x - P.x, s.z - P.z);
+            s.sp = Math.abs(s.sp) * (Math.sin(s.yaw + s.a) < 0 ? 1 : -1); // (PondCare: hacia qué lado gira)
+            s.m.g.position.set(s.x, y + Math.sin(time * 2 + s.a) * 0.04, s.z);
+            s.m.g.rotation.set(0, s.yaw, 0);
+            this.flap(s.m, spd > 1.5 ? 0.3 : 0, time);
         }
     }
 
