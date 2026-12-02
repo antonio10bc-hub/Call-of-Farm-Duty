@@ -69,7 +69,29 @@ export function bigLake(MEADOW, zone, cells) {
     Object.assign(L, { x: best.x, z: best.z, r: best.d - BIG.M, big: { dist, wet } });
     const h = MEADOW.hut;
     Object.assign(h, { x: hut.x, z: hut.z, ry: Math.atan2(ox, oz), out: { x: ox, z: oz } });
-    MEADOW.entry = { x: hut.x + ox * 8, z: hut.z + oz * 8 };
+    // Donde se baja al prado: en el césped, cerca del agua y de cara a la isla, con la vista
+    // despejada: ni la caseta ni el borde del prado (el monte) en el giro de la cámara a su
+    // alrededor (del lado del lago, a 10 m: enterDucks) ni entre él y la isla
+    const seg = (px, pz, ax, az, bx, bz) => {
+        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(px - ax - dx * t, pz - az - dz * t);
+    };
+    let entry = null;
+    for (const [cx, cz] of cells) for (const [ex, ez] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+        const x = cx + ex, z = cz + ez, d = dist(x, z);
+        if (d > -0.5 || edge(x, z) < 4 || Math.hypot(x - hut.x, z - hut.z) < 9) continue;
+        if (seg(hut.x, hut.z, x, z, L.x, L.z) < 6) continue;
+        const yaw = Math.atan2(x - L.x, z - L.z);
+        let ok = true;
+        for (let k = 0; k <= 6 && ok; k++) {
+            const a = yaw + Math.PI + 1.1 - k * 0.2, r = 7 + (k / 6) * 3, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+            ok = zone(px, pz) && edge(px, pz) > 3 && Math.hypot(px - hut.x, pz - hut.z) > 7;
+        }
+        if (!ok) continue;
+        const score = -Math.hypot(x - L.x, z - L.z); // (cerca del lago, unos metros por detrás de los farolillos)
+        if (!entry || score > entry.score) entry = { x, z, score };
+    }
+    MEADOW.entry = L.entry = entry ? { x: entry.x, z: entry.z } : { x: hut.x + ox * 8, z: hut.z + oz * 8 };
     // Sin escondites (matas, árboles, cuevas) ni el estanque pequeño: el prado, vacío
     Object.assign(MEADOW, { caves: [], trees: [], bushes: [], ponds: [L] });
     const keep = (o) => o === L || o.hut || (dist(o.x, o.z) < BIG.M - BIG.SOIL - 0.6 && Math.hypot(o.x - h.x, o.z - h.z) > 4);
@@ -163,7 +185,7 @@ export function buildLake(care, st, P, h, y0) {
         }
         if (n % 16) continue;
         const x = P.x + c * (r + 2.6), z = P.z + sn * (r + 2.6);
-        if (Math.hypot(x - h.x, z - h.z) < 6) continue;
+        if (Math.hypot(x - h.x, z - h.z) < 6 || (P.entry && Math.hypot(x - P.entry.x, z - P.entry.z) < 7)) continue; // (ni junto a la caseta ni delante de donde se baja)
         if ((n / 16) % 2 < 1) lantern(x, groundAt(x, z), z);
         else part(1, 0.8, 1, 0x3d8a34, x, groundAt(x, z) + 0.4, z);
     }
