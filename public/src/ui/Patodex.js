@@ -27,9 +27,9 @@ export function createPatodex({ root, state, sfx, canRide, onRide, onFav, model 
     const f = { show: 'all', tier: -1, biome: -1 };
     let sel = null, prev = null;
     const view = model ? createDuckView(model) : null; // (el pato en 3D en la ficha)
-    // (los botones de rareza: su color y su nombre corto)
+    // (los botones de rareza: rellenos de su color, con su nombre corto)
     const SHORT = [L('RARE', 'RARO'), L('EPIC', 'ÉPICO'), L('LEGEND.', 'LEGEND.'), L('MYTHIC', 'MÍTICO')];
-    root.querySelectorAll('[data-tier]').forEach((b) => (b.innerHTML = `<i class="dex-dot" style="--c:${RARITY[+b.dataset.tier].color}"></i>${SHORT[+b.dataset.tier]}`));
+    root.querySelectorAll('[data-tier]').forEach((b) => { b.textContent = SHORT[+b.dataset.tier]; b.style.setProperty('--c', RARITY[+b.dataset.tier].color); });
 
     const has = (d) => !!state.ducks.caught[d.id];
     const list = () => DUCKS.filter((d) => (f.tier < 0 || d.tier === f.tier) && (f.biome < 0 || d.biome === f.biome)
