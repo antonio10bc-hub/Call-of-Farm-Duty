@@ -37,7 +37,10 @@ function panBy(dx, dy) {
     const u = unitsPerPx(), y = rig.yaw, sp = Math.sin((M.pitch * Math.PI) / 180);
     // Derecha de la pantalla y "hacia dentro" sobre el suelo
     const rx = Math.cos(y), rz = -Math.sin(y), fx = -Math.sin(y), fz = -Math.cos(y);
+    const ox = rig.fx, oz = rig.fz;
     focusTo(rig.fx - rx * dx * u + fx * dy * u / sp, rig.fz - rz * dx * u + fz * dy * u / sp);
+    // (a mitad de un zoom hacia el ratón: el punto al que se acerca se mueve con el arrastre)
+    if (rig.anchor) { rig.anchor.px += rig.fx - ox; rig.anchor.pz += rig.fz - oz; }
 }
 // Lleva el foco de la cámara a (x, z) sin salirse del valle (con las islas abiertas, de todo el
 // mundo): se limita en el plano de la pantalla, u de lado y v de fondo

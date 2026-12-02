@@ -609,3 +609,17 @@ test('zoom con la rueda desde la vista de MAPA: el punto bajo el ratón no se mu
     await expect.poll(() => page.evaluate(() => Math.abs(game.rig.zoom - game.rig.zoomTarget))).toBeLessThan(1e-3);
     expect(await at()).toBeLessThan(8);
 });
+
+test('arrastrar el mapa a mitad de un zoom con la rueda también lo mueve', { tag: '@full' }, async ({ page }) => {
+    await openFarm(page);
+    await page.mouse.move(640, 360);
+    await page.mouse.wheel(0, -300);
+    await frames(page, 1);
+    const x0 = await page.evaluate(() => game.rig.x);
+    await page.mouse.down();
+    await page.mouse.move(400, 360, { steps: 4 });
+    await frames(page, 2);
+    expect(await page.evaluate(() => game.rig.anchor !== null)).toBe(true); // (aún haciendo zoom)
+    await page.mouse.up();
+    expect(await page.evaluate(() => game.rig.x)).toBeGreaterThan(x0 + 1); // (arrastrar a la izquierda: la vista va a la derecha)
+});
