@@ -12,7 +12,7 @@ import { refreshSolids, solidUnder } from '../world/Solids.js';
 //            posa y anda (WASD) por cualquier parte del valle; espacio despega otra vez.
 // update() devuelve lo que ha pasado (para los carteles y los sonidos de main.js).
 const EYE = 1.6, WALK = 5, RUN = 9, GRAV = 22, JUMP = 7;
-const STEP = 0.45, BODY = 0.35; // (a pie: lo que se sube sin saltar y lo ancho del cuerpo)
+const STEP = 0.45, BODY = 0.35, DUCK_BODY = 0.5; // (a pie: lo que se sube sin saltar y lo ancho del cuerpo)
 const CRUISE = 13, SLOW = 6, CLIMB = 9, TURN = 1.6, TOP = 95;
 // Hasta dónde se vuela (en u, v del valle): un poco más allá de todos los aros, sin llegar a ver
 // el valle por fuera (la cara de atrás de las montañas, los lados cortados). A SOFT del borde el
@@ -56,6 +56,7 @@ export class DuckRide {
 
     startRide(def) {
         this.mode = 'ride';
+        refreshSolids();
         this.rider = this.pond.mount(def);
         // (cómo vuela este pato: su rareza, su especie y su tamaño)
         this.speedK = def.speed; this.turnK = def.turn; this.climbK = def.climb;
@@ -290,7 +291,7 @@ export class DuckRide {
         this.held = up;
         const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
         const turn = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-        const g = RIDE_WORLD.ground(this.x, this.z), kS = this.speedK || 1, m = this.rider.m;
+        const g = Math.max(RIDE_WORLD.ground(this.x, this.z), solidUnder(this.x, this.z, BODY * 0.6)), kS = this.speedK || 1, m = this.rider.m;
         this.flapT += dt;
         if (this.air) {
             this.yaw -= turn * TURN * (this.turnK || 1) * dt;
@@ -325,11 +326,14 @@ export class DuckRide {
             const s = turn, sp = (keys.has('shift') ? 9 : 6) * kS, len = Math.hypot(f, s) || 1;
             const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
             const nx = this.x + ((-sy * f + cy * s) / len) * sp * dt, nz = this.z + ((-cy * f - sy * s) / len) * sp * dt;
-            const ok = (x, z) => RIDE_WORLD.roam(x, z) && Math.abs(RIDE_WORLD.ground(x, z) - this.y) < 2.5;
+            // (con los sólidos como a pie: el pato sube lo bajo y lo alto le para)
+            const here = solidUnder(this.x, this.z, DUCK_BODY), free = (x, z) => { const t = solidUnder(x, z, DUCK_BODY); return t <= this.y + STEP || t <= here; };
+            const ok = (x, z) => RIDE_WORLD.roam(x, z) && Math.abs(RIDE_WORLD.ground(x, z) - this.y) < 2.5 && free(x, z);
             if (ok(nx, this.z)) this.x = nx;
             if (ok(this.x, nz)) this.z = nz;
             this.bound();
-            this.y = damp(this.y, RIDE_WORLD.ground(this.x, this.z), 14, dt);
+            const g2 = Math.max(RIDE_WORLD.ground(this.x, this.z), solidUnder(this.x, this.z, DUCK_BODY * 0.6));
+            this.y = g2 > this.y ? g2 : damp(this.y, g2, 14, dt);
             const moving = !!(f || s);
             this.bob += moving ? dt * 9 : 0;
             if (press) {

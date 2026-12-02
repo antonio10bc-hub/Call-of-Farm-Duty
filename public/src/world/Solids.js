@@ -5,13 +5,14 @@ import * as THREE from 'three';
 // hay pared se choca y lo bajo se sube (con un paso o de un salto). Cada pieza cuenta si empieza
 // a menos de CLEAR de lo que ya hay debajo: así se pasa bajo los aleros, los arcos y lo que flota
 const RES = 0.25, CLEAR = 1.75, HASH = 8;
-const list = []; // { get, on, hf }
-let hash = null;
+const list = []; // { get, on, hf, moving }
+let hash = null, moving = [];
 const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _v = new THREE.Vector3();
 
-// Un sólido: get() da el objeto (o null) y on() si está (por defecto: si se ve, él y los suyos)
-export function addSolid(get, on = null) {
-    list.push({ get: typeof get === 'function' ? get : () => get, on });
+// Un sólido: get() da el objeto (o null) y on() si está (por defecto: si se ve, él y los suyos);
+// moving: se mueve (un coche): su relieve va con él, mirado cada vez
+export function addSolid(get, on = null, isMoving = false) {
+    list.push({ get: typeof get === 'function' ? get : () => get, on, moving: isMoving });
 }
 
 // (una caja suelta en el marco de frame: { x, z, hx, hz, ry, h } como las formas del pueblo)
@@ -98,15 +99,18 @@ function build(e) {
         wx0 = Math.min(wx0, wx); wz0 = Math.min(wz0, wz); wx1 = Math.max(wx1, wx); wz1 = Math.max(wz1, wz);
     }
     hf.w = [wx0, wz0, wx1, wz1];
+    hf.r = Math.max(Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1)) * Math.hypot(E[0], E[2]) * 1.5 + 0.5; // (lo que alcanza desde su centro)
     return hf;
 }
 
 // Rehace todos los relieves (al empezar a andar: lo construido puede haber cambiado)
 export function refreshSolids() {
     hash = new Map();
+    moving = [];
     for (const e of list) {
         e.hf = build(e);
         if (!e.hf) continue;
+        if (e.moving) { moving.push(e); continue; }
         const [a, b, c, d] = e.hf.w;
         for (let i = Math.floor(a / HASH); i <= Math.floor(c / HASH); i++) for (let j = Math.floor(b / HASH); j <= Math.floor(d / HASH); j++) {
             const k = `${i},${j}`;
@@ -121,11 +125,18 @@ export function solidAt(x, z) {
     if (!hash) return -Infinity;
     const L = hash.get(`${Math.floor(x / HASH)},${Math.floor(z / HASH)}`);
     let top = -Infinity;
-    if (L) for (const e of L) {
-        const f = e.hf, [a, b, c, d, ox, oy, oz, sy] = f.E;
-        if (x < f.w[0] || x > f.w[2] || z < f.w[1] || z > f.w[3]) continue;
+    for (const e of L ? (moving.length ? [...L, ...moving] : L) : moving) {
+        const f = e.hf;
+        let [a, b, c, d, ox, oy, oz, sy] = f.E, det = f.det;
+        if (e.moving) {
+            // (lo que se mueve: su marco de ahora, y de lejos ni se mira)
+            const E = e.get().matrixWorld.elements;
+            [a, b, c, d, ox, oy, oz, sy] = [E[0], E[8], E[2], E[10], E[12], E[13], E[14], E[5]];
+            det = a * d - b * c;
+            if (Math.abs(x - ox) > f.r || Math.abs(z - oz) > f.r) continue;
+        } else if (x < f.w[0] || x > f.w[2] || z < f.w[1] || z > f.w[3]) continue;
         if (!(e.on ? e.on() : seen(e.get()))) continue;
-        const px = x - ox, pz = z - oz, lx = (d * px - b * pz) / f.det, lz = (a * pz - c * px) / f.det;
+        const px = x - ox, pz = z - oz, lx = (d * px - b * pz) / det, lz = (a * pz - c * px) / det;
         const i = Math.floor((lx - f.x0) / RES), j = Math.floor((lz - f.z0) / RES);
         if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) continue;
         const y = f.h[j * f.nx + i];

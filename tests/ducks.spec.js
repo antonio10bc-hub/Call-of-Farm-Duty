@@ -414,8 +414,9 @@ test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por e
     expect(errors).toEqual([]);
 });
 
-// A pie (con el valle abierto): el granero para y a un montículo de las cabras se sube de un salto
-test('a pie: se choca con los edificios y se sube a las rocas', { tag: '@full' }, async ({ page }) => {
+// A pie (con el valle abierto): el granero para (también montado en un pato), los coches del
+// pueblo también (aunque se muevan) y a un montículo de las cabras se sube de un salto
+test('a pie y en pato: se choca con los edificios y los coches, y se sube a las rocas', { tag: '@full' }, async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?test');
     await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
@@ -442,14 +443,39 @@ test('a pie: se choca con los edificios y se sube a las rocas', { tag: '@full' }
         };
         const barn = f.byId.barn.root.getWorldPosition(cam.position.clone());
         const m = f.fields.pumpkin.rocks[0], M = m.matrix.clone(), P = cam.position.clone();
-        m.getMatrixAt(0, M);
-        m.localToWorld(P.setFromMatrixPosition(M));
-        const near = walk({ x: barn.x, z: barn.z + 12 }, barn, false).near, rock = game.solids.at(P.x, P.z);
-        return { barn: near, rock, stop: walk({ x: P.x + 4, z: P.z }, P, false), climb: walk({ x: P.x + 4, z: P.z }, P, true) };
+        const near = walk({ x: barn.x, z: barn.z + 12 }, barn, false).near;
+        // (el montículo más alto: uno bajito se sube sin saltar)
+        let rock = -Infinity;
+        for (let i = 0; i < m.count; i++) {
+            m.getMatrixAt(i, M);
+            const Q = m.localToWorld(cam.position.clone().setFromMatrixPosition(M)), t = game.solids.at(Q.x, Q.z) - Q.y;
+            if (t > rock) { rock = t; P.copy(Q); }
+        }
+        rock = game.solids.at(P.x, P.z);
+        const res = { barn: near, rock, stop: walk({ x: P.x + 4, z: P.z }, P, false), climb: walk({ x: P.x + 4, z: P.z }, P, true) };
+        // Montado en un pato, andando: el granero también para
+        r.startLasso({ x: barn.x, z: barn.z + 12 });
+        r.startRide(game.DUCKS[0]);
+        r.yaw = 0;
+        let duck = Infinity;
+        for (let i = 0; i < 90; i++) { r.ride(1 / 30, new Set(['w']), cam, []); duck = Math.min(duck, Math.hypot(r.x - barn.x, r.z - barn.z)); }
+        res.duck = duck;
+        // Los coches del pueblo: se choca con ellos (aunque se muevan)
+        const car = f.village.cars[0].g, C = car.getWorldPosition(cam.position.clone());
+        car.visible = true;
+        res.car = game.solids.at(C.x, C.z) - C.y;
+        car.position.x += 5;
+        car.updateMatrixWorld(true);
+        const C2 = car.getWorldPosition(cam.position.clone());
+        res.car2 = game.solids.at(C2.x, C2.z) - C2.y;
+        return res;
     });
     expect(out.barn).toBeGreaterThan(1.5); // (no se mete en el granero)
     expect(out.stop.near).toBeGreaterThan(0.3); // (sin saltar, la roca para)
     expect(out.stop.top).toBeLessThan(out.rock - 0.3);
     expect(out.climb.top).toBeGreaterThan(out.rock - 0.05); // (saltando, se sube)
+    expect(out.duck).toBeGreaterThan(1.5);
+    expect(out.car).toBeGreaterThan(0.8);
+    expect(out.car2).toBeGreaterThan(0.8); // (movido: su choque va con él)
     expect(errors).toEqual([]);
 });

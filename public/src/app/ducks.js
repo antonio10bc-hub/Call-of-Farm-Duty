@@ -94,6 +94,7 @@ const ride = new DuckRide(pond);
     for (const [lv, bands] of Object.entries(V.homeBands)) for (const b of bands) for (const S of b.shapes) addShape(V.root, S, () => V.homeG[lv].visible);
     const BIG = new Set(['fountain', 'statue', 'trophy', 'cone', 'telescope', 'discoball', 'kiosk', 'gas', 'sheds', 'well', 'mill', 'stand', 'busstop', 'billboard', 'tents', 'haystacks', 'crates', 'totem', 'rocket', 'saucer']);
     for (const [id, list] of Object.entries(V.regions)) if (BIG.has(id)) for (const e of list) for (const S of e.shapes) addShape(V.root, S, () => e.on);
+    for (const c of V.cars) addSolid(c.g, null, true); // (los coches del pueblo, que se mueven)
     for (const v of farm.views) addSolid(() => v.rocks?.[0] || null);
     for (const o of [MEADOW.hut, ...MEADOW.caves]) addSolid(() => o.g || null);
 }
