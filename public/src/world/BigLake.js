@@ -24,19 +24,23 @@ export function bigLake(MEADOW, zone, cells) {
     const out = [];
     for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) if (!zone(x, z)) out.push([x, z]);
     const edge = (x, z) => { let d = 1e9; for (const [a, b] of out) { const e = Math.hypot(a - x, b - z); if (e < d) d = e; } return d; };
-    // (lo lejos que está un punto del borde del prado y de la raya del norte; a medio metro)
-    const cache = new Map();
-    const dist = (x, z) => {
-        const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
-        let d = cache.get(key);
-        if (d === undefined) cache.set(key, (d = Math.min(vOf(x, z) - BIG.NORTH, edge(x, z))));
-        return d;
+    // (la misma distancia, suavizada en una rejilla de un metro: así las esquinas de la orilla
+    // salen redondas, también las que entran)
+    const W = x1 - x0 + 1, H = z1 - z0 + 1;
+    let g = new Float32Array(W * H);
+    for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) if (zone(x0 + i, z0 + j)) g[i + j * W] = edge(x0 + i, z0 + j);
+    const blur = (src, R) => {
+        const a = new Float32Array(W * H), b = new Float32Array(W * H);
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let t = 0, n = 0; for (let k = -R; k <= R; k++) { const ii = i + k; if (ii >= 0 && ii < W) { t += src[ii + j * W]; n++; } } a[i + j * W] = t / n; }
+        for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) { let t = 0, n = 0; for (let k = -R; k <= R; k++) { const jj = j + k; if (jj >= 0 && jj < H) { t += a[i + jj * W]; n++; } } b[i + j * W] = t / n; }
+        return b;
     };
-    const wet = (x, z) => zone(x, z) && dist(x, z) > BIG.M;
-    // (el centro: el punto más hondo; el radio útil: de ahí a la orilla)
-    let best = null;
-    for (const [x, z] of cells) { const d = dist(x, z); if (!best || d > best.d) best = { x, z, d }; }
-    Object.assign(L, { x: best.x, z: best.z, r: best.d - BIG.M, big: { dist, wet } });
+    g = blur(blur(g, 5), 5);
+    const edgeS = (x, z) => {
+        const fx = Math.max(0, Math.min(W - 1.001, x - x0)), fz = Math.max(0, Math.min(H - 1.001, z - z0)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+        const at = (a, b) => g[a + b * W];
+        return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+    };
     // La caseta: arriba a la derecha del césped del norte, bien dentro del prado (con prado de
     // sobra delante para llegar); mira hacia arriba en pantalla, de espaldas al agua
     const S2 = Math.SQRT1_2, ox = -S2, oz = -S2;
@@ -48,6 +52,21 @@ export function bigLake(MEADOW, zone, cells) {
         const score = toUV(x, z)[0] + (front ? 100 : 0);
         if (e > 5.5 && (!hut || score > hut.score)) hut = { x, z, score };
     }
+    // La forma de la orilla de arriba
+    const field = northField(cells, hut);
+    // (lo hondo que está un punto: su distancia al borde del prado y a la orilla de arriba; a medio metro)
+    const cache = new Map();
+    const dist = (x, z) => {
+        const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
+        let d = cache.get(key);
+        if (d === undefined) cache.set(key, (d = zone(x, z) ? field(x, z, edgeS(x, z)) : -1));
+        return d;
+    };
+    const wet = (x, z) => zone(x, z) && dist(x, z) > BIG.M;
+    // (el centro: el punto más hondo; el radio útil: de ahí a la orilla)
+    let best = null;
+    for (const [x, z] of cells) { const d = dist(x, z); if (!best || d > best.d) best = { x, z, d }; }
+    Object.assign(L, { x: best.x, z: best.z, r: best.d - BIG.M, big: { dist, wet } });
     const h = MEADOW.hut;
     Object.assign(h, { x: hut.x, z: hut.z, ry: Math.atan2(ox, oz), out: { x: ox, z: oz } });
     MEADOW.entry = { x: hut.x + ox * 8, z: hut.z + oz * 8 };
@@ -66,6 +85,18 @@ export function bigLake(MEADOW, zone, cells) {
 }
 
 // Lo alto del puente o de la isla en (x, z) (null: ni lo uno ni lo otro): para andar por ellos
+// La orilla de arriba: ondulada, como una orilla natural. Un campo de «hondura» (más de BIG.M:
+// agua) a partir de la distancia e al borde del prado (ya suavizada), con las esquinas redondas
+const smin = (a, b, k) => -k * Math.log(Math.exp(-a / k) + Math.exp(-b / k));
+function northField(cells, hut) {
+    const [hu, hv] = toUV(hut.x, hut.z), M = BIG.M;
+    return (x, z, e) => {
+        const [u, v] = toUV(x, z);
+        const D = smin(e, v - (BIG.NORTH - 1 + 3.2 * Math.sin(u * 0.21) + 2 * Math.sin(u * 0.09 + 1.3)), 2.5);
+        return Math.min(D, M - BIG.SOIL - 1 + Math.hypot(u - hu, v - hv) - 4); // (la caseta, siempre en seco)
+    };
+}
+
 export function deckAt(L, x, z) {
     const b = L.bridge;
     if (!b) return null;
