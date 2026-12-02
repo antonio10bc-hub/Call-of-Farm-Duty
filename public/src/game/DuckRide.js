@@ -3,6 +3,7 @@ import { groundAt, regionAt, OUT, toUV, toXZ, VW, VH } from '../world/valley.js'
 import { inPond, MEADOW, RING_R, START_R, footGround, footWalk } from '../world/DuckPond.js';
 import { CIRCUITS } from '../content/ducks.js';
 import { damp } from '../core/math.js';
+import { refreshSolids, solidUnder } from '../world/Solids.js';
 
 // El jugador en el prado de los patos, en primera persona:
 //   'lasso': a pie por el prado (WASD, ratón mira, espacio salta) con el lazo (clic: lanzarlo)
@@ -11,6 +12,7 @@ import { damp } from '../core/math.js';
 //            posa y anda (WASD) por cualquier parte del valle; espacio despega otra vez.
 // update() devuelve lo que ha pasado (para los carteles y los sonidos de main.js).
 const EYE = 1.6, WALK = 5, RUN = 9, GRAV = 22, JUMP = 7;
+const STEP = 0.45, BODY = 0.35; // (a pie: lo que se sube sin saltar y lo ancho del cuerpo)
 const CRUISE = 13, SLOW = 6, CLIMB = 9, TURN = 1.6, TOP = 95;
 // Hasta dónde se vuela (en u, v del valle): un poco más allá de todos los aros, sin llegar a ver
 // el valle por fuera (la cara de atrás de las montañas, los lados cortados). A SOFT del borde el
@@ -45,6 +47,7 @@ export class DuckRide {
         this.pond.dismount();
         this.stopRun();
         this.mode = 'lasso';
+        refreshSolids(); // (casas, edificios y rocas: se choca con ellos y se sube a lo bajo)
         const p = at && RIDE_WORLD.walk(at.x, at.z) ? at : MEADOW.entry;
         this.x = p.x; this.z = p.z; this.y = RIDE_WORLD.ground(p.x, p.z); this.vy = 0;
         this.held = true;
@@ -253,9 +256,12 @@ export class DuckRide {
         const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
         const vx = ((-sy * f + cy * s) / len) * sp, vz = ((-cy * f - sy * s) / len) * sp;
         const nx = this.x + vx * dt, nz = this.z + vz * dt;
-        if (RIDE_WORLD.walk(nx, this.z)) this.x = nx;
-        if (RIDE_WORLD.walk(this.x, nz)) this.z = nz;
-        const g = RIDE_WORLD.ground(this.x, this.z), grounded = this.y <= g + 0.01;
+        // (un sólido para si su alto pasa de un paso sobre los pies y del que ya se pisa: si se
+        // empieza dentro de uno, se puede salir)
+        const here = solidUnder(this.x, this.z, BODY), free = (x, z) => { const t = solidUnder(x, z, BODY); return t <= this.y + STEP || t <= here; };
+        if (RIDE_WORLD.walk(nx, this.z) && free(nx, this.z)) this.x = nx;
+        if (RIDE_WORLD.walk(this.x, nz) && free(this.x, nz)) this.z = nz;
+        const g = Math.max(RIDE_WORLD.ground(this.x, this.z), solidUnder(this.x, this.z, BODY * 0.6)), grounded = this.y <= g + 0.01;
         const press = keys.has(' ') && !this.held;
         this.held = keys.has(' ');
         if (press && grounded) this.vy = JUMP;

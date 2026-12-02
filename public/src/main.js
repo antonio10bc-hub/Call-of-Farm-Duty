@@ -15,6 +15,7 @@ import { frame } from './app/loop.js';
 import { CONFIG } from './config.js';
 import { ALL_DECOR } from './content/merchants.js';
 import { DUCKS, PITY } from './content/ducks.js';
+import { refreshSolids, solidAt } from './world/Solids.js';
 
 // La casa como se dejó en la tienda
 applyLook();
@@ -35,4 +36,4 @@ if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname
 }
 
 // Para las pruebas (Playwright)
-window.game = { renderer, wilds, showWilds, startWildsCine, get wildsCine() { return G.wildsCine; }, atmo, ambient, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return G.entryCine; }, get tut() { return G.tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return G.duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { G.CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return G.mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (G.paused = true) };
+window.game = { renderer, solids: { refresh: refreshSolids, at: solidAt }, wilds, showWilds, startWildsCine, get wildsCine() { return G.wildsCine; }, atmo, ambient, duckReveal, pond, ride, resetDucks, DUCKS, PITY, get entryCine() { return G.entryCine; }, get tut() { return G.tut; }, enterDucks, exitDucks, mountDuck, maybeDuckSecret, get duckCine() { return G.duckCine; }, albumGet, get townCine() { return townCine; }, goRange, range, allDecor: ALL_DECOR.map((d) => d.id), syncMerchantLife, set cineSpeed(v) { G.CINE_SPEED = v; }, get wellCine() { return wellCine; }, state, sniper, farm, rig, prologue, dayNight, merchantClock, clocks, openMerchant, openWell, get mode() { return G.mode; }, harvest, startUnlock, revealUnlocked, upgradeField, upgradeHouse, openShop, get cine() { return inCine(); }, goFarm, select, updateCounts, pause: () => (G.paused = true) };

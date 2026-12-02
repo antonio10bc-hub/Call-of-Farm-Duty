@@ -829,7 +829,7 @@ export class DuckPond extends VoxelModel {
         // la puerta (y un cartel con un pato) hacia el prado, escalones para subir y, por detrás, una
         // rampa que baja al agua
         {
-            const h = MEADOW.hut, g = grp(h.x, h.z, h.ry), P = (...a) => this.part(g, ...a), WOOD = 0x9a6a3a, PLANK = 0xd8b077;
+            const h = MEADOW.hut, g = (h.g = grp(h.x, h.z, h.ry)), P = (...a) => this.part(g, ...a), WOOD = 0x9a6a3a, PLANK = 0xd8b077;
             g.scale.setScalar(1.25);
             for (const [x, z] of [[-2, -1.8], [2, -1.8], [-2, 1.8], [2, 1.8]]) P(0.35, 1, 0.35, PAL.woodDark, x, 0.5, z);
             P(4.8, 0.3, 4.4, WOOD, 0, 1.05, 0);
@@ -854,7 +854,7 @@ export class DuckPond extends VoxelModel {
         // Cuevas (los patos se asoman a su boca): iglú, cueva, volcán, pirámide, tronco hueco y
         // cabaña de playa
         for (const c of MEADOW.caves) {
-            const g = grp(c.x, c.z, c.ry), P = (...a) => this.part(g, ...a);
+            const g = (c.g = grp(c.x, c.z, c.ry)), P = (...a) => this.part(g, ...a);
             let mouth = 1.9;
             switch (id(c)) {
                 case 'snow': // (iglú: cúpula a escalones y su túnel)

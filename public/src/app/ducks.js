@@ -14,6 +14,7 @@ import { ALL_DECOR } from '../content/merchants.js';
 import { regionAt, isWater, groundAt, OUT } from '../world/valley.js';
 import { SHAPE } from '../render/Particles.js';
 import { DuckRide, GHOST_HZ, RIDE_WORLD } from '../game/DuckRide.js';
+import { addSolid, addShape } from '../world/Solids.js';
 import { DuckPond, POND_AT, MEADOW, lushColor, PW, inPond, footGround, footWalk } from '../world/DuckPond.js';
 import { Wilds, WILD_BIOMES, wildGround, wildLand, wildAt, SEA_Y, WORLD_UV } from '../world/Wilds.js';
 import { Shockwaves } from '../render/Shockwaves.js';
@@ -82,6 +83,20 @@ function closeWildsWorld() {
 }
 farmScene.add(pond.root);
 const ride = new DuckRide(pond);
+// Lo sólido a pie (se choca y se sube a lo bajo): los edificios de la granja y del recinto, el
+// pueblo (casas, barrios y lo grande que se compra), los montículos de las cabras y la caseta y
+// las cuevas del prado de los patos. Lo pequeño (vallas, flores, farolas...) no: se pasa por todo
+{
+    for (const m of farm.structures) addSolid(m.root);
+    for (const p of farm.compoundPieces) addSolid(p.g);
+    const V = farm.village;
+    for (const H of Object.values(V.houses)) addShape(V.root, { x: H.lot.x, z: H.lot.z, hx: 1.6, hz: 1.4, ry: H.lot.ry, h: 3.3 }, () => H.on);
+    for (const [lv, bands] of Object.entries(V.homeBands)) for (const b of bands) for (const S of b.shapes) addShape(V.root, S, () => V.homeG[lv].visible);
+    const BIG = new Set(['fountain', 'statue', 'trophy', 'cone', 'telescope', 'discoball', 'kiosk', 'gas', 'sheds', 'well', 'mill', 'stand', 'busstop', 'billboard', 'tents', 'haystacks', 'crates', 'totem', 'rocket', 'saucer']);
+    for (const [id, list] of Object.entries(V.regions)) if (BIG.has(id)) for (const e of list) for (const S of e.shapes) addShape(V.root, S, () => e.on);
+    for (const v of farm.views) addSolid(() => v.rocks?.[0] || null);
+    for (const o of [MEADOW.hut, ...MEADOW.caves]) addSolid(() => o.g || null);
+}
 const lakeFlock = () => farm.life.ducks.slice(1); // (el del lacito se queda en el lago)
 const SE_LAND = SOON_LANDS.find((l) => l.id === 'se');
 // Los carteles de las islas flotantes (en el mapa, con las islas abiertas): su nombre; al tocarlo,

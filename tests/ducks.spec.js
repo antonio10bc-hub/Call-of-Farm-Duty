@@ -413,3 +413,43 @@ test('tierras salvajes: de noche se encienden sus luces y la aurora; a pie por e
     await expect(page.locator('#sign-island-jungle')).not.toHaveClass(/rare/);
     expect(errors).toEqual([]);
 });
+
+// A pie (con el valle abierto): el granero para y a un montículo de las cabras se sube de un salto
+test('a pie: se choca con los edificios y se sube a las rocas', { tag: '@full' }, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test');
+    await expect.poll(() => page.evaluate(() => window.game && game.farm.introT > 2.6), { timeout: 60_000 }).toBe(true);
+    const out = await page.evaluate(() => {
+        const f = game.farm, r = game.ride, cam = game.rig.camera;
+        game.state.ducks.open = true;
+        game.pond.buildMeadow();
+        game.showWilds(true);
+        game.state.unlock('pumpkin', Date.now(), true);
+        while (game.revealUnlocked());
+        // (anda hacia to unos segundos, saltando o no; devuelve lo cerca que se queda y lo alto que llega)
+        const walk = (from, to, jump) => {
+            r.startLasso(from);
+            r.yaw = Math.atan2(from.x - to.x, from.z - to.z);
+            const keys = new Set(['w']);
+            let top = r.y, near = Infinity;
+            for (let i = 0; i < 60; i++) {
+                if (jump && i % 2 === 0) keys.add(' '); else keys.delete(' ');
+                r.walkLasso(1 / 30, keys, cam);
+                top = Math.max(top, r.y);
+                near = Math.min(near, Math.hypot(r.x - to.x, r.z - to.z));
+            }
+            return { near, top };
+        };
+        const barn = f.byId.barn.root.getWorldPosition(cam.position.clone());
+        const m = f.fields.pumpkin.rocks[0], M = m.matrix.clone(), P = cam.position.clone();
+        m.getMatrixAt(0, M);
+        m.localToWorld(P.setFromMatrixPosition(M));
+        const near = walk({ x: barn.x, z: barn.z + 12 }, barn, false).near, rock = game.solids.at(P.x, P.z);
+        return { barn: near, rock, stop: walk({ x: P.x + 4, z: P.z }, P, false), climb: walk({ x: P.x + 4, z: P.z }, P, true) };
+    });
+    expect(out.barn).toBeGreaterThan(1.5); // (no se mete en el granero)
+    expect(out.stop.near).toBeGreaterThan(0.3); // (sin saltar, la roca para)
+    expect(out.stop.top).toBeLessThan(out.rock - 0.3);
+    expect(out.climb.top).toBeGreaterThan(out.rock - 0.05); // (saltando, se sube)
+    expect(errors).toEqual([]);
+});
