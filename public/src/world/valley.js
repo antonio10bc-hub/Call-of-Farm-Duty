@@ -73,10 +73,10 @@ const LAKE = { u: 74 * K, v: 40 * K, ru: 20 * K, rv: 9 * K, rot: 0.08 };
 LAKE.level = quant(relief(LAKE.u, LAKE.v) * 0.75);
 const RIVERS = [
     { pts: [[78, -2, 1.5], [76, 14, 2], [75, 30, 2.5]], toLake: true },
-    { pts: [[90, 46, 4], [106, 62, 5], [98, 82, 6], [114, 100, 7], [132, 112, 8], [122, 132, 8.5], [136, 158, 9]], fromLake: true },
+    { pts: [[90, 46, 4], [106, 62, 5], [98, 82, 6], [114, 100, 6], [123, 116, 5], [124, 134, 5], [136, 158, 6]], fromLake: true }, // (más estrecho y recto junto al prado de los patos: deja sitio a su lago)
 ].map((r) => ({ ...r, pts: r.pts.map(([u, v, w]) => [u * K, v * K, w * K]) }));
 // Puentes (en el boceto): donde los caminos cruzan el río
-const BRIDGES = [[101, 76], [127, 124]].map(([u, v]) => [u * K, v * K]);
+const BRIDGES = [[101, 76], [123, 125]].map(([u, v]) => [u * K, v * K]);
 
 function catmull(pts) {
     const out = [];

@@ -1,13 +1,14 @@
 // El lago de exhibición del prado de los patos: el prado encogido unos metros desde su borde (con
-// su misma forma), salvo la punta norte (menor z), que se queda de césped con la caseta. Alrededor
+// su misma forma), salvo lo de arriba en pantalla (el norte), que se queda de césped con la caseta. Alrededor
 // del agua, un borde de piedra, un bancal de flores y tierra; en medio, una isla con un macetero de
 // flores y el pato de oro, unida a la orilla de la caseta por un puente arqueado
 import { PAL } from '../content/palette.js';
-import { groundAt } from './valley.js';
+import { groundAt, toUV } from './valley.js';
 
 // M: la orilla (a esa distancia del borde del prado); y desde ella hacia fuera, la piedra, el
-// bancal y la tierra. NORTH: la raya del césped del norte
-const BIG = { M: 8, ROCK: 0.7, BED: 2.2, SOIL: 2.8, NORTH: -40 };
+// bancal y la tierra. NORTH: la raya del césped del norte (en v, lo vertical de la pantalla)
+const BIG = { M: 6, ROCK: 0.7, BED: 2.2, SOIL: 2.8, NORTH: 128 };
+const vOf = (x, z) => toUV(x, z)[1];
 const BEAK = 0xf08a1e, GOLD_DEF = { body: PAL.gold, head: PAL.gold, wing: 0xe8b830, beak: BEAK, size: 1 };
 const FL = [0xff7aa8, 0xffd23f, 0xf6f3ea, 0xc8a0f0];
 const chk = (x, z, A, B) => ((Math.floor(x) + Math.floor(z)) & 1 ? A : B);
@@ -28,7 +29,7 @@ export function bigLake(MEADOW, zone, cells) {
     const dist = (x, z) => {
         const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
         let d = cache.get(key);
-        if (d === undefined) cache.set(key, (d = Math.min(z - BIG.NORTH, edge(x, z))));
+        if (d === undefined) cache.set(key, (d = Math.min(vOf(x, z) - BIG.NORTH, edge(x, z))));
         return d;
     };
     const wet = (x, z) => zone(x, z) && dist(x, z) > BIG.M;
@@ -36,18 +37,20 @@ export function bigLake(MEADOW, zone, cells) {
     let best = null;
     for (const [x, z] of cells) { const d = dist(x, z); if (!best || d > best.d) best = { x, z, d }; }
     Object.assign(L, { x: best.x, z: best.z, r: best.d - BIG.M, big: { dist, wet } });
-    // La caseta: en el césped del norte, junto al bancal y bien dentro del prado (con prado de sobra
-    // delante para llegar); mira al norte, de espaldas al agua
+    // La caseta: arriba a la derecha del césped del norte, bien dentro del prado (con prado de
+    // sobra delante para llegar); mira hacia arriba en pantalla, de espaldas al agua
+    const S2 = Math.SQRT1_2, ox = -S2, oz = -S2;
     let hut = null;
     for (const [x, z] of cells) {
-        if (z > BIG.NORTH - 4 || z < BIG.NORTH - 9) continue;
-        const e = edge(x, z), front = zone(x, z - 9) && edge(x, z - 9) > 3;
-        const score = Math.min(e, 9) * 2 - Math.abs(x - L.x) * 0.15 + (front ? 10 : 0);
+        const v = vOf(x, z);
+        if (v > BIG.NORTH - 5 || v < BIG.NORTH - 14) continue;
+        const e = edge(x, z), fx = x + ox * 9, fz = z + oz * 9, front = zone(fx, fz) && edge(fx, fz) > 2.5;
+        const score = toUV(x, z)[0] + (front ? 100 : 0);
         if (e > 5.5 && (!hut || score > hut.score)) hut = { x, z, score };
     }
     const h = MEADOW.hut;
-    Object.assign(h, { x: hut.x, z: hut.z, ry: Math.PI, out: { x: 0, z: -1 } });
-    MEADOW.entry = { x: hut.x, z: hut.z - 8 };
+    Object.assign(h, { x: hut.x, z: hut.z, ry: Math.atan2(ox, oz), out: { x: ox, z: oz } });
+    MEADOW.entry = { x: hut.x + ox * 8, z: hut.z + oz * 8 };
     // Sin escondites (matas, árboles, cuevas) ni el estanque pequeño: el prado, vacío
     Object.assign(MEADOW, { caves: [], trees: [], bushes: [], ponds: [L] });
     const keep = (o) => o === L || o.hut || (dist(o.x, o.z) < BIG.M - BIG.SOIL - 0.6 && Math.hypot(o.x - h.x, o.z - h.z) > 4);
