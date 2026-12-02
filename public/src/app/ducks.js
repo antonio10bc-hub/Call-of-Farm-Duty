@@ -14,7 +14,7 @@ import { ALL_DECOR } from '../content/merchants.js';
 import { regionAt, isWater, groundAt, OUT } from '../world/valley.js';
 import { SHAPE } from '../render/Particles.js';
 import { DuckRide, GHOST_HZ, RIDE_WORLD } from '../game/DuckRide.js';
-import { DuckPond, POND_AT, MEADOW, lushColor, PW, inPond } from '../world/DuckPond.js';
+import { DuckPond, POND_AT, MEADOW, lushColor, PW, inPond, footGround, footWalk } from '../world/DuckPond.js';
 import { Wilds, WILD_BIOMES, wildGround, wildLand, wildAt, SEA_Y, WORLD_UV } from '../world/Wilds.js';
 import { Shockwaves } from '../render/Shockwaves.js';
 import { DUCKS, DUCK_BY_ID, CIRCUITS, PITY, BIOMES } from '../content/ducks.js';
@@ -62,7 +62,7 @@ function openWildsWorld() {
     const ground = (x, z) => wildGround(x, z) ?? groundAt(x, z), walk = (x, z) => inPond(x, z) || wildLand(x, z);
     // (a pie también se anda por todo el valle, la isla central, menos el agua; los patos salvajes, no)
     const walkFoot = (x, z) => walk(x, z) || (regionAt(x, z) !== OUT && !isWater(x, z));
-    Object.assign(RIDE_WORLD, { ground, walk: walkFoot, roam: (x, z) => regionAt(x, z) !== OUT || wildLand(x, z), bound: { u0: -175, u1: 370, v0: -185, v1: 345 } });
+    Object.assign(RIDE_WORLD, { ground: footGround(ground), walk: footWalk(walkFoot), roam: (x, z) => regionAt(x, z) !== OUT || wildLand(x, z), bound: { u0: -175, u1: 370, v0: -185, v1: 345 } });
     // (la vida del valle, también por las islas y a su altura)
     ambient.ground = ground;
     ambient.land = (x, z) => (regionAt(x, z) !== OUT && !isWater(x, z)) || wildLand(x, z);

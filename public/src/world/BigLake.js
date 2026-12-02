@@ -56,7 +56,25 @@ export function bigLake(MEADOW, zone, cells) {
     const keep = (o) => o === L || o.hut || (dist(o.x, o.z) < BIG.M - BIG.SOIL - 0.6 && Math.hypot(o.x - h.x, o.z - h.z) > 4);
     MEADOW.deco = MEADOW.deco.filter(keep);
     MEADOW.all = [...MEADOW.all.filter((o) => keep(o) && (o === L || o.hut || MEADOW.deco.includes(o))), { x: MEADOW.entry.x, z: MEADOW.entry.z, room: 2.5 }];
+    // El puente: de la isla hacia la caseta, hasta salir del agua (se puede subir a él a pie)
+    const hd = Math.hypot(h.x - L.x, h.z - L.z), ux = (h.x - L.x) / hd, uz = (h.z - L.z) / hd;
+    let BL = 3;
+    while (BL < hd && dist(L.x + ux * BL, L.z + uz * BL) > BIG.M - BIG.ROCK) BL += 0.25;
+    BL += 0.6 - 3;
+    L.bridge = { ux, uz, BL, H: Math.min(2.4, BL * 0.12), y0: groundAt(L.x, L.z) + 0.05 };
     MEADOW.big = true;
+}
+
+// Lo alto del puente o de la isla en (x, z) (null: ni lo uno ni lo otro): para andar por ellos
+export function deckAt(L, x, z) {
+    const b = L.bridge;
+    if (!b) return null;
+    const dx = x - L.x, dz = z - L.z;
+    if (Math.abs(dx) < 2.6 && Math.abs(dz) < 2.6) return Math.abs(dx) < 1.3 && Math.abs(dz) < 1.3 ? null : b.y0 + 0.6; // (la isla, sin el macetero)
+    const s = dx * b.ux + dz * b.uz, w = -dx * b.uz + dz * b.ux;
+    if (Math.abs(w) > 0.95 || s < 2.4 || s > 3 + b.BL + 0.4) return null;
+    const t = Math.max(0, Math.min(1, (s - 3) / b.BL));
+    return b.y0 + 0.3 + Math.sin(t * Math.PI) * b.H + 0.1;
 }
 
 // El suelo del lago y su orilla (undefined: la pradera)
@@ -90,13 +108,10 @@ export function buildLake(care, st, P, h, y0) {
     gold.g.rotation.y = Math.atan2(-(h.z - P.z), h.x - P.x); // (mirando a la caseta)
     st.add(gold.g);
     // El puente arqueado: de la isla hacia la caseta, hasta salir del agua
-    const hd = Math.hypot(h.x - P.x, h.z - P.z), ux = (h.x - P.x) / hd, uz = (h.z - P.z) / hd;
-    let BL = 3;
-    while (BL < hd && dist(P.x + ux * BL, P.z + uz * BL) > BIG.M - BIG.ROCK) BL += 0.25;
-    BL += 0.6 - 3;
+    const { ux, uz, BL, H } = P.bridge;
     const NK = Math.max(8, Math.round(BL * 1.4));
     for (let k = 0; k <= NK; k++) {
-        const t = k / NK, s = 3 + t * BL, y = y0 + 0.3 + Math.sin(t * Math.PI) * Math.min(2.4, BL * 0.12);
+        const t = k / NK, s = 3 + t * BL, y = y0 + 0.3 + Math.sin(t * Math.PI) * H;
         const x = P.x + ux * s, z = P.z + uz * s;
         const m = part(0.7, 0.2, 2, k & 1 ? 0xd8b077 : 0xc89c64, x, y, z, false);
         m.rotation.y = Math.atan2(-uz, ux); // (las tablas, de través)

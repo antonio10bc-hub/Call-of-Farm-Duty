@@ -4,7 +4,7 @@ import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { Settings } from '../core/Settings.js';
 import { PAL } from '../content/palette.js';
 import { PondCare } from './PondCare.js';
-import { bigLake, bigColor } from './BigLake.js';
+import { bigLake, bigColor, deckAt } from './BigLake.js';
 // Contorno de cada rareza (art bible §1.3): raro agua, épico violeta, legendario oro, mítico rojo
 // granero con un segundo contorno de oro
 const RARITY_INK = [PAL.water, PAL.violet, PAL.gold, PAL.barn];
@@ -115,6 +115,11 @@ bigLake(MEADOW, inZone, CELLS.map((k) => [cellX(k), cellZ(k)]));
 export const PW = { ground: groundAt, walk: (x, z) => inPond(x, z), biome: () => null };
 // Se puede pisar: el prado, sin el agua de sus estanques
 export const inPond = (x, z) => inZone(x, z) && !inWater(x, z);
+// Lo alto del puente del lago o de su isla (null: fuera): a pie se sube a ellos
+export const onDeck = (x, z) => deckAt(MEADOW.ponds[0], x, z);
+// (a pie: el suelo, con el puente; y por dónde se anda, también por él)
+export const footGround = (ground) => (x, z) => { const d = onDeck(x, z); return d == null ? ground(x, z) : Math.max(d, ground(x, z)); };
+export const footWalk = (walk) => (x, z) => onDeck(x, z) != null || (walk(x, z) && !inWater(x, z));
 
 // El suelo de cada bioma (a manchas grandes, como la hierba del valle) y el de sus estanques:
 // agua y orilla (las Tierras Salvajes los usarán; el prado es de pradera)

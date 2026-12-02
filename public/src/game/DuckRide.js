@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { groundAt, regionAt, OUT, toUV, toXZ, VW, VH } from '../world/valley.js';
-import { inPond, MEADOW, RING_R, START_R } from '../world/DuckPond.js';
+import { inPond, MEADOW, RING_R, START_R, footGround, footWalk } from '../world/DuckPond.js';
 import { CIRCUITS } from '../content/ducks.js';
 import { damp } from '../core/math.js';
 
@@ -19,7 +19,7 @@ const BOUND = { u0: -14, u1: VW + 14, v0: -26, v1: VH + 26 }, SOFT = 14; // (los
 // El mundo por el que se anda y se vuela: el valle (main.js lo amplía a las islas flotantes al
 // abrirse las Tierras Salvajes). ground: la altura del suelo; walk: por dónde se anda a pie;
 // roam: dónde se posa y anda el pato; bound: los límites del vuelo (en el boceto)
-export const RIDE_WORLD = { ground: groundAt, walk: inPond, roam: (x, z) => regionAt(x, z) !== OUT, bound: BOUND };
+export const RIDE_WORLD = { ground: footGround(groundAt), walk: footWalk(inPond), roam: (x, z) => regionAt(x, z) !== OUT, bound: BOUND };
 export const BOOST = 24; // (la punta con W: con ella y un pato raro se calculan las medallas)
 export const RUN_IDLE = 15; // (s sin pasar un aro: el circuito se cancela)
 export const GHOST_HZ = 8; // (muestras por segundo de la vuelta grabada: el fantasma)
