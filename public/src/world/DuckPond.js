@@ -4,6 +4,7 @@ import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { Settings } from '../core/Settings.js';
 import { PAL } from '../content/palette.js';
 import { PondCare } from './PondCare.js';
+import { bigLake, bigColor } from './BigLake.js';
 // Contorno de cada rareza (art bible §1.3): raro agua, épico violeta, legendario oro, mítico rojo
 // granero con un segundo contorno de oro
 const RARITY_INK = [PAL.water, PAL.violet, PAL.gold, PAL.barn];
@@ -105,7 +106,9 @@ export const MEADOW = (() => {
     const deco = place(8, 2, (x, z) => ring(x, z, 1), () => ({ s: 0.7 + rnd() * 0.6, v: rnd(), k: (rnd() * 2) | 0, room: 0.9 }));
     return { ponds: [lake, ...pond2], hut, caves, trees, bushes, deco, all, entry };
 })();
-export const inWater = (x, z) => MEADOW.ponds.some((p) => Math.hypot(x - p.x, z - p.z) < p.r);
+export const inWater = (x, z) => MEADOW.ponds.some((p) => (p.big ? p.big.wet(x, z) : Math.hypot(x - p.x, z - p.z) < p.r));
+// (el lago grande, con la forma del prado: BigLake.js)
+bigLake(MEADOW, inZone, CELLS.map((k) => [cellX(k), cellZ(k)]));
 // Por dónde andan los patos y a qué altura (main.js lo amplía a las islas al abrirse las Tierras
 // Salvajes): ground(x, z), walk(x, z) y biome(x, z): el bioma de los patos que salen ahí (o null:
 // de todos, el prado antes de las islas)
@@ -145,6 +148,8 @@ const LAKE_W = [0x3a8ad0, 0x4a9ad8], LAKE_DEEP = 0x2e78c0, SHORE = [0xe8d49a, 0x
 // con su playita de arena) y el estanque pequeño
 export function lushColor(x, z) {
     if (regionAt(x, z) !== SE) return null;
+    const v = bigColor(MEADOW.ponds[0], x, z);
+    if (v !== undefined) return v;
     const c = Math.floor(x), r = Math.floor(z);
     for (const p of MEADOW.ponds) {
         const d = Math.hypot(x - p.x, z - p.z), P = POOL.flowers;
@@ -900,6 +905,7 @@ export class DuckPond extends VoxelModel {
         for (const p of MEADOW.ponds) {
             const y = at(p.x, p.z), P = (...a) => this.part(M, ...a), b = id(p);
             p.y = y + 0.05;
+            if (p.lake) continue; // (lo del lago lo pone PondCare)
             const around = (n, d, fn) => { for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + p.r; fn(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, i); } };
             if (b === 'snow') { // (placas de hielo flotando y carámbanos en la orilla)
                 around(4, p.r * 0.55, (x, z, i) => P(0.9 + (i % 2) * 0.5, 0.1, 0.8, 0xeaf6fc, x, y + 0.04, z));

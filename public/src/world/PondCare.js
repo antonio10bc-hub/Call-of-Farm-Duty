@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { box } from '../render/materials.js';
 import { PAL } from '../content/palette.js';
 import { groundAt } from './valley.js';
+import { buildLake } from './BigLake.js';
 
 export const FOOD = 'food', TOY = 'toy';
 const BEAK = 0xf08a1e;
@@ -41,35 +42,9 @@ export class PondCare {
         g.add(st);
         this.root.add(g);
         const y0 = (this.y0 = groundAt(P.x, P.z) + 0.05);
-        // La isla del medio: arena, hierba y la fuente a escalones con el pato de oro encima
-        part(st, 5.4, 0.3, 5.4, 0xe8d49a, P.x, y0 + 0.1, P.z);
-        part(st, 4.2, 0.5, 4.2, 0x5aae3c, P.x, y0 + 0.3, P.z);
-        for (const [x, z] of [[-1.6, 1.5], [1.7, -1.4], [1.5, 1.7]]) part(st, 0.3, 0.3, 0.3, [0xff7aa8, 0xffd23f, 0xffffff][(x > 0) + (z > 0)], P.x + x, y0 + 0.7, P.z + z, false);
-        part(st, 2.8, 0.7, 2.8, 0xa8a398, P.x, y0 + 0.9, P.z);
-        part(st, 2.3, 0.1, 2.3, this.pond.glowMat(0x7fd0ff, 0.9), P.x, y0 + 1.26, P.z, false);
-        part(st, 0.6, 1.4, 0.6, 0xb8b2a8, P.x, y0 + 1.9, P.z);
-        part(st, 1.6, 0.35, 1.6, 0xa8a398, P.x, y0 + 2.75, P.z);
-        const gold = this.pond.model({ body: PAL.gold, head: PAL.gold, wing: 0xe8b830, beak: BEAK, size: 1 }, 2.4);
-        gold.g.position.set(P.x, y0 + 2.92, P.z);
-        gold.g.rotation.y = Math.atan2(-(h.z - P.z), h.x - P.x); // (mirando a la caseta)
-        st.add(gold.g);
-        // (los chorros de la fuente: suben y bajan a saltos)
-        this.jets = [0, 1, 2, 3].map((i) => {
-            const a = i * Math.PI / 2 + 0.785, m = new THREE.Mesh(box(0.22, 1, 0.22), this.pond.glowMat(0xbfeaff, 0.8));
-            m.position.set(P.x + Math.cos(a) * 0.75, y0 + 1.3, P.z + Math.sin(a) * 0.75);
-            g.add(m);
-            return m;
-        });
-        // Farolillos alrededor (no delante de la caseta): poste, farol que brilla y tejadillo
-        const n = Math.round(P.r * 1.4);
-        for (let i = 0; i < n; i++) {
-            const a = (i / n) * Math.PI * 2 + 0.2, x = P.x + Math.cos(a) * (P.r + 1.1), z = P.z + Math.sin(a) * (P.r + 1.1);
-            if (Math.hypot(x - h.x, z - h.z) < 5) continue;
-            const y = groundAt(x, z);
-            part(st, 0.24, 1.6, 0.24, PAL.woodDark, x, y + 0.8, z);
-            part(st, 0.5, 0.5, 0.5, this.pond.glowMat(0xffd27a, 1), x, y + 1.85, z);
-            part(st, 0.7, 0.16, 0.7, PAL.barn, x, y + 2.18, z);
-        }
+        // La isla, el puente, el bancal de flores y los farolillos (BigLake.js)
+        buildLake(this, st, P, h, y0);
+        this.jets = [];
         // Destellos en el agua: rayitas blancas que se encienden y se apagan
         const N = Math.round(P.r * 3.5);
         const OFF = 3.4; // (los destellos, fuera de la isla)
