@@ -4,6 +4,7 @@ import { box, toon, outline, OUTLINE } from '../render/materials.js';
 import { Settings } from '../core/Settings.js';
 import { PAL } from '../content/palette.js';
 import { PondCare } from './PondCare.js';
+import { pondVariant, lushVariant } from './PondVariants.js';
 // Contorno de cada rareza (art bible §1.3): raro agua, épico violeta, legendario oro, mítico rojo
 // granero con un segundo contorno de oro
 const RARITY_INK = [PAL.water, PAL.violet, PAL.gold, PAL.barn];
@@ -149,6 +150,8 @@ export function lushColor(x, z) {
     for (const p of MEADOW.ponds) {
         const d = Math.hypot(x - p.x, z - p.z), P = POOL.flowers;
         if (p.lake) {
+            const V = pondVariant();
+            if (V) { const v = lushVariant(V, x, z, p); if (v !== undefined) return v; if (d < p.r + 3.2) return biomeGround('flowers', x, z); continue; }
             if (d < p.r * 0.55) return LAKE_DEEP;
             if (d < p.r) return LAKE_W[(c + r) & 1];
             if (d < p.r + 1.8) return SHORE[(c + r) & 1];
@@ -900,6 +903,7 @@ export class DuckPond extends VoxelModel {
         for (const p of MEADOW.ponds) {
             const y = at(p.x, p.z), P = (...a) => this.part(M, ...a), b = id(p);
             p.y = y + 0.05;
+            if (p.lake && pondVariant()) continue; // (las propuestas ponen lo suyo)
             const around = (n, d, fn) => { for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + p.r; fn(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, i); } };
             if (b === 'snow') { // (placas de hielo flotando y carámbanos en la orilla)
                 around(4, p.r * 0.55, (x, z, i) => P(0.9 + (i % 2) * 0.5, 0.1, 0.8, 0xeaf6fc, x, y + 0.04, z));

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { box } from '../render/materials.js';
 import { PAL } from '../content/palette.js';
 import { groundAt } from './valley.js';
+import { pondVariant, buildVariant } from './PondVariants.js';
 
 export const FOOD = 'food', TOY = 'toy';
 const BEAK = 0xf08a1e;
@@ -41,6 +42,8 @@ export class PondCare {
         g.add(st);
         this.root.add(g);
         const y0 = (this.y0 = groundAt(P.x, P.z) + 0.05);
+        const V = pondVariant();
+        if (V) { this.jets = []; buildVariant(V, this, st, P, h, y0); } else {
         // La isla del medio: arena, hierba y la fuente a escalones con el pato de oro encima
         part(st, 5.4, 0.3, 5.4, 0xe8d49a, P.x, y0 + 0.1, P.z);
         part(st, 4.2, 0.5, 4.2, 0x5aae3c, P.x, y0 + 0.3, P.z);
@@ -69,6 +72,7 @@ export class PondCare {
             part(st, 0.24, 1.6, 0.24, PAL.woodDark, x, y + 0.8, z);
             part(st, 0.5, 0.5, 0.5, this.pond.glowMat(0xffd27a, 1), x, y + 1.85, z);
             part(st, 0.7, 0.16, 0.7, PAL.barn, x, y + 2.18, z);
+        }
         }
         // Destellos en el agua: rayitas blancas que se encienden y se apagan
         const N = Math.round(P.r * 3.5);
