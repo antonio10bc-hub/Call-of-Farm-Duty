@@ -3,7 +3,7 @@
 // del agua, un borde de piedra, un bancal de flores y tierra; en medio, una isla con un macetero de
 // flores y el pato de oro, unida a la orilla de la caseta por un puente arqueado
 import { PAL } from '../content/palette.js';
-import { groundAt, toUV } from './valley.js';
+import { groundAt, toUV, toXZ } from './valley.js';
 
 // M: la orilla (a esa distancia del borde del prado); y desde ella hacia fuera, la piedra, el
 // bancal y la tierra. NORTH: la raya del césped del norte (en v, lo vertical de la pantalla)
@@ -24,19 +24,6 @@ export function bigLake(MEADOW, zone, cells) {
     const out = [];
     for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) if (!zone(x, z)) out.push([x, z]);
     const edge = (x, z) => { let d = 1e9; for (const [a, b] of out) { const e = Math.hypot(a - x, b - z); if (e < d) d = e; } return d; };
-    // (lo lejos que está un punto del borde del prado y de la raya del norte; a medio metro)
-    const cache = new Map();
-    const dist = (x, z) => {
-        const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
-        let d = cache.get(key);
-        if (d === undefined) cache.set(key, (d = Math.min(vOf(x, z) - BIG.NORTH, edge(x, z))));
-        return d;
-    };
-    const wet = (x, z) => zone(x, z) && dist(x, z) > BIG.M;
-    // (el centro: el punto más hondo; el radio útil: de ahí a la orilla)
-    let best = null;
-    for (const [x, z] of cells) { const d = dist(x, z); if (!best || d > best.d) best = { x, z, d }; }
-    Object.assign(L, { x: best.x, z: best.z, r: best.d - BIG.M, big: { dist, wet } });
     // La caseta: arriba a la derecha del césped del norte, bien dentro del prado (con prado de
     // sobra delante para llegar); mira hacia arriba en pantalla, de espaldas al agua
     const S2 = Math.SQRT1_2, ox = -S2, oz = -S2;
@@ -48,6 +35,21 @@ export function bigLake(MEADOW, zone, cells) {
         const score = toUV(x, z)[0] + (front ? 100 : 0);
         if (e > 5.5 && (!hut || score > hut.score)) hut = { x, z, score };
     }
+    // La forma de la orilla de arriba (propuestas: localStorage cofd.norte, de 0 a 5)
+    const field = northField(cells, hut);
+    // (lo hondo que está un punto: su distancia al borde del prado y a la orilla de arriba; a medio metro)
+    const cache = new Map();
+    const dist = (x, z) => {
+        const key = `${Math.round(x * 2)},${Math.round(z * 2)}`;
+        let d = cache.get(key);
+        if (d === undefined) cache.set(key, (d = field(x, z, edge(x, z))));
+        return d;
+    };
+    const wet = (x, z) => zone(x, z) && dist(x, z) > BIG.M;
+    // (el centro: el punto más hondo; el radio útil: de ahí a la orilla)
+    let best = null;
+    for (const [x, z] of cells) { const d = dist(x, z); if (!best || d > best.d) best = { x, z, d }; }
+    Object.assign(L, { x: best.x, z: best.z, r: best.d - BIG.M, big: { dist, wet }, islet: northField.islet });
     const h = MEADOW.hut;
     Object.assign(h, { x: hut.x, z: hut.z, ry: Math.atan2(ox, oz), out: { x: ox, z: oz } });
     MEADOW.entry = { x: hut.x + ox * 8, z: hut.z + oz * 8 };
@@ -66,6 +68,56 @@ export function bigLake(MEADOW, zone, cells) {
 }
 
 // Lo alto del puente o de la isla en (x, z) (null: ni lo uno ni lo otro): para andar por ellos
+// La orilla de arriba: un campo de «hondura» (más de BIG.M: agua) a partir de la distancia e al
+// borde del prado. 0: una raya recta (la de ahora); 1: un arco redondo; 2: ondulada; 3: una
+// lengua de césped baja desde la caseta; 4: en diagonal;
+// 5: una islita de césped arriba
+const smin = (a, b, k) => -k * Math.log(Math.exp(-a / k) + Math.exp(-b / k));
+const segD = (px, pz, ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(px - ax - dx * t, pz - az - dz * t);
+};
+function northField(cells, hut) {
+    let V = 0;
+    try { V = +(localStorage.getItem('cofd.norte') || 0); } catch { V = 0; }
+    const uv = cells.map(([x, z]) => toUV(x, z)), band = uv.filter(([, v]) => v > 124 && v < 140);
+    const u0 = Math.min(...band.map((p) => p[0])), u1 = Math.max(...band.map((p) => p[0])), uc = (u0 + u1) / 2, hw = (u1 - u0) / 2;
+    const [hu, hv] = toUV(hut.x, hut.z), M = BIG.M;
+    northField.islet = V === 5 ? toXZ(uc - hw * 0.35, BIG.NORTH + 7) : null;
+    const dry = (u, v, D) => Math.min(D, M - BIG.SOIL - 1 + Math.hypot(u - hu, v - hv) - 4); // (la caseta, siempre en seco)
+    return (x, z, e) => {
+        const [u, v] = toUV(x, z);
+        let D;
+        switch (V) {
+            case 1: { // (arco: sube en medio, esquinas redondas)
+                const k = Math.max(0, 1 - ((u - uc) / (hw * 1.1)) ** 2);
+                D = smin(e, v - (BIG.NORTH + 4 - 12 * Math.sqrt(k)), 3);
+                break;
+            }
+            case 2: // (ondulada, como una orilla natural)
+                D = smin(e, v - (BIG.NORTH - 1 + 3.2 * Math.sin(u * 0.21) + 2 * Math.sin(u * 0.09 + 1.3)), 2.5);
+                break;
+            case 3: { // (el agua sube más, y una lengua de césped baja desde la caseta)
+                D = smin(e, v - (BIG.NORTH - 9), 3);
+                const t = segD(u, v, hu, hv, hu - 13, hv + 24);
+                D = smin(D, M - 1 + (t - 4.5), 2);
+                break;
+            }
+            case 4: // (en diagonal: más alta a la izquierda, junto al río, y baja hacia la caseta)
+                D = smin(e, v - (BIG.NORTH - 4 + ((u - uc) / hw) * 9), 3);
+                break;
+            case 5: { // (el agua sube más, con una islita de césped redonda arriba a la izquierda)
+                D = smin(e, v - (BIG.NORTH - 8), 3);
+                D = smin(D, M - 1 + (Math.hypot(u - (uc - hw * 0.35), v - (BIG.NORTH + 7)) - 5), 2);
+                break;
+            }
+            default:
+                D = Math.min(e, v - BIG.NORTH);
+        }
+        return dry(u, v, D);
+    };
+}
+
 export function deckAt(L, x, z) {
     const b = L.bridge;
     if (!b) return null;
@@ -116,6 +168,14 @@ export function buildLake(care, st, P, h, y0) {
         const m = part(0.7, 0.2, 2, k & 1 ? 0xd8b077 : 0xc89c64, x, y, z, false);
         m.rotation.y = Math.atan2(-uz, ux); // (las tablas, de través)
         if (k % 4 === 0) for (const o of [-1, 1]) part(0.18, 0.9, 0.18, PAL.barn, x - uz * o, y + 0.5, z + ux * o);
+    }
+    // (la islita de césped de arriba, con un cerezo)
+    if (P.islet) {
+        const [ix, iz] = P.islet, gy = groundAt(ix, iz), s = 0.9;
+        part(0.7 * s, 3.2 * s, 0.7 * s, 0x7a4f2a, ix, gy + 1.6 * s, iz);
+        part(4 * s, 1.8 * s, 4 * s, 0xf6a8c8, ix, gy + 3.8 * s, iz);
+        part(3 * s, 1.4 * s, 3 * s, 0xffc0d8, ix + 0.2 * s, gy + 5.2 * s, iz - 0.2 * s);
+        part(1.7 * s, 0.9 * s, 1.7 * s, 0xffd8e8, ix, gy + 6.2 * s, iz);
     }
     // Flores en el bancal, y farolillos y setos por la tierra, siguiendo la orilla
     let n = 0;

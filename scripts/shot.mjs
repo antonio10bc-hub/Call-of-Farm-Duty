@@ -68,6 +68,7 @@ page.on('pageerror', (e) => { errors.push(e.message); console.error('pageerror:'
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 // (lo de ARTE se guarda en los ajustes: se pone antes de cargar el juego)
 if (opt.art) await page.addInitScript((on) => { try { const s = JSON.parse(localStorage.getItem('cofd.settings') || '{}'); s.art = on; localStorage.setItem('cofd.settings', JSON.stringify(s)); } catch {} }, opt.art !== 'off');
+if (opt.init) await page.addInitScript(opt.init); // (código antes de cargar el juego: p. ej. localStorage)
 await page.goto(`http://localhost:${PORT}/?test${opt.hq ? '&hq' : ''}${opt.fx ? '&fx' : ''}`);
 await page.waitForFunction(() => window.game && game.farm && game.farm.introT > 2.5, null, { timeout: 120000 });
 const wait = (ms = +(opt.wait || 2500)) => page.waitForTimeout(ms);
