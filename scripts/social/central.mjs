@@ -9,7 +9,7 @@ import { lateGame, enterField, nearest, GEO } from '../trailer/scenes.mjs';
 import { SETUP } from './scenes.mjs';
 
 export const SCENES = {};
-const OUT = 'trailer-out/central';
+const OUT = process.env.SHOTS_OUT || 'trailer-out/central';
 const ALL = { wheat: 5, tomato: 4, milk: 4, wool: 4, egg: 4, truffle: 4, fish: 4, honey: 4, pumpkin: 4, sunflower: 4, corn: 4 };
 
 // Sin interfaz: lo que el modo tráiler aún deja a la vista (mira, carteles, avisos de bajas)
@@ -355,3 +355,6 @@ SCENES.wheat = field('wheat', 'golden', async (rec) => {
     await gun(rec, { scope: 'none', rifle: 'famas', mag: 'ext' });
     await fpFire(rec, nearest('game.sniper.walkers.list ? game.sniper.walkers.list.filter((w) => w.alive) : game.sniper.field.sheaves.filter((s) => s.alive)', '1.0'), 'wheat', 'wheat-famas', { hold: true, n: 3, gap: 0.12 });
 }, 'wheat');
+
+// (también las usa la segunda tanda: scripts/social/central2.mjs)
+export { snap, noUI, fpFire, field, gun, wonder, FCAM, camTools, closest, VALLEY };
