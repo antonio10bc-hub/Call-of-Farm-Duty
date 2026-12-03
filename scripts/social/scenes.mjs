@@ -216,3 +216,4 @@ SCENES.stillsIsles = still([
     { n: 'world-golden', t: 'golden', cam: () => { const c = S.center(); S.fix({ x: c.x + 260, y: 230, z: c.z + 260 }, { x: c.x, y: -10, z: c.z }, 50); } },
     { n: 'valley-from-isles', cam: () => { const I = S.isle('shrooms'), c = S.center(); S.fix({ x: I.x + (I.x - c.x) * 0.2, y: I.y + 30, z: I.z + (I.z - c.z) * 0.2 }, { x: c.x, y: 0, z: c.z }, 55); } },
 ], async (rec) => { await lateGame(rec, { wheat: 4 }, 'golden'); await wildsOn(rec); });
+export { SETUP };
